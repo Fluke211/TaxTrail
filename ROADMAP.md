@@ -468,12 +468,10 @@ wrong rate rather than an absent one. Worth doing per store, with fixtures,
 once there are receipts from more than one chain that flag items.
 
 
-**Settings screen reorganization, with collapsible sections.** Tyler called it
-cluttered and badly organized on 2026-11-07 and asked for each section's text
-and detail to collapse. It is JS only, so an OTA rather than a build. Held
-until the app is approved rather than done before submitting, so the binary
-under review is not changed mid-flight; nothing in it is a compliance matter,
-so there is no reason to race it.
+~~**Settings screen reorganization, with collapsible sections.**~~ **Done in
+r51** (D-111), riding in build 8 after the 2.1(b) rejection (D-110). Tyler
+called it cluttered and badly organized on 2026-11-07 and asked for each
+section's text and detail to collapse.
 
 
 **App Store creative assets (product page header, search results image).**
