@@ -6,8 +6,16 @@ import Purchases from 'react-native-purchases';
 import RevenueCatUI, { PAYWALL_RESULT } from 'react-native-purchases-ui';
 import { ENTITLEMENT_PRO, REVENUECAT_APPLE_API_KEY } from './config';
 import type { PaywallPackage } from '../components/FallbackPaywall';
+const PF = require('./purchaseErrors.js');
 
 let configured = false;
+
+// Say why, every time. Silence after a failed purchase is indistinguishable
+// from a broken button, which is how App Review described build 7 (D-110).
+function reportFailure(e: unknown, kind: 'purchase' | 'restore' | 'load'): void {
+  const f = PF.purchaseFailure(e, kind);
+  if (f) Alert.alert(f.title, f.message);
+}
 
 // The fallback paywall must be a real screen with the disclosures Apple requires
 // (Guideline 3.1.2), which an Alert cannot carry. This module can't render, so
@@ -146,7 +154,9 @@ export async function presentPaywall(): Promise<boolean> {
       const offerings = await Purchases.getOfferings();
       const pkgs = offerings.current?.availablePackages ?? [];
       if (!pkgs.length) {
-        Alert.alert('Store unavailable', 'Could not load products. Check the RevenueCat offering configuration.');
+        // Developer wording used to land here ("check the RevenueCat offering
+        // configuration"), in front of a customer or a reviewer.
+        reportFailure(null, 'load');
         return false;
       }
       if (!presentFallback) {
@@ -172,18 +182,29 @@ export async function presentPaywall(): Promise<boolean> {
             try {
               const info = await Purchases.restorePurchases();
               return resolve(info.entitlements.active[ENTITLEMENT_PRO] != null);
-            } catch { return resolve(false); }
+            } catch (e) {
+              console.warn('restore failed', e);
+              reportFailure(e, 'restore');
+              return resolve(false);
+            }
           }
           const pkg = pkgs.find((p) => p.identifier === choice);
           if (!pkg) return resolve(false);
           try {
             const { customerInfo } = await Purchases.purchasePackage(pkg);
             resolve(customerInfo.entitlements.active[ENTITLEMENT_PRO] != null);
-          } catch { resolve(false); }
+          } catch (e) {
+            // Cancelling the App Store sheet is a choice, not a failure, and
+            // reportFailure stays quiet for it. Everything else gets a message.
+            console.warn('purchase failed', e);
+            reportFailure(e, 'purchase');
+            resolve(false);
+          }
         });
       });
     } catch (e) {
       console.warn('purchase flow failed', e);
+      reportFailure(e, 'load');
       return false;
     }
   }

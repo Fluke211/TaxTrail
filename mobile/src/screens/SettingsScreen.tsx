@@ -1,5 +1,6 @@
 // Settings: subscription, restore, about, developer options, and the one
-// destructive control in the app.
+// destructive control in the app. Each card's explanation folds away under
+// "Details" (D-111).
 //
 // This tab exists mostly to get things OFF the Summary screen. Manage
 // Subscription sat in the EXPORT card, between "Full JSON backup" and a note
@@ -255,8 +256,14 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
 
   return (
     <ScrollView style={{ flex: 1, paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 120 }}>
-      <View style={s.card}>
-        <Text style={s.title}>SUBSCRIPTION</Text>
+      {/*
+        Order, top to bottom: the account, the safety of the receipts, the lock
+        on the app, how it looks, what it has learned, where to get help, and
+        the one destructive control last. Each card keeps its controls, its
+        status line and any warning in view; only the explanation behind them
+        folds away (D-111).
+      */}
+      <Section title="SUBSCRIPTION">
         <Text style={s.status}>{pro ? '★ TaxTrail Pro is active' : 'Free plan · 10 scans a month'}</Text>
         {pro
           ? <Row label="Manage subscription" tone="accent" onPress={() => { void manageSubscription(); }} />
@@ -269,7 +276,7 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         */}
         <Row label="Restore purchases" k="restore"
           onPress={() => run('restore', async () => { await restorePurchases(); onChanged(); })} />
-      </View>
+      </Section>
 
       {/*
         What survives losing the phone, stated plainly.
@@ -287,60 +294,91 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         even whether they cancelled out of it. Telling someone their tax records
         are safe when we cannot see that is the worst thing in this app to be
         wrong about (D-097).
+
+        The count line stays in view; it is the one fact here that changes.
       */}
-      <View style={s.card}>
-        <Text style={s.title}>KEEPING YOUR RECEIPTS</Text>
+      <Section
+        title="KEEPING YOUR RECEIPTS"
+        details={(
+          <>
+            <Text style={s.note}>
+              Receipts are read and kept on this device. TaxTrail has no servers and
+              uploads nothing, which is the point, and also the catch.
+            </Text>
+            <Text style={s.note}>
+              <Text style={{ fontWeight: '700' }}>iOS backs them up for you, if you let it.</Text>{' '}
+              Apple includes an app's data in iCloud Backup, so setting up a
+              replacement phone from a backup brings your receipts and their photos
+              back with it. That is iOS doing it, not us: we cannot see whether your
+              backup is on, and you can switch it off per app in your iCloud
+              settings.
+            </Text>
+            <Text style={s.note}>
+              <Text style={{ fontWeight: '700' }}>Deleting the app deletes them.</Text>{' '}
+              That is not a backup situation, it is a delete, and nothing brings them
+              back.
+            </Text>
+            <Text style={s.note}>
+              <Text style={{ fontWeight: '700' }}>An archive is the copy you control.</Text>{' '}
+              The Summary tab makes one as a .zip holding every receipt and every
+              photo, and hands it to the usual share sheet, so it can go to iCloud
+              Drive, Dropbox, Google Drive, Files or anywhere else you keep things.
+              Restore it here afterwards. Set the range to "All receipts": a single
+              year is substantiation for that year, not a backup.
+            </Text>
+          </>
+        )}
+      >
         {canRestore && (
           <Row label="Restore from a receipt archive (.zip)" k="archive" onPress={runRestoreArchive} />
         )}
         {backupLine && <Text style={s.backupLine}>{backupLine}</Text>}
-        <Text style={s.note}>
-          Receipts are read and kept on this device. TaxTrail has no servers and
-          uploads nothing, which is the point, and also the catch.
-        </Text>
-        <Text style={s.note}>
-          <Text style={{ fontWeight: '700' }}>iOS backs them up for you, if you let it.</Text>{' '}
-          Apple includes an app's data in iCloud Backup, so setting up a
-          replacement phone from a backup brings your receipts and their photos
-          back with it. That is iOS doing it, not us: we cannot see whether your
-          backup is on, and you can switch it off per app in your iCloud
-          settings.
-        </Text>
-        <Text style={s.note}>
-          <Text style={{ fontWeight: '700' }}>Deleting the app deletes them.</Text>{' '}
-          That is not a backup situation, it is a delete, and nothing brings them
-          back.
-        </Text>
-        <Text style={s.note}>
-          <Text style={{ fontWeight: '700' }}>An archive is the copy you control.</Text>{' '}
-          The Summary tab makes one as a .zip holding every receipt and every
-          photo, and hands it to the usual share sheet, so it can go to iCloud
-          Drive, Dropbox, Google Drive, Files or anywhere else you keep things.
-          Restore it here afterwards. Set the range to "All receipts": a single
-          year is substantiation for that year, not a backup.
-        </Text>
-      </View>
+      </Section>
 
-      {/*
-        The app learns a sales-tax rate per city and uses it on every later
-        receipt there, so one misread percentage keeps being wrong long after
-        the parser stopped making that mistake. D-095 and D-096 each fixed a
-        SOURCE of that; nothing let the user undo one that had already
-        happened, and deleting every receipt did not clear it either, because
-        the rates live under their own key (D-105).
-      */}
-      <View style={s.card}>
-        <Text style={s.title}>WHAT TAXTRAIL REMEMBERS</Text>
-        <Row label="Forget learned sales-tax rates" k="rates" onPress={confirmForgetRates} />
-        <Text style={s.note}>
-          A rate learned from one receipt is reused for later receipts in the
-          same city. If a rate looks wrong, forget them all: the next receipt
-          in each place reads its own rate again, which it prefers anyway.
-        </Text>
-      </View>
+      {/* When the lock cannot be used, the reason stays in view: it explains a
+          control that does nothing, which a folded paragraph would hide. */}
+      <Section
+        title="PRIVACY"
+        details={lockAvailable ? (
+          <Text style={s.note}>
+            Face ID, Touch ID or your passcode is needed to open the app, and again
+            after a minute away. Your receipts are on this device, so this is the
+            only thing between them and whoever picks up your phone.
+          </Text>
+        ) : undefined}
+      >
+        <Pressable
+          style={[s.row, s.toggleRow]}
+          onPress={() => {
+            if (!lockAvailable || lockOn == null) return;
+            const next = !lockOn;
+            setLockOn(next);
+            void setLockEnabled(next);
+          }}
+          disabled={!lockAvailable || lockOn == null}
+          accessibilityRole="switch"
+          accessibilityLabel="Require Face ID to open TaxTrail"
+          accessibilityState={{ checked: lockOn === true, disabled: !lockAvailable }}
+        >
+          <Text style={{ color: lockAvailable ? T.text : T.muted2, fontSize: T.fs.body, flex: 1 }}>
+            Require Face ID to open
+          </Text>
+          <Icon
+            name={lockOn && lockAvailable ? 'checkbox' : 'square-outline'}
+            size={22}
+            color={lockAvailable ? (lockOn ? T.accent : T.muted) : T.muted2}
+          />
+        </Pressable>
+        {lockAvailable == null && <Text style={s.note}>Checking what this phone can use.</Text>}
+        {lockAvailable === false && (
+          <Text style={s.note}>
+            Unavailable: this phone has no Face ID, Touch ID or passcode set, so there
+            would be no way back in.
+          </Text>
+        )}
+      </Section>
 
-      <View style={s.card}>
-        <Text style={s.title}>APPEARANCE</Text>
+      <Section title="APPEARANCE">
         <View style={s.segment}>
           {([
             ['system', 'System'],
@@ -371,49 +409,46 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
             );
           })}
         </View>
-        <Text style={s.note}>
-          {APP_BUILD >= 7
-            ? "System follows your phone's Light or Dark setting."
-            : "Light and Dark work now. System will follow your phone's setting"
-              + ' after the next app update from the App Store.'}
-        </Text>
-      </View>
-
-      <View style={s.card}>
-        <Text style={s.title}>PRIVACY</Text>
-        <Pressable
-          style={[s.row, s.toggleRow]}
-          onPress={() => {
-            if (!lockAvailable || lockOn == null) return;
-            const next = !lockOn;
-            setLockOn(next);
-            void setLockEnabled(next);
-          }}
-          disabled={!lockAvailable || lockOn == null}
-          accessibilityRole="switch"
-          accessibilityLabel="Require Face ID to open TaxTrail"
-          accessibilityState={{ checked: lockOn === true, disabled: !lockAvailable }}
-        >
-          <Text style={{ color: lockAvailable ? T.text : T.muted2, fontSize: T.fs.body, flex: 1 }}>
-            Require Face ID to open
+        {/* "System" explains itself on a build that honours it. Only an older
+            binary, where it cannot follow the phone yet, needs a sentence. */}
+        {APP_BUILD < 7 && (
+          <Text style={s.note}>
+            Light and Dark work now. System will follow your phone's setting after
+            the next app update from the App Store.
           </Text>
-          <Icon
-            name={lockOn && lockAvailable ? 'checkbox' : 'square-outline'}
-            size={22}
-            color={lockAvailable ? (lockOn ? T.accent : T.muted) : T.muted2}
-          />
-        </Pressable>
-        <Text style={s.note}>
-          {lockAvailable == null
-            ? 'Checking what this phone can use.'
-            : lockAvailable
-              ? 'Face ID, Touch ID or your passcode is needed to open the app, and again after a minute away. Your receipts are on this device, so this is the only thing between them and whoever picks up your phone.'
-              : 'Unavailable: this phone has no Face ID, Touch ID or passcode set, so there would be no way back in.'}
-        </Text>
-      </View>
+        )}
+      </Section>
 
-      <View style={s.card}>
-        <Text style={s.title}>ABOUT</Text>
+      {/*
+        The app learns a sales-tax rate per city and uses it on every later
+        receipt there, so one misread percentage keeps being wrong long after
+        the parser stopped making that mistake. D-095 and D-096 each fixed a
+        SOURCE of that; nothing let the user undo one that had already
+        happened, and deleting every receipt did not clear it either, because
+        the rates live under their own key (D-105).
+      */}
+      <Section
+        title="WHAT TAXTRAIL REMEMBERS"
+        details={(
+          <Text style={s.note}>
+            A rate learned from one receipt is reused for later receipts in the
+            same city. If a rate looks wrong, forget them all: the next receipt
+            in each place reads its own rate again, which it prefers anyway.
+          </Text>
+        )}
+      >
+        <Row label="Forget learned sales-tax rates" k="rates" onPress={confirmForgetRates} />
+      </Section>
+
+      <Section
+        title="HELP AND ABOUT"
+        details={(
+          <Text style={s.note}>
+            Every receipt is read and stored on this device. TaxTrail has no
+            servers, no account, and nothing to upload.
+          </Text>
+        )}
+      >
         {/*
           Goes through the composer rather than a bare mailto:, so the user can
           attach the diagnostics that make a parser bug fixable — and can see
@@ -426,15 +461,10 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
           onPress={() => { void Linking.openURL(`mailto:${SUPPORT_EMAIL}`); }} />
         <Row label="Privacy policy" tone="accent"
           onPress={() => { void Linking.openURL(`${SITE}/privacy`); }} />
-        <Text style={s.note}>
-          Every receipt is read and stored on this device. TaxTrail has no
-          servers, no account, and nothing to upload.
-        </Text>
-      </View>
+      </Section>
 
       {dev && (
-        <View style={s.card}>
-          <Text style={s.title}>DEVELOPER</Text>
+        <Section title="DEVELOPER">
           {/*
             Both of these are useful to Tyler and misleading to everyone else.
             The JSON backup records image PATHS, which go stale on reinstall —
@@ -457,17 +487,18 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
           <Text style={s.note}>
             Channel {String(Updates.channel ?? 'none')} · runtime {String(Updates.runtimeVersion ?? 'unknown')}
           </Text>
-        </View>
+        </Section>
       )}
 
-      <View style={[s.card, { borderColor: T.dangerLine }]}>
-        <Text style={[s.title, { color: T.danger }]}>DANGER ZONE</Text>
+      {/* The warning is not folded: it is the sentence that has to be read
+          before the button is pressed, not after. */}
+      <Section title="DANGER ZONE" danger>
         <Row label="Delete all receipts and images" k="delete" tone="danger" onPress={confirmDeleteAll} />
         <Text style={s.note}>
           Irreversible. Export a receipt archive first if you might want any of
           it back.
         </Text>
-      </View>
+      </Section>
 
       <FeedbackComposer
         visible={feedback}
@@ -487,6 +518,49 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         {receipts.length} receipt{receipts.length === 1 ? '' : 's'} · 100% on-device
       </Text>
     </ScrollView>
+  );
+}
+
+/*
+ * One settings card (D-111).
+ *
+ * Tyler, 2026-11-07: the screen was "cluttered and not well organized", and he
+ * asked for each section's text and details to collapse. So a card shows its
+ * title, its controls and anything that changes or warns; the explanation
+ * behind them sits under "Details", closed until asked for.
+ *
+ * Defined outside SettingsScreen on purpose. A component declared inside a
+ * render function is a new type every render, so React would remount it and
+ * the open/closed state would snap shut whenever anything else on the screen
+ * changed, such as the busy spinner on a row.
+ */
+function Section({ title, danger, details, children }: {
+  title: string; danger?: boolean; details?: React.ReactNode; children?: React.ReactNode;
+}) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={[s.card, danger ? { borderColor: T.dangerLine } : null]}>
+      <Text style={[s.title, danger ? { color: T.danger } : null]}>{title}</Text>
+      {children}
+      {details != null && (
+        <>
+          <Pressable
+            style={s.detailsToggle}
+            onPress={() => setOpen((o) => !o)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            accessibilityLabel={`${open ? 'Hide' : 'Show'} details, ${title.toLowerCase()}`}
+          >
+            <Text style={s.detailsToggleText}>{open ? 'Hide details' : 'Details'}</Text>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={T.accent} />
+          </Pressable>
+          {open && details}
+        </>
+      )}
+    </View>
   );
 }
 
@@ -522,4 +596,11 @@ const makeStyles = styled((T) => ({
   // laid out with it alone stack vertically. Only the difference lives here.
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 14, letterSpacing: 0.3 },
+  // A text link rather than a row: it reveals reading, it does not do anything.
+  // paddingVertical plus hitSlop keeps the target near 44pt for a 15pt label.
+  detailsToggle: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start',
+    paddingVertical: 8, marginTop: 2,
+  },
+  detailsToggleText: { color: T.accent, fontSize: T.fs.sm, fontWeight: '600' },
 }));

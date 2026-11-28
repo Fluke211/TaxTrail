@@ -2093,5 +2093,40 @@ check('a remembered or last-used rate is not re-learned',
 check('a zero or missing rate is never learned',
   !RS.shouldLearn(RS.PRINTED, 0) && !RS.shouldLearn(RS.PRINTED, null));
 
+/*
+ * A failed purchase always says something (D-110). App Review rejected build 7
+ * because the reviewer "was unable to make any purchase", and the fallback
+ * purchase path answered every failure with silence.
+ */
+const PF = require('../src/lib/purchaseErrors.js');
+const storeProblem = { code: '2', message: 'There was a problem with the App Store',
+  userInfo: { readableErrorCode: 'STORE_PROBLEM' }, userCancelled: false };
+check('a cancelled App Store sheet is not reported as a failure',
+  PF.purchaseFailure({ code: '1', userCancelled: true }, 'purchase') === null);
+check('cancellation is recognised by code alone, since userCancelled is deprecated',
+  PF.purchaseFailure({ code: '1' }, 'purchase') === null);
+const pf = PF.purchaseFailure(storeProblem, 'purchase');
+check('a store problem produces a message', pf && pf.title === 'Purchase not completed', pf && pf.title);
+check('the message carries the readable code, for screenshots',
+  pf && pf.message.includes('(STORE_PROBLEM)'), pf && pf.message);
+check('the SDK detail is punctuated as a sentence before ours follows',
+  pf && pf.message.includes('problem with the App Store. Try again') === false
+    && pf.message.includes('problem with the App Store.\n'), pf && pf.message);
+check('it points a charged customer at Restore, without promising no charge',
+  pf && /Restore purchases/.test(pf.message) && !/not been charged/i.test(pf.message), pf && pf.message);
+const pending = PF.purchaseFailure({ code: '20', message: 'pending' }, 'purchase');
+check('a pending (Ask to Buy) purchase is not called a failure',
+  pending && pending.title === 'Waiting for approval', pending && pending.title);
+const noOffer = PF.purchaseFailure(null, 'load');
+check('empty Pro options get customer wording, not RevenueCat configuration advice',
+  noOffer && !/RevenueCat|offering/i.test(noOffer.title + noOffer.message), noOffer && noOffer.message);
+check('with no error object there is no empty code line',
+  noOffer && !noOffer.message.includes('()') && !noOffer.message.includes('(null)'), noOffer && noOffer.message);
+check('a code without a readable name still appears',
+  PF.purchaseFailure({ code: '10' }, 'restore').message.includes('(code 10)'));
+check('no purchase message carries an em or en dash',
+  [pf, pending, noOffer, PF.purchaseFailure(storeProblem, 'restore')]
+    .every((f) => !/[–—]/.test(f.title + f.message)));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

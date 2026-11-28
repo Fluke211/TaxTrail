@@ -6183,9 +6183,56 @@ purchase path in `purchases.ts` ends `catch { resolve(false); }`, so a failed
 purchase there shows nothing at all. It is reached only when RevenueCat's
 paywall fails to present, so it may not be what the reviewer hit, but a purchase
 button that silently does nothing is exactly the symptom Apple describes. It
-gets fixed in the next JS revision either way.
+gets fixed in the next JS revision either way. **Fixed in r51**: every failed
+purchase, restore and empty store now gets a message ending in the store's own
+error code (`src/lib/purchaseErrors.js`, unit-tested), so if a reviewer's
+purchase fails again, their screenshot names the cause.
 
 **The review notes told the reviewer something false**: "use the sandbox
 account provided". None was ever provided, App Review brings its own sandbox
 accounts, and the app has no sign-in. Replaced in `docs/APP_STORE_LISTING.md`
 with where the paywall opens.
+
+## D-111
+
+**Settings: controls and warnings stay in view, explanations fold away** (2026-11-28)
+
+Tyler, 2026-11-07: the Settings screen was "cluttered and not well organized",
+and he asked for each section's text and details to be collapsible. It was held
+until App Review finished, so the binary under review would not change
+mid-flight. The 2.1(b) rejection (D-110) means a build 8 is coming anyway, so it
+rides in that.
+
+**The rule for what folds.** A card shows its title, its controls, and anything
+that changes or warns. Only the explanation behind them goes under "Details",
+closed by default. Three things are deliberately NOT folded:
+
+- **The backup count** ("2 receipts here, and no archive made yet"). It is the
+  one line in that card that changes, and the reason the card exists (D-097).
+- **Why the Face ID lock is unavailable**, when it is. That sentence explains a
+  control that does nothing; folding it would leave a dead checkbox unexplained.
+  When the lock IS available, its explanation folds like the rest.
+- **The Danger zone warning.** It is the sentence that has to be read before the
+  button is pressed, not after.
+
+**The order** runs from the account to the one destructive control:
+Subscription, Keeping your receipts, Privacy, Appearance, What TaxTrail
+remembers, Help and about, Developer (hidden), Danger zone. Privacy moved up
+past Appearance because it protects the data the card above it describes, and
+the tax-rate memory moved down because it is a repair tool, not a setting
+anyone visits on purpose.
+
+**One sentence was dropped rather than folded.** The Appearance note said
+"System follows your phone's Light or Dark setting", which the System button
+already says; it now appears only on a binary older than build 7, where System
+cannot follow the phone yet and the sentence carries information. Nothing else
+was removed: every other paragraph is still there, one tap away.
+
+**`Section` is a module-level component, not one declared inside the screen.** A
+component declared in a render function is a new type on every render, so React
+remounts it, and an open card would snap shut whenever anything else on the
+screen re-rendered, such as a row's busy spinner.
+
+Not verified on a device yet: no simulator runs here. It is JS only, so Tyler
+sees it as soon as r51 reaches his phone, and anything he wants changed is an
+OTA, not a build.

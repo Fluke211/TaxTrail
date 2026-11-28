@@ -9,6 +9,27 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r51 (2026-11-28), built, NOT yet published
+
+For build 8, which goes to App Review after the iPad test (D-110). Carries r50.
+
+- **A failed purchase always says why** (D-110). App Review rejected build 7
+  because the reviewer "was unable to make any purchase", and the fallback
+  purchase screen answered every failed purchase, restore and empty store with
+  silence. Each now gets a message in plain words, ending with the store's own
+  error code, so a reviewer's screenshot tells us what happened. Cancelling the
+  App Store sheet stays quiet, and a purchase waiting on Ask to Buy says so
+  instead of calling itself a failure.
+- **The developer wording is gone from the customer's screen.** An empty store
+  used to say "Check the RevenueCat offering configuration".
+- **Settings is reorganized, and its explanations fold away** (D-111). Each card
+  keeps its buttons, its status and any warning in view, and the paragraphs
+  behind them sit under "Details". Cards run from the account down to the one
+  destructive control: Subscription, Keeping your receipts, Privacy, Appearance,
+  What TaxTrail remembers, Help and about, Danger zone.
+
+---
+
 ## js r50 (2026-11-13), built, NOT yet published
 
 Held back from the `production` channel while build 7 is in App Review, so the
