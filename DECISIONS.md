@@ -6163,8 +6163,10 @@ exactly two events, both at 21:54: first seen, and last opened the app. No
 transaction, no entitlement, USD 0 spent. So the review was one app open, and
 whatever failed did so inside StoreKit on the review device before any purchase
 reached RevenueCat: either the products did not load or the purchase sheet
-failed. That is the same signature as the iPadOS 27 compatibility-mode report
-in the sources below, where no cause was found either.
+failed. That is the same signature as a public report of this rejection on an
+iPad Air in compatibility mode on iPadOS 27, September 2026 (hackernoon.com, "A
+Dead Link, an Empty Paywall, and Three Rejections Later"), whose RevenueCat
+record also showed no purchase, and where no cause was found either.
 
 **The reviewer ran js r34, not r49.** A fresh install launches the binary's
 embedded bundle and fetches the channel head for the next launch (D-067), and
