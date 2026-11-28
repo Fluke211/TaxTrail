@@ -841,6 +841,39 @@ nothing and promises nothing.
 
 ---
 
+## Add an outside tester to TestFlight (family and friends)
+
+**Cost: nothing**, one Beta App Review per new build version (usually under a
+day; later builds of the same version are often approved automatically).
+
+Only App Store Connect **users** can be internal testers, and Tyler is the
+team's only user. Anyone else, Mya included, is an **external** tester, which
+needs an external group and a build that has passed Beta App Review.
+
+`step: asc-testflight`:
+
+- `testflight_action: read` lists every app's groups and testers, and
+  TaxTrail's builds with their expiry and beta state. Testers appear as an
+  opaque ID and a first initial only.
+- `testflight_action: family-group` creates the external group "Family and
+  friends" (public link, capped at 5), fills the test information, copies the
+  Beta App Review contact from the App Store version's review details without
+  printing it, sets "What to Test" on the newest unexpired build, adds that
+  build to the group and submits it for Beta App Review. Safe to rerun: each
+  part checks what is already there.
+- `testflight_action: add-tester` with `beta_tester_id` adds a tester already
+  known on the account (for example from VaultVision) and sends the invite.
+
+**This repository is public, and so are its Actions logs and run inputs.**
+Never pass a name or email to this step, and the step never prints one, the
+review contact or the public link. **Tyler copies the link himself**: App Store
+Connect, Apps, TaxTrail, TestFlight, Family and friends, Public Link. Then he
+sends it to the tester, who opens it on their device, taps Accept in TestFlight
+and installs.
+
+First run 2026-11-28: group created, build 7 submitted (expires 2026-12-04, so
+build 8 needs the same submission when it lands).
+
 ## Register a new device
 
 Do it in a browser, not the CLI (`eas device:create` accepts no flags at all
