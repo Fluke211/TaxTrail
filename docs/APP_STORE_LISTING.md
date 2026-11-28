@@ -163,8 +163,10 @@ photo-picker integrations are configured with microphone access disabled, and
 the local-network key that development tooling adds is stripped from any
 non-Debug build.
 
-To test Pro without purchasing, use the sandbox account provided, or note that
-the free tier permits 10 scans per month with full parsing and CSV export.
+TaxTrail Pro is sold through the three in-app purchases submitted with this
+version. The purchase screen opens from Settings, Upgrade to Pro, and from the
+Upgrade to TaxTrail Pro button on the Summary tab. The free tier permits 10
+scans per month with full parsing and CSV export.
 ```
 
 **How the permission list was verified, 2026-11-07** (ours, not Apple's. Do not
@@ -962,6 +964,21 @@ to the same submission, which is how the three products leave "Prepare for
 Submission" without a separate pass.
 
 ---
+
+## REJECTED 2026-11-27 under 2.1(b): the reviewer could not buy (D-110)
+
+Rejected on **2.1(b) Performance: App Completeness**: "we were unable to make
+any purchase", on an iPad Air 11-inch (M3), iPadOS 27.2.1, which runs TaxTrail
+in iPhone compatibility mode. Only the app version bounced; the three products
+and the group are Ready for Review and ride along with the next submission.
+
+Every configuration cause on record is ruled out (table in D-110). The open
+question is whether a purchase through the live v2 paywall works at all, which
+has never been tried. **Do not resubmit until it has been.**
+
+**Before resubmitting, replace the review notes' last paragraph** with the
+corrected one in the notes block above. The old one pointed the reviewer at "the
+sandbox account provided", and none ever was.
 
 ## RESUBMITTED 2026-11-11, after a metadata-only rejection (D-108)
 
