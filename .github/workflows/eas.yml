@@ -45,8 +45,17 @@ on:
         options:
           - production
           - development
+      testflight_action:
+        description: 'step: asc-testflight. read = list only. family-group = set up the external "Family and friends" group with a public link and submit the newest build for Beta App Review. add-tester = add beta_tester_id to TaxTrail.'
+        required: false
+        type: choice
+        default: read
+        options:
+          - read
+          - family-group
+          - add-tester
       beta_tester_id:
-        description: 'step: asc-testflight. An opaque betaTester ID from a previous asc-testflight run. Adds that tester to TaxTrail TestFlight and sends the invitation. Leave empty to only read.'
+        description: 'step: asc-testflight, add-tester. An opaque betaTester ID printed by a read run. Never a name or email: run inputs are public here.'
         required: false
         type: string
         default: ""
@@ -895,15 +904,19 @@ jobs:
           PYEOF
           python3 /tmp/asc_iap.py
 
-      # TestFlight testers, read and (optionally) add. This repository is
-      # PUBLIC, so its Actions logs are too: nothing here prints a tester's
-      # name or email. A tester is shown by an opaque ID and a first initial,
-      # and is added by that ID, never by a name typed into the run's inputs,
-      # which a public run page also shows.
-      - name: Apple API — TestFlight testers (read, or add one)
+      # TestFlight testers and the external group, read and (on request) set up.
+      #
+      # This repository is PUBLIC, so its Actions logs and run inputs are too.
+      # Nothing here prints a tester's name or email, the App Review contact,
+      # or the group's public link: a tester is shown by an opaque ID and a
+      # first initial, the contact is copied server-side from the App Store
+      # version's review details without being echoed, and the public link is
+      # never printed: Tyler copies it from App Store Connect. See RUNBOOK.
+      - name: Apple API — TestFlight testers and family group
         if: inputs.step == 'asc-testflight'
         env:
           ASC_APP_ID: "6797163508"
+          TF_ACTION: ${{ inputs.testflight_action }}
           ADD_TESTER: ${{ inputs.beta_tester_id }}
         run: |
           set -euo pipefail
@@ -919,9 +932,11 @@ jobs:
           KID, ISS = os.environ["EXPO_ASC_KEY_ID"], os.environ["EXPO_ASC_ISSUER_ID"]
           BASE = "https://api.appstoreconnect.apple.com"
           APP = os.environ["ASC_APP_ID"]
+          ACTION = (os.environ.get("TF_ACTION") or "read").strip()
           ADD = os.environ.get("ADD_TESTER", "").strip()
+          GROUP_NAME = "Family and friends"
           now = int(time.time())
-          token = jwt.encode({"iss": ISS, "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+          token = jwt.encode({"iss": ISS, "iat": now, "exp": now + 1200, "aud": "appstoreconnect-v1"},
                              KEY, algorithm="ES256", headers={"kid": KID, "typ": "JWT"})
 
           def call(method, path, body=None):
@@ -940,27 +955,25 @@ jobs:
           def errs(d):
               return "; ".join(f"{x.get('code')}: {x.get('detail') or x.get('title')}" for x in d.get("errors", [])) or str(d)[:300]
 
+          def ok(c): return c in (200, 201, 204)
+
           def who(a):
-              # First initial only. Public logs.
               f = (a.get("firstName") or "?").strip()[:1].upper() or "?"
               return f"{f}."
 
-          if not re.fullmatch(r"[0-9a-fA-F-]{8,64}|", ADD):
-              print("::error::beta_tester_id must be an ID printed by a previous run, not a name or email.")
+          if ADD and not re.fullmatch(r"[0-9a-fA-F-]{8,64}", ADD):
+              print("::error::beta_tester_id must be an ID printed by a read run, not a name or email.")
               sys.exit(1)
 
           print("=== apps on this account ===")
           code, apps = call("GET", "/v1/apps?limit=50&fields[apps]=name,bundleId")
-          print(f"  HTTP {code}")
           if code != 200:
-              print("  " + errs(apps)); sys.exit(1)
-          names = {}
-          for a in apps.get("data", []):
-              names[a["id"]] = a["attributes"].get("name")
-              print(f"  {a['id']}  {a['attributes'].get('name')}  ({a['attributes'].get('bundleId')})")
+              print(f"  HTTP {code} {errs(apps)}"); sys.exit(1)
+          names = {a["id"]: a["attributes"].get("name") for a in apps.get("data", [])}
+          for aid, n in names.items():
+              print(f"  {aid}  {n}")
 
-          testers = {}   # id -> {initial, state, groups:set}
-          groups_by_app = {}
+          testers, groups_by_app = {}, {}
           print("\n=== beta groups and their testers ===")
           for aid, aname in names.items():
               c, g = call("GET", f"/v1/apps/{aid}/betaGroups?limit=50")
@@ -970,70 +983,165 @@ jobs:
               for grp in g.get("data", []):
                   ga = grp["attributes"]
                   kind = "INTERNAL" if ga.get("isInternalGroup") else "external"
-                  print(f"  {aname} / group {grp['id']}  {kind}"
-                        f"  allBuilds={ga.get('hasAccessToAllBuilds')}  publicLink={ga.get('publicLinkEnabled')}")
+                  print(f"  {aname} / {grp['id']}  {kind}  '{ga.get('name')}'"
+                        f"  publicLink={'on' if ga.get('publicLinkEnabled') else 'off'}")
                   c2, t = call("GET", f"/v1/betaGroups/{grp['id']}/betaTesters?limit=200")
-                  if c2 != 200:
-                      print(f"      testers: HTTP {c2} {errs(t)}"); continue
-                  for bt in t.get("data", []):
+                  for bt in (t.get("data", []) if c2 == 200 else []):
                       ta = bt["attributes"]
-                      rec = testers.setdefault(bt["id"], {"initial": who(ta), "state": ta.get("state"),
-                                                          "invite": ta.get("inviteType"), "groups": []})
+                      rec = testers.setdefault(bt["id"], {"groups": []})
                       rec["groups"].append(f"{aname} ({kind})")
                       print(f"      tester {bt['id']}  {who(ta)}  state={ta.get('state')}  via={ta.get('inviteType')}")
 
-          print("\n=== team users (internal testers must be one) ===")
-          c, u = call("GET", "/v1/users?limit=50&fields[users]=firstName,roles,allAppsVisible")
-          if c == 200:
-              for usr in u.get("data", []):
-                  ua = usr["attributes"]
-                  print(f"  user {usr['id']}  {who(ua)}  roles={','.join(ua.get('roles') or [])}"
-                        f"  allApps={ua.get('allAppsVisible')}")
-          else:
-              print(f"  HTTP {c} (this API key cannot list users: {errs(u)})")
-
-          print("\n=== TaxTrail builds in TestFlight ===")
+          print("\n=== TaxTrail builds ===")
           c, b = call("GET", f"/v1/builds?filter[app]={APP}&sort=-uploadedDate&limit=5&include=buildBetaDetail")
-          details = {x["id"]: x["attributes"] for x in b.get("included", []) if x.get("type") == "buildBetaDetails"}
+          det = {x["id"]: x["attributes"] for x in b.get("included", []) if x.get("type") == "buildBetaDetails"}
+          builds = []
           for bd in b.get("data", []):
               ba = bd["attributes"]
               rel = (bd.get("relationships", {}).get("buildBetaDetail", {}).get("data") or {}).get("id")
-              det = details.get(rel, {})
-              print(f"  build {ba.get('version')}  state={ba.get('processingState')}  expired={ba.get('expired')}"
-                    f"  expires={str(ba.get('expirationDate'))[:10]}  internal={det.get('internalBuildState')}"
-                    f"  external={det.get('externalBuildState')}")
+              d = det.get(rel, {})
+              builds.append((bd["id"], ba, d))
+              print(f"  build {ba.get('version')}  expired={ba.get('expired')}  expires={str(ba.get('expirationDate'))[:10]}"
+                    f"  internal={d.get('internalBuildState')}  external={d.get('externalBuildState')}")
 
-          if not ADD:
-              print("\nRead-only. Nothing was changed. To add a tester to TaxTrail, run again with beta_tester_id.")
+          if ACTION == "read":
+              print("\nRead-only. Nothing was changed.")
               sys.exit(0)
 
-          print(f"\n=== adding tester {ADD} to TaxTrail ===")
-          rec = testers.get(ADD)
-          if not rec:
-              print("::error::That ID is not a tester in any group on this account. Nothing changed.")
+          if ACTION == "add-tester":
+              rec = testers.get(ADD)
+              if not rec:
+                  print("::error::That ID is not a tester in any group here. Nothing changed."); sys.exit(1)
+              want_internal = any("INTERNAL" in g for g in rec["groups"])
+              target = [g for g in groups_by_app.get(APP, []) if bool(g["attributes"].get("isInternalGroup")) == want_internal]
+              if not target:
+                  print("::error::TaxTrail has no matching group. Run family-group first."); sys.exit(1)
+              c, r = call("POST", f"/v1/betaGroups/{target[0]['id']}/relationships/betaTesters",
+                          {"data": [{"type": "betaTesters", "id": ADD}]})
+              print(f"  add to group: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+              c, r = call("POST", "/v1/betaTesterInvitations", {"data": {"type": "betaTesterInvitations",
+                          "relationships": {"app": {"data": {"type": "apps", "id": APP}},
+                                            "betaTester": {"data": {"type": "betaTesters", "id": ADD}}}}})
+              print(f"  send invitation: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+              sys.exit(0 if ok(c) else 1)
+
+          if ACTION != "family-group":
+              print(f"::error::Unknown testflight_action {ACTION}"); sys.exit(1)
+
+          problems = []
+          print(f"\n=== 1. the '{GROUP_NAME}' external group ===")
+          grp = next((g for g in groups_by_app.get(APP, []) if g["attributes"].get("name") == GROUP_NAME), None)
+          if grp is None:
+              c, r = call("POST", "/v1/betaGroups", {"data": {"type": "betaGroups", "attributes": {
+                  "name": GROUP_NAME, "publicLinkEnabled": True, "publicLinkLimitEnabled": True,
+                  "publicLinkLimit": 5, "feedbackEnabled": True},
+                  "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
+              print(f"  create: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+              if not ok(c): sys.exit(1)
+              grp = r["data"]
+          else:
+              print(f"  exists: {grp['id']}")
+              if not grp["attributes"].get("publicLinkEnabled"):
+                  c, r = call("PATCH", f"/v1/betaGroups/{grp['id']}", {"data": {"type": "betaGroups", "id": grp["id"],
+                      "attributes": {"publicLinkEnabled": True, "publicLinkLimitEnabled": True, "publicLinkLimit": 5}}})
+                  print(f"  enable public link: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+          gid = grp["id"]
+          print("  public link capped at 5 testers")
+
+          print("\n=== 2. test information (beta app localization, en-US) ===")
+          want = {"feedbackEmail": "support@taxtrail.app",
+                  "privacyPolicyUrl": "https://taxtrail.app/privacy",
+                  "marketingUrl": "https://taxtrail.app",
+                  "description": ("TaxTrail scans receipts on your iPhone and files them into the tax categories "
+                                  "used for US small-business taxes. Everything is read and kept on the device.")}
+          c, locs = call("GET", f"/v1/apps/{APP}/betaAppLocalizations?limit=20")
+          loc = next((x for x in locs.get("data", []) if x["attributes"].get("locale") == "en-US"), None)
+          if loc is None:
+              c, r = call("POST", "/v1/betaAppLocalizations", {"data": {"type": "betaAppLocalizations",
+                  "attributes": dict(locale="en-US", **want),
+                  "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
+              print(f"  create: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+              if not ok(c): problems.append("test information")
+          else:
+              fill = {k: v for k, v in want.items() if not loc["attributes"].get(k)}
+              if fill:
+                  c, r = call("PATCH", f"/v1/betaAppLocalizations/{loc['id']}", {"data": {
+                      "type": "betaAppLocalizations", "id": loc["id"], "attributes": fill}})
+                  print(f"  filled {sorted(fill)}: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+                  if not ok(c): problems.append("test information")
+              else:
+                  print("  already complete; left as it is")
+
+          print("\n=== 3. Beta App Review contact (copied from the App Store version, not printed) ===")
+          c, brd = call("GET", f"/v1/apps/{APP}/betaAppReviewDetail")
+          if c != 200:
+              print(f"  HTTP {c} {errs(brd)}"); problems.append("beta review detail")
+          else:
+              ba = brd["data"]["attributes"]
+              fields = ["contactFirstName", "contactLastName", "contactPhone", "contactEmail"]
+              missing = [f for f in fields if not ba.get(f)]
+              if not missing:
+                  print("  already complete; left as it is")
+              else:
+                  c, vers = call("GET", f"/v1/apps/{APP}/appStoreVersions?limit=5")
+                  src = {}
+                  for v in vers.get("data", []):
+                      c3, rd = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail")
+                      if c3 == 200 and rd.get("data"):
+                          src = rd["data"]["attributes"]; break
+                  copy = {f: src.get(f) for f in missing if src.get(f)}
+                  if len(copy) < len(missing):
+                      print(f"  the App Store version lacks {sorted(set(missing) - set(copy))}; fill these in App Store Connect")
+                      problems.append("beta review contact")
+                  if copy:
+                      c, r = call("PATCH", f"/v1/betaAppReviewDetails/{brd['data']['id']}", {"data": {
+                          "type": "betaAppReviewDetails", "id": brd["data"]["id"],
+                          "attributes": dict(copy, demoAccountRequired=False)}})
+                      print(f"  copied {sorted(copy)}: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+                      if not ok(c): problems.append("beta review contact")
+
+          print("\n=== 4. the newest unexpired build: what to test, group, Beta App Review ===")
+          live = [x for x in builds if not x[1].get("expired") and x[1].get("processingState") == "VALID"]
+          if not live:
+              print("::error::No unexpired, valid build to offer."); sys.exit(1)
+          bid, battrs, bdet = live[0]
+          print(f"  build {battrs.get('version')}, expires {str(battrs.get('expirationDate'))[:10]}")
+          whats = ("Scan a receipt and check what TaxTrail read before you save it. Pro is free to buy "
+                   "in TestFlight: Settings, Upgrade to Pro. Send problems from Settings, Send feedback.")
+          c, bl = call("GET", f"/v1/builds/{bid}/betaBuildLocalizations?limit=20")
+          bloc = next((x for x in bl.get("data", []) if x["attributes"].get("locale") == "en-US"), None)
+          if bloc is None:
+              c, r = call("POST", "/v1/betaBuildLocalizations", {"data": {"type": "betaBuildLocalizations",
+                  "attributes": {"locale": "en-US", "whatsNew": whats},
+                  "relationships": {"build": {"data": {"type": "builds", "id": bid}}}}})
+          elif not bloc["attributes"].get("whatsNew"):
+              c, r = call("PATCH", f"/v1/betaBuildLocalizations/{bloc['id']}", {"data": {
+                  "type": "betaBuildLocalizations", "id": bloc["id"], "attributes": {"whatsNew": whats}}})
+          else:
+              c, r = 200, {}
+          print(f"  what to test: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+          c, r = call("POST", f"/v1/betaGroups/{gid}/relationships/builds", {"data": [{"type": "builds", "id": bid}]})
+          print(f"  add build to group: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+          if not ok(c): problems.append("add build to group")
+
+          if problems:
+              print(f"\n::error::Not submitted for Beta App Review; fix first: {', '.join(problems)}")
               sys.exit(1)
-          internal_elsewhere = any("INTERNAL" in g for g in rec["groups"])
-          tt_groups = groups_by_app.get(APP, [])
-          want_internal = internal_elsewhere
-          target = [g for g in tt_groups if bool(g["attributes"].get("isInternalGroup")) == want_internal]
-          if not target:
-              print(f"::error::TaxTrail has no {'internal' if want_internal else 'external'} TestFlight group. "
-                    "Nothing changed; create one in App Store Connect first.")
-              sys.exit(1)
-          gid = target[0]["id"]
-          print(f"  tester is {'INTERNAL' if want_internal else 'external'} elsewhere ({', '.join(rec['groups'])});"
-                f" using TaxTrail group {gid}")
-          c, r = call("POST", f"/v1/betaGroups/{gid}/relationships/betaTesters",
-                      {"data": [{"type": "betaTesters", "id": ADD}]})
-          print(f"  add to group: HTTP {c}" + ("" if c in (200, 201, 204) else f"  {errs(r)}"))
-          if c not in (200, 201, 204):
-              sys.exit(1)
-          c, r = call("POST", "/v1/betaTesterInvitations", {"data": {"type": "betaTesterInvitations",
-                      "relationships": {"app": {"data": {"type": "apps", "id": APP}},
-                                        "betaTester": {"data": {"type": "betaTesters", "id": ADD}}}}})
-          print(f"  send invitation: HTTP {c}" + ("" if c in (200, 201) else f"  {errs(r)}"))
-          print("\nDone. The invitation email goes to the tester's address; the TestFlight app lists TaxTrail"
-                " once it is accepted.")
+          state = bdet.get("externalBuildState")
+          if state in ("WAITING_FOR_BETA_REVIEW", "IN_BETA_REVIEW", "BETA_APPROVED", "IN_BETA_TESTING"):
+              print(f"  Beta App Review: already {state}, not resubmitted")
+          else:
+              c, r = call("POST", "/v1/betaAppReviewSubmissions", {"data": {"type": "betaAppReviewSubmissions",
+                  "relationships": {"build": {"data": {"type": "builds", "id": bid}}}}})
+              print(f"  submit for Beta App Review: HTTP {c}" + ("" if ok(c) else f"  {errs(r)}"))
+              if not ok(c): sys.exit(1)
+
+          print("\n=== 5. the public link ===")
+          c, g2 = call("GET", f"/v1/betaGroups/{gid}")
+          has = bool((g2.get("data", {}).get("attributes", {}) or {}).get("publicLink"))
+          print("  " + ("exists. Not printed, because these logs are public: copy it from App Store Connect,"
+                        " TestFlight, " + GROUP_NAME + "." if has else "not returned yet; it appears under the group in App Store Connect."))
+          print("\nDone. External testers can install once Beta App Review approves the build.")
           PYEOF
 
       # A production build that reuses a build number already on App Store
