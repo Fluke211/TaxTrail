@@ -9,7 +9,9 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r52 (2026-11-28), built, NOT yet published
+## js r52 (2026-11-28), published 2026-11-28 (group `dfeb7687`)
+
+Published at Tyler's yes, while nothing is in review.
 
 - **Change a receipt's tax rate before saving it** (D-112). On the review
   screen, the "Tax rate" line now ends in Change. Type the rate the receipt
