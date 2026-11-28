@@ -6236,3 +6236,76 @@ screen re-rendered, such as a row's busy spinner.
 Not verified on a device yet: no simulator runs here. It is JS only, so Tyler
 sees it as soon as r51 reaches his phone, and anything he wants changed is an
 OTA, not a build.
+
+## D-112
+
+**A receipt's tax rate can be corrected before it is saved, and the
+correction fixes that city** (2026-11-28)
+
+Tyler had two open questions from D-105. He answered one and asked about the
+other.
+
+### The 12% gates stay where they are
+
+He did not remember whether lowering them was needed for the Costco case (a
+4.712% receipt read as "12% printed on receipt"). It is not, and it would be
+wrong: **a few US towns now charge more than 12% combined.** Numeral gives
+Gillham, Arkansas at 12.625%, and Kintsugi reports Calera, Alabama at 13% from
+October 2026 (a vendor ZIP-code figure, not checked against Alabama's own
+tables). Tax Foundation's 2026 figures are state averages and top out at
+Louisiana's 10.13%, so they do not settle the maximum either way.
+
+So the premise this project has carried since r40, that the US combined
+ceiling is about 11.5%, is **stale**, and the existing 12% printed-rate gate
+already refuses those towns' real printed rates. That is left alone on purpose:
+it affects a handful of ZIP codes, the gate exists to stop percentages that are
+not tax rates at all (tips, gratuities, savings), and the override below is the
+remedy for anyone it catches. Recorded so the next person does not lower it on
+the old premise.
+
+### The override
+
+**Where:** the review screen, before Save. The "Tax rate: 12% (remembered for
+this city)" line ends in **Change**, and the whole line is the target. A field
+takes the rate as a percent, because that is how a receipt prints it, with a %
+sign and a Use button beside it.
+
+**Not on saved receipts, deliberately.** After saving, the rate is stored but
+shown nowhere and used for nothing a user sees: it drives the "+ tax" split
+arithmetic, which happens at capture, and it goes into the JSON backup. The city
+is not stored on a receipt at all, so editing a saved one could not fix the
+city either. The review screen is where the rate is visible, where it is used,
+and where the city is known.
+
+**What a typed rate does:** it is used for this receipt and, on Save, replaces
+the city's remembered rate (`rateSource` ENTERED, learned like a printed rate).
+That is the targeted fix Settings' "Forget learned sales-tax rates" never was:
+Tyler said forgetting every city to fix one felt like nuking data he wanted to
+keep. The screen says what will happen before Save, by name: "remembered for
+Honolulu from now on", or why not.
+
+**What it refuses**, each with an example, because each would be stored:
+
+| Typed | Read as | Why refused |
+|---|---|---|
+| `0.04712` | 0.04712% | a fraction typed as a percent; under 0.25% is refused |
+| `4712` | 4712% | a missing decimal point; over 20% is refused |
+| `4.7.1`, `abc` | | not a number |
+
+Zero is allowed and means no sales tax; it is never remembered. A decimal comma
+is read as a point. An empty field closes the editor.
+
+**Above 12% from a person is used but not remembered.** The ceiling for typing
+is 20%, so a resident of Gillham can record their real rate, but
+`taxMemLearn`'s gate (`MAX_LEARNABLE_RATE`, now exported so the screen reads the
+same number) still refuses it for the city, and the note says so. D-105's rule,
+that the write gate is never looser than the read gate, holds.
+
+**A known edge, not fixed:** a split added with "+ tax" before the rate is
+corrected keeps the tax it was computed with. The rate line sits above the
+split controls, so the natural order is right; recomputing existing splits
+behind the user's back would be the worse surprise.
+
+Unit-tested: parsing, formatting, the note's three cases, that an ENTERED rate
+is learned and a typed zero is not, and that the screen and the write gate read
+one ceiling (469 pass). Not seen on a device yet.

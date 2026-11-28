@@ -14,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styled, useTheme } from '../lib/theme';
 import { addReceipt, updateReceipt, countAll, countThisMonth, type Allocation, type Receipt } from '../lib/db';
 import { processReceiptPages } from '../lib/ocr';
-import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn } from '../lib/memory';
+import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn, MAX_LEARNABLE_RATE } from '../lib/memory';
 const RS = require('../lib/rateSource.js');
 import { isPro, presentPaywall } from '../lib/purchases';
 import { FREE_SCANS_PER_MONTH, ASK_REVIEW_AFTER_SCANS } from '../lib/config';
@@ -375,6 +375,44 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
   const toggleRefund = useCallback(() => {
     setPending((p) => (p ? { ...p, refund: !p.refund } : p));
   }, []);
+
+  /*
+   * Correct this receipt's tax rate (D-112).
+   *
+   * The rate came from the paper, the city's memory, the receipt's own
+   * arithmetic or the last receipt, and any of those can be wrong: a misread
+   * 12% on a Costco slip that prints 4.712%, or a city that learned a bad rate
+   * before r49 closed the gate. Until now the only remedy was Settings'
+   * "Forget learned sales-tax rates", which clears every city to fix one.
+   *
+   * `null` means the editor is closed. The text is a percent, as the receipt
+   * prints it; rateSource.js turns it into a fraction or a reason it cannot.
+   */
+  const [rateText, setRateText] = useState<string | null>(null);
+  const [rateErr, setRateErr] = useState<string | null>(null);
+  // A new scan, a save or a discard closes the editor. Otherwise it would open
+  // on the next receipt, prefilled with nothing that receipt said.
+  const pendingKey = pending ? pending.imagePath : null;
+  useEffect(() => { setRateText(null); setRateErr(null); }, [pendingKey]);
+
+  const openRateEditor = useCallback(() => {
+    setRateErr(null);
+    setRateText(pending && pending.taxRate != null
+      ? RS.formatRate(pending.taxRate).replace(/%$/, '') : '');
+  }, [pending]);
+
+  const closeRateEditor = useCallback(() => {
+    setRateText(null);
+    setRateErr(null);
+  }, []);
+
+  const applyRate = useCallback(() => {
+    const r = RS.parseRateInput(rateText);
+    if (r.error) { setRateErr(r.error); return; }
+    if (r.rate === null) { closeRateEditor(); return; }
+    setPending((p) => (p ? { ...p, taxRate: r.rate, rateSource: RS.ENTERED } : p));
+    closeRateEditor();
+  }, [rateText, closeRateEditor]);
 
   /*
    * Was this receipt already scanned?
@@ -804,9 +842,22 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
               </View>
             </View>
             <View style={s.hintRow}>
-              <Text style={[s.hint, { flex: 1 }]} numberOfLines={2}>
-                Tax rate: {pending.taxRate ? `${(pending.taxRate * 100).toFixed(3).replace(/\.?0+$/, '')}%` : 'unknown'} ({pending.rateSource})
-              </Text>
+              {/* The whole line opens the editor, so the target is the width
+                  of the text rather than one small word. */}
+              <Pressable
+                style={{ flex: 1 }}
+                onPress={rateText == null ? openRateEditor : closeRateEditor}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Tax rate ${pending.taxRate != null && (pending.taxRate > 0 || pending.rateSource === RS.ENTERED)
+                  ? RS.formatRate(pending.taxRate) : 'unknown'}, ${pending.rateSource}. Change it.`}
+              >
+                <Text style={s.hint} numberOfLines={2}>
+                  Tax rate: {pending.taxRate != null && (pending.taxRate > 0 || pending.rateSource === RS.ENTERED)
+                    ? RS.formatRate(pending.taxRate) : 'unknown'} ({pending.rateSource}){'  '}
+                  <Text style={s.fixLinkInline}>{rateText == null ? 'Change' : 'Cancel'}</Text>
+                </Text>
+              </Pressable>
               {/* The only way to enter a credit: decimal-pad has no minus key. */}
               <Pressable onPress={toggleRefund} hitSlop={10} style={s.refundToggle}>
                 <Text style={[s.refundLabel, pending.refund && { color: T.danger, fontWeight: '700' }]}>
@@ -814,6 +865,36 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
                 </Text>
               </Pressable>
             </View>
+            {rateText != null && (
+              <View style={s.rateBox}>
+                <View style={s.rateRow}>
+                  <TextInput
+                    style={[s.input, { flex: 1 }, rateErr ? s.inputBad : null]}
+                    value={rateText}
+                    onChangeText={(v) => { setRateText(v); setRateErr(null); }}
+                    keyboardType="decimal-pad"
+                    autoFocus
+                    placeholder="4.712"
+                    placeholderTextColor={T.muted2}
+                    returnKeyType="done"
+                    onSubmitEditing={applyRate}
+                    accessibilityLabel="Sales tax rate, in percent"
+                  />
+                  <Text style={s.pct}>%</Text>
+                  <Pressable style={s.rateUse} onPress={applyRate} accessibilityRole="button">
+                    <Text style={s.rateUseText}>Use</Text>
+                  </Pressable>
+                </View>
+                <Text style={[s.hint, rateErr ? { color: T.danger } : null]}>
+                  {rateErr
+                    ?? 'Type the rate printed on the receipt, as a percent. 0 means no sales tax.'}
+                </Text>
+              </View>
+            )}
+            {/* Said before Save, because saving is when the city learns it. */}
+            {rateText == null && pending.rateSource === RS.ENTERED && (
+              <Text style={s.hint}>{RS.learnNote(pending.taxRate, pending.city, MAX_LEARNABLE_RATE)}</Text>
+            )}
 
             <Text style={s.label}>MAIN TAX CATEGORY</Text>
             <Pressable style={s.input} onPress={() => setShowCats(!showCats)}>
@@ -1018,6 +1099,16 @@ const makeStyles = styled((T) => ({
   refundToggle: { paddingVertical: 4, marginTop: 6 },
   refundLabel: { color: T.muted2, fontSize: T.fs.sm, fontWeight: '600' },
   fixLink: { color: T.accent, fontSize: T.fs.sm, marginTop: 6, fontWeight: '600' },
+  fixLinkInline: { color: T.accent, fontWeight: '600' },
+  // The rate editor (D-112). One row: the field, a % sign, and Use.
+  rateBox: { marginTop: 6, gap: 2 },
+  rateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pct: { color: T.muted, fontSize: T.fs.body, fontWeight: '600' },
+  rateUse: {
+    backgroundColor: T.accent, borderRadius: 10, paddingHorizontal: 18,
+    minHeight: 44, justifyContent: 'center',
+  },
+  rateUseText: { color: '#fff', fontSize: T.fs.body, fontWeight: '700' },
   splitBox: { backgroundColor: T.bg2, borderRadius: 10, padding: 10, gap: 8, borderColor: T.line, borderWidth: 1 },
   allocRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
   taxToggle: { paddingHorizontal: 10, paddingVertical: 10 },

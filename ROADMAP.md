@@ -473,6 +473,11 @@ r51** (D-111), riding in build 8 after the 2.1(b) rejection (D-110). Tyler
 called it cluttered and badly organized on 2026-11-07 and asked for each
 section's text and detail to collapse.
 
+~~**Per-receipt tax-rate override.**~~ **Done in r52** (D-112). The review
+screen's tax rate has a Change link; a typed rate is used for the receipt and
+replaces the city's remembered rate, so one wrong city no longer means forgetting
+them all.
+
 
 **App Store creative assets (product page header, search results image).**
 Apple's asset library offers these and we have uploaded none. Verified against

@@ -18,6 +18,9 @@ var REMEMBERED = 'remembered for this city';
 var DERIVED = 'derived from receipt';
 var LAST_USED = 'last used';
 var NONE = 'not detected';
+// Typed by the user on the review screen (D-112). Outranks everything, because
+// the user is reading the paper and the parser is reading a photograph of it.
+var ENTERED = 'entered by you';
 
 /**
  * @param parsed  { taxRatePrinted, taxRate } from parseReceipt
@@ -52,12 +55,85 @@ function pickRate(parsed, mem) {
  * stored, so neither is learned either.
  */
 function shouldLearn(rateSource, rate) {
-  return rateSource === PRINTED && rate > 0;
+  return (rateSource === PRINTED || rateSource === ENTERED) && rate > 0;
+}
+
+/*
+ * A rate the user typed, as a fraction, or why it was refused (D-112).
+ *
+ * The field is a percent, because that is what a receipt prints: "4.712" means
+ * 4.712%. Two typing mistakes are worth catching because each would be stored
+ * and, for a city, reused:
+ *
+ *  - A fraction typed as a percent. "0.04712" would become 0.04712%, a rate no
+ *    US town charges. Below a quarter of a percent is refused with an example.
+ *  - A missing decimal point. "4712" would become 4712%. The ceiling is 20%,
+ *    not the parser's 12%: a few towns really do charge more than 12% (Gillham,
+ *    Arkansas, 12.625%), and the person holding the receipt knows better than
+ *    the parser's sanity check. Above 12% it is used but not remembered, which
+ *    learnNote says, so the D-105 write gate still holds.
+ *
+ * Zero is allowed and means no sales tax on this receipt.
+ * An empty field returns { rate: null }: the caller treats it as "never mind".
+ */
+var MIN_PERCENT = 0.25;
+var MAX_PERCENT = 20;
+
+function parseRateInput(text) {
+  var t = String(text == null ? '' : text).trim().replace(/%$/, '').trim().replace(',', '.');
+  if (t === '') return { rate: null };
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) {
+    return { error: 'Enter the rate as a number, like 4.712.' };
+  }
+  var pct = parseFloat(t);
+  if (!isFinite(pct)) return { error: 'Enter the rate as a number, like 4.712.' };
+  if (pct === 0) return { rate: 0 };
+  if (pct < MIN_PERCENT) {
+    return { error: 'Enter it as a percent: 4.712 means 4.712%.' };
+  }
+  if (pct > MAX_PERCENT) {
+    return { error: 'That is higher than any US sales tax. Enter it as a percent, like 4.712.' };
+  }
+  // Four decimals of a percent covers every published rate (9.125%, 4.712%)
+  // and keeps float noise out of what is stored and shown.
+  return { rate: Math.round(pct * 10000) / 1000000 };
+}
+
+/** "4.712%" from 0.04712. Trailing zeros dropped; zero reads "0%". */
+function formatRate(rate) {
+  if (rate == null || !isFinite(rate)) return 'unknown';
+  return (rate * 100).toFixed(3).replace(/\.?0+$/, '') + '%';
+}
+
+function titleCity(city) {
+  return String(city).toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+}
+
+/*
+ * What happens to an entered rate when the receipt is saved, said before it
+ * happens. Correcting one city's rate is the point of the override: the
+ * alternative was Settings' "Forget learned sales-tax rates", which clears
+ * every city to fix one, and Tyler said that felt like throwing away data he
+ * wanted to keep.
+ */
+function learnNote(rate, city, maxLearnable) {
+  if (rate == null) return '';
+  if (rate === 0) return 'No sales tax on this receipt. Nothing is remembered.';
+  if (maxLearnable != null && rate > maxLearnable) {
+    return 'Used for this receipt. Rates above ' + formatRate(maxLearnable)
+      + ' are not remembered for a city.';
+  }
+  if (!city) return 'Used for this receipt. No city was read from it, so it is not remembered for one.';
+  return 'Used for this receipt, and remembered for ' + titleCity(city) + ' from now on.';
 }
 
 module.exports = {
   pickRate: pickRate,
   shouldLearn: shouldLearn,
+  parseRateInput: parseRateInput,
+  formatRate: formatRate,
+  learnNote: learnNote,
+  ENTERED: ENTERED,
   PRINTED: PRINTED,
   REMEMBERED: REMEMBERED,
   DERIVED: DERIVED,

@@ -2094,6 +2094,39 @@ check('a zero or missing rate is never learned',
   !RS.shouldLearn(RS.PRINTED, 0) && !RS.shouldLearn(RS.PRINTED, null));
 
 /*
+ * The user can correct a receipt's tax rate on the review screen (D-112), and
+ * the correction replaces that city's remembered rate, which is the targeted
+ * fix Settings' "forget them all" never was.
+ */
+check('a rate the user typed is remembered for the city', RS.shouldLearn(RS.ENTERED, 0.04712));
+check('a typed zero (no sales tax) is not remembered', RS.shouldLearn(RS.ENTERED, 0) === false);
+const pri = (t) => RS.parseRateInput(t);
+check('a percent is read as a fraction: 4.712 is 0.04712', pri('4.712').rate === 0.04712, pri('4.712').rate);
+check('a trailing % sign is accepted', pri('9.125%').rate === 0.09125, pri('9.125%').rate);
+check('a decimal comma is accepted', pri('4,5').rate === 0.045, pri('4,5').rate);
+check('zero means no sales tax, and is allowed', pri('0').rate === 0);
+check('an empty field is "never mind", not an error', pri('  ').rate === null && !pri('  ').error);
+check('a fraction typed as a percent is refused with an example',
+  /4\.712 means 4\.712%/.test(pri('0.04712').error || ''), pri('0.04712'));
+check('a missing decimal point (4712) is refused', !!pri('4712').error && pri('4712').rate === undefined);
+check('a real rate above the parser 12% gate is still accepted from a person',
+  pri('12.625').rate === 0.12625, pri('12.625').rate);
+check('text that is not a number is refused', !!pri('4.7.1').error && !!pri('abc').error);
+check('a rate formats as the receipt prints it', RS.formatRate(0.04712) === '4.712%' && RS.formatRate(0.1) === '10%');
+check('zero formats as 0%, not unknown', RS.formatRate(0) === '0%');
+check('the note names the city it will be remembered for',
+  /remembered for Honolulu/.test(RS.learnNote(0.04712, 'HONOLULU', 0.12)), RS.learnNote(0.04712, 'HONOLULU', 0.12));
+check('the note says a rate above the write gate is not remembered (D-105 holds)',
+  /not remembered/.test(RS.learnNote(0.12625, 'GILLHAM', 0.12)));
+check('the note says when there is no city to remember it for',
+  /No city was read/.test(RS.learnNote(0.05, null, 0.12)));
+check('the review screen and the write gate read the same ceiling',
+  /export const MAX_LEARNABLE_RATE\s*=\s*0\.12\b/.test(MEMSRC));
+check('no rate message carries an em or en dash',
+  ['0.04712', '4712', 'abc'].every((x) => !/[\u2013\u2014]/.test(pri(x).error))
+    && [[0.04712, 'X'], [0.13, 'X'], [0.05, null], [0, 'X']].every(([r, c]) => !/[\u2013\u2014]/.test(RS.learnNote(r, c, 0.12))));
+
+/*
  * A failed purchase always says something (D-110). App Review rejected build 7
  * because the reviewer "was unable to make any purchase", and the fallback
  * purchase path answered every failure with silence.
