@@ -6155,6 +6155,29 @@ key, the `pro` entitlement and the app reading it back. Whatever the reviewer
 hit is specific to their setup, which leaves the iPad (Tyler may borrow one)
 and RevenueCat's record of the review session.
 
+**Step 3: the purchase never reached RevenueCat** (2026-11-28, from Tyler's
+dashboard with sandbox data on). One customer, `$RCAnonymousID:1482bc8f...`,
+was first seen 2026-11-27 at 21:54 UTC. Apple's rejection message is stamped
+11:55 AM Hawaii time, which is 21:55 UTC, one minute later. Its history holds
+exactly two events, both at 21:54: first seen, and last opened the app. No
+transaction, no entitlement, USD 0 spent. So the review was one app open, and
+whatever failed did so inside StoreKit on the review device before any purchase
+reached RevenueCat: either the products did not load or the purchase sheet
+failed. That is the same signature as a public report of this rejection on an
+iPad Air in compatibility mode on iPadOS 27, September 2026 (hackernoon.com, "A
+Dead Link, an Empty Paywall, and Three Rejections Later"), whose RevenueCat
+record also showed no purchase, and where no cause was found either.
+
+**The reviewer ran js r34, not r49.** A fresh install launches the binary's
+embedded bundle and fetches the channel head for the next launch (D-067), and
+the review was a single launch. Build 7 embeds r34. The purchase code is
+identical in both (`purchases.ts`, `config.ts` and `FallbackPaywall.tsx` are
+unchanged since build 7's commit, and the paywall itself is remote), so this
+does not explain the failure. It does mean holding r50 never controlled what
+the reviewer sees first, and that **every new App Store user's first session
+will run r34**, a parser fifteen revisions old, until build 8 embeds a current
+bundle.
+
 **A defect found on the way, whatever the cause turns out to be.** The fallback
 purchase path in `purchases.ts` ends `catch { resolve(false); }`, so a failed
 purchase there shows nothing at all. It is reached only when RevenueCat's
