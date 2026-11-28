@@ -6146,6 +6146,15 @@ The order:
 4. Then a code fix if anything reproduces, or a reply to App Review carrying the
    evidence if nothing does.
 
+**Step 1 passed, 2026-11-28.** Tyler bought Monthly through the live v2
+paywall on his iPhone in TestFlight build 7 (js r49). Apple confirmed the
+purchase, the paywall closed by itself, and Settings switched to "TaxTrail Pro
+is active" with Manage subscription and Restore purchases. So the whole chain
+works on an iPhone: StoreKit, RevenueCat's validation with the In-App Purchase
+key, the `pro` entitlement and the app reading it back. Whatever the reviewer
+hit is specific to their setup, which leaves the iPad (Tyler may borrow one)
+and RevenueCat's record of the review session.
+
 **A defect found on the way, whatever the cause turns out to be.** The fallback
 purchase path in `purchases.ts` ends `catch { resolve(false); }`, so a failed
 purchase there shows nothing at all. It is reached only when RevenueCat's
