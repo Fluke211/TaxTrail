@@ -61,7 +61,9 @@ export async function taxMemLookup(city: string | null): Promise<{ rate: number;
  * be looser than the read gate, or the tightening upstream buys nothing
  * (D-105).
  */
-const MAX_LEARNABLE_RATE = 0.12;
+// Exported so the review screen can say, before saving, whether a rate the
+// user typed will be remembered (D-112). One number, one place.
+export const MAX_LEARNABLE_RATE = 0.12;
 
 export async function taxMemLearn(city: string | null, rate: number | null): Promise<void> {
   if (!rate || rate <= 0 || rate > MAX_LEARNABLE_RATE) return;

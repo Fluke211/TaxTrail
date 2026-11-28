@@ -9,9 +9,25 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r51 (2026-11-28), built, NOT yet published
+## js r52 (2026-11-28), built, NOT yet published
 
-For build 8, which goes to App Review after the iPad test (D-110). Carries r50.
+- **Change a receipt's tax rate before saving it** (D-112). On the review
+  screen, the "Tax rate" line now ends in Change. Type the rate the receipt
+  prints, as a percent, and it is used for this receipt and replaces the rate
+  remembered for its city. The screen says which before you save, so fixing
+  one city no longer means Settings' "Forget learned sales-tax rates", which
+  clears every city. Zero means no sales tax. A fraction typed as a percent
+  (0.04712) or a missing decimal point (4712) is refused with an example.
+- **Rates above 12% are accepted from a person but not remembered.** A few US
+  towns really charge more (Gillham, Arkansas, 12.625%), and the 12% gate that
+  keeps a misread out of a city's memory stays as it is.
+
+---
+
+## js r51 (2026-11-28), published 2026-11-28 (group `a74b7b56`)
+
+Published at Tyler's go-ahead while nothing is in review, so he can try it
+before build 8 embeds it (D-110). Carries r50, which therefore went live with it.
 
 - **A failed purchase always says why** (D-110). App Review rejected build 7
   because the reviewer "was unable to make any purchase", and the fallback
