@@ -6096,3 +6096,64 @@ those flags would recover true rates from grocery receipts, but the letters are
 store-specific, and a guess there is a confident wrong rate rather than a
 missing one. Recorded here as the obvious next step, not taken.
 
+## D-110
+
+**2.1(b): the reviewer could not buy, and every documented cause is ruled out before anything changes** (2026-11-28)
+
+Rejected 2026-11-27 under Guideline 2.1(b), App Completeness: "The In-App
+Purchase products in the app exhibited one or more bugs which create a poor user
+experience. Specifically, we were unable to make any purchase." Review device
+iPad Air 11-inch (M3), iPadOS 27.2.1, which runs TaxTrail in iPhone
+compatibility mode because `supportsTablet` is false. Only the app version was
+rejected; the three products and the subscription group read Ready for Review.
+The daily watcher found it on 2026-11-28 and disabled itself.
+
+Checked before proposing anything, all of it through APIs:
+
+| Known cause of this rejection | TaxTrail | Verified by |
+|---|---|---|
+| Paid Apps Agreement not in effect | active since 2026-11-07 | Tyler, App Store Connect |
+| Products not fetchable | all three `READY_TO_SUBMIT`, group localized "TaxTrail Pro" | `step: asc-iap`, 2026-11-28 |
+| RevenueCat has no App Store Connect API key | configured | RevenueCat API v2, app `appc76b61980d` |
+| RevenueCat has no In-App Purchase key | configured (`subscription_key_configured`) | same |
+| Offering holds no App Store products | `default` is current: annual, monthly, lifetime, each an App Store product granting `pro` | same |
+| App ships the wrong SDK key | `config.ts` holds that app's production key | `public_api_keys` |
+| Product IDs differ between the stores | identical | both APIs |
+
+**What has never been tested is a purchase through the paywall that shipped.**
+Monthly and annual were bought in sandbox on build 7 on 2026-09-07, through the
+v1 template. The v2 paywall (D-107) went live on 2026-11-07 and has been looked
+at on a phone, never bought through. Lifetime has never been bought at all. No
+iPad has ever run the app.
+
+**So the call is to reproduce before changing code.** Public reports of this
+rejection on iPads in compatibility mode, from iPadOS 26.1 to 27, have two kinds
+of cause: configuration, all ruled out above, and failures inside StoreKit that
+never reached RevenueCat, where no report found a cause. A code change made
+without a reproduction is a guess, and a guess that passes the next review
+proves nothing about the one after it.
+
+The order:
+
+1. Tyler buys **monthly** through the live paywall on his iPhone, in TestFlight
+   build 7. Monthly lapses on its own under accelerated renewal; lifetime would
+   not (RUNBOOK).
+2. If he has an iPad, the same there, which is the reviewer's case.
+3. RevenueCat's Customers view, with sandbox data on, for 2026-11-27: whether
+   the reviewer's session loaded the offering and whether any purchase reached
+   RevenueCat. The secret key here lacks `customer_information:customers:read`,
+   so this is Tyler's to look at, or a key with that permission.
+4. Then a code fix if anything reproduces, or a reply to App Review carrying the
+   evidence if nothing does.
+
+**A defect found on the way, whatever the cause turns out to be.** The fallback
+purchase path in `purchases.ts` ends `catch { resolve(false); }`, so a failed
+purchase there shows nothing at all. It is reached only when RevenueCat's
+paywall fails to present, so it may not be what the reviewer hit, but a purchase
+button that silently does nothing is exactly the symptom Apple describes. It
+gets fixed in the next JS revision either way.
+
+**The review notes told the reviewer something false**: "use the sandbox
+account provided". None was ever provided, App Review brings its own sandbox
+accounts, and the app has no sign-in. Replaced in `docs/APP_STORE_LISTING.md`
+with where the paywall opens.
