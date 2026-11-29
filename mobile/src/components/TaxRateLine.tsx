@@ -9,13 +9,14 @@
  * The rules (what a typed rate means, what is refused, what will be
  * remembered) are in rateSource.js and unit-tested; this file is only the UI.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, type MutableRefObject } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { styled, useTheme } from '../lib/theme';
+import { MONO, styled, useTheme } from '../lib/theme';
+import Icon from './Icon';
 import { MAX_LEARNABLE_RATE } from '../lib/memory';
 const RS = require('../lib/rateSource.js');
 
-export default function TaxRateLine({ rate, source, city, onChange, resetKey, trailing }: {
+export default function TaxRateLine({ rate, source, city, onChange, resetKey, trailing, layout = 'hint', pendingRef }: {
   rate: number | null;
   /** One of rateSource.js's labels, shown in brackets. */
   source: string;
@@ -26,6 +27,17 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
   resetKey?: string | number | null;
   /** Drawn at the right end of the line (the review screen's Refund toggle). */
   trailing?: React.ReactNode;
+  /** 'hint': one line of small text (the review screen). 'row': a ledger
+   *  line, "Tax rate" with its source underneath and the figure on the right
+   *  (a saved receipt, D-113). */
+  layout?: 'hint' | 'row';
+  /*
+   * Set by this component to a function the parent's Save calls first. It
+   * applies a rate that was typed but not confirmed with Use, and returns
+   * { ok: false } (showing the reason) when the text cannot be a rate. Without
+   * it a Save tapped with the box still open dropped the typed rate (D-113).
+   */
+  pendingRef?: MutableRefObject<(() => { ok: boolean; rate?: number }) | null>;
 }) {
   const T = useTheme();
   const s = makeStyles(T);
@@ -50,9 +62,39 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
     close();
   }, [text, onChange, close]);
 
+  if (pendingRef) {
+    pendingRef.current = () => {
+      if (text == null) return { ok: true };
+      const r = RS.parseRateInput(text);
+      if (r.error) { setErr(r.error); return { ok: false }; }
+      if (r.rate === null) { close(); return { ok: true }; }
+      onChange(r.rate);
+      close();
+      return { ok: true, rate: r.rate };
+    };
+  }
+
+  const sourceLine = source ? source.charAt(0).toUpperCase() + source.slice(1) : '';
+  const head = layout === 'row' ? (
+    <Pressable
+      style={({ pressed }) => [s.ledgerRow, pressed && { opacity: 0.6 }]}
+      onPress={text == null ? open : close}
+      accessibilityRole="button"
+      accessibilityLabel={`Tax rate ${shown}, ${source}. ${text == null ? 'Change it.' : 'Cancel.'}`}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={s.ledgerLabel}>Tax rate</Text>
+        <Text style={s.ledgerSub}>{sourceLine}</Text>
+      </View>
+      <Text style={s.ledgerValue}>{shown}</Text>
+      <Icon name={text == null ? 'chevron-forward' : 'chevron-down'} size={16} color={T.muted2} />
+    </Pressable>
+  ) : null;
+
   return (
     <View>
-      <View style={s.row}>
+      {head}
+      {layout === 'hint' && <View style={s.row}>
         {/* The whole line is the target, not one small word. */}
         <Pressable
           style={{ flex: 1 }}
@@ -67,7 +109,7 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
           </Text>
         </Pressable>
         {trailing}
-      </View>
+      </View>}
       {text != null && (
         <View style={s.box}>
           <View style={s.editRow}>
@@ -118,4 +160,11 @@ const makeStyles = styled((T) => ({
     minHeight: 44, justifyContent: 'center',
   },
   useText: { color: '#fff', fontSize: T.fs.body, fontWeight: '700' },
+  ledgerRow: {
+    minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8,
+    borderBottomWidth: 1, borderBottomColor: T.line,
+  },
+  ledgerLabel: { color: T.text, fontSize: T.fs.body, lineHeight: T.lh.body },
+  ledgerSub: { color: T.muted2, fontSize: T.fs.xs, lineHeight: T.lh.xs, marginTop: 2 },
+  ledgerValue: { color: T.text, fontFamily: MONO, fontSize: T.fs.md },
 }));

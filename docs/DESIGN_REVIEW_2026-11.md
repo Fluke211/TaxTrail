@@ -75,6 +75,11 @@ backup paragraphs move behind it.
 Each direction is drawn for Settings and for the saved receipt Tyler
 screenshotted (Bell St. Landing, $28.88).
 
+## Decided
+
+**Tyler picked A, Ledger, with native-style switches** (2026-11-29, D-113).
+Settings and the saved-receipt editor are done in r54.
+
 ## Next
 
 Tyler picks a direction (or a mix). Then: Settings and the receipt editor in

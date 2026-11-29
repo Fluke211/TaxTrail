@@ -95,3 +95,9 @@ export async function taxMemForgetAll(): Promise<number> {
   await AsyncStorage.setItem(TAX_KEY, JSON.stringify({ cities: {}, last: null }));
   return n;
 }
+
+/** How many cities have a learned rate, for Settings (D-113). */
+export async function taxMemCityCount(): Promise<number> {
+  const mem = await loadTax();
+  return Object.keys(mem.cities || {}).length;
+}

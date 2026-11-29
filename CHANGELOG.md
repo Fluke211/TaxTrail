@@ -9,7 +9,26 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r53 (2026-11-29), built, NOT yet published
+## js r54 (2026-11-29), built, NOT yet published
+
+The first two screens of the redesign Tyler chose: Ledger, with native
+switches (D-113).
+
+- **Settings, reorganised**: Plan, Your receipts, Lock, Appearance, Sales tax
+  rates, Help, then Delete all receipts. Numbered sections, hairline rows,
+  figures that line up, the iOS switch for Face ID.
+- **Make an archive from Settings**, beside the date of the last one. It used
+  to be on Summary only, while Settings said you needed one.
+- **The saved receipt opens as a ledger page**: Close and Save at the top,
+  the merchant as the heading, amounts on ruled lines, Refund as a switch,
+  Delete at the bottom in red instead of beside Save.
+- **Refunds print as -$28.88**, not $-28.88.
+
+---
+
+## js r53 (2026-11-29), published 2026-11-29 (group `123f6e94`)
+
+Published at Tyler's yes.
 
 - **A saved receipt's tax rate can be changed too** (D-112). Tyler looked for
   the rate on a saved receipt first, where it was not. It now sits under the

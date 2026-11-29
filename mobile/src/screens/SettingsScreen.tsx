@@ -1,6 +1,6 @@
 // Settings: subscription, restore, about, developer options, and the one
-// destructive control in the app. Each card's explanation folds away under
-// "Details" (D-111).
+// destructive control in the app. Laid out as a ledger (D-113): numbered
+// sections, hairline rows, figures in a monospaced face, native switches.
 //
 // This tab exists mostly to get things OFF the Summary screen. Manage
 // Subscription sat in the EXPORT card, between "Full JSON backup" and a note
@@ -8,18 +8,19 @@
 // Tyler said so directly. Export is a workflow; subscription, restore and
 // deletion are settings, and mixing them made both harder to scan.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
-import { styled, useTheme } from '../lib/theme';
+import { MONO, styled, useTheme } from '../lib/theme';
+import { FREE_SCANS_PER_MONTH } from '../lib/config';
 import { deleteAllData, type Receipt } from '../lib/db';
-import { taxMemForgetAll } from '../lib/memory';
+import { taxMemCityCount, taxMemForgetAll } from '../lib/memory';
 import { manageSubscription, presentPaywall, restorePurchases } from '../lib/purchases';
-import { exportBackup, exportDiagnostics, restoreArchive, isRestoreAvailable } from '../lib/exportShare';
+import { exportArchive, exportBackup, exportDiagnostics, restoreArchive, isRestoreAvailable } from '../lib/exportShare';
 import { APP_BUILD, versionStamp } from '../lib/version';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../lib/appearance';
 import { isLockAvailable, isLockEnabled, setLockEnabled } from '../lib/appLockNative';
-import Icon from '../components/Icon';
+import { Footnote, LedgerRow, LedgerSection, LedgerSegment, LedgerSwitchRow, LedgerTitle } from '../components/Ledger';
 import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackComposer';
 import { readArchiveMark } from '../lib/backupMemory';
 const DM = require('../lib/devMode.js');
@@ -52,20 +53,34 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
    * instead of adding a cloud (D-097).
    */
   const [mark, setMark] = useState<Awaited<ReturnType<typeof readArchiveMark>> | undefined>(undefined);
+  // Bumped after an archive is made here, so "Last archive" updates at once.
+  const [markNonce, setMarkNonce] = useState(0);
   useEffect(() => {
     let alive = true;
     readArchiveMark().then((m) => { if (alive) setMark(m); }).catch(() => { if (alive) setMark(null); });
     return () => { alive = false; };
     // Keyed on the count so a save, or an export made since this screen last
     // mounted, is picked up.
-  }, [receipts.length]);
+  }, [receipts.length, markNonce]);
+
+  // How many cities have a learned sales-tax rate. Re-read after a forget.
+  const [cities, setCities] = useState<number | null>(null);
+  const [citiesNonce, setCitiesNonce] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    taxMemCityCount().then((n) => { if (alive) setCities(n); }).catch(() => {});
+    return () => { alive = false; };
+  }, [citiesNonce, receipts.length]);
+
+  // The four backup paragraphs, behind "How backups work".
+  const [backupHelp, setBackupHelp] = useState(false);
 
   const backup = mark === undefined ? null : BS.backupAdvice({
     createdAts: receipts.map((r) => r.createdAt).filter(Boolean),
     lastExportAt: mark ? mark.at : null,
     lastExportNewest: mark ? mark.newest : null,
   });
-  const backupLine = backup ? BS.backupSummary(backup) : null;
+  const lastArchive = mark ? shortDate(mark.at) : null;
   const theme = useThemeChoice();
   const [lockOn, setLockOn] = useState<boolean | null>(null);
   const [lockAvailable, setLockAvailable] = useState<boolean | null>(null);
@@ -180,6 +195,7 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
           onPress: () => {
             void run('rates', async () => {
               const n = await taxMemForgetAll();
+              setCitiesNonce((x) => x + 1);
               Alert.alert(
                 'Forgotten',
                 n === 0
@@ -239,44 +255,58 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
     );
   }, [receipts.length, run, onChanged]);
 
-  const Row = ({ label, onPress, k, tone }: {
-    label: string; onPress: () => void; k?: string; tone?: 'normal' | 'accent' | 'danger';
-  }) => (
-    <Pressable style={s.row} disabled={busy != null} onPress={onPress}>
-      {busy === k
-        ? <ActivityIndicator color={T.accent} />
-        : (
-          <Text style={{
-            color: tone === 'danger' ? T.danger : tone === 'accent' ? T.accent : T.text,
-            fontSize: T.fs.body,
-          }}>{label}</Text>
-        )}
-    </Pressable>
-  );
+  /*
+   * Make an archive from here, beside the line that says whether one exists.
+   * It used to live only on Summary, and this screen told the user to go there
+   * to fix what it was reporting. Always the whole library: a single year is
+   * substantiation, not a backup (exportShare.ts), and only a full archive is
+   * recorded as one.
+   */
+  const makeArchive = useCallback(() => run('archive-make', async () => {
+    if (!receipts.length) {
+      Alert.alert('Nothing to archive', 'There are no receipts on this device yet.');
+      return;
+    }
+    await exportArchive(receipts);
+    setMarkNonce((x) => x + 1);
+  }), [run, receipts]);
+
+  const unarchived = backup && backup.level === 'behind' ? backup.unexported : 0;
 
   return (
-    <ScrollView style={{ flex: 1, paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 120 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}>
+      <LedgerTitle>Settings</LedgerTitle>
+
       {/*
-        Order, top to bottom: the account, the safety of the receipts, the lock
-        on the app, how it looks, what it has learned, where to get help, and
-        the one destructive control last. Each card keeps its controls, its
-        status line and any warning in view; only the explanation behind them
-        folds away (D-111).
+        Order, top to bottom (D-113): the plan, the safety of the receipts, the
+        lock on the app, how it looks, what it has learned, where to get help,
+        and the one destructive control last. Each section keeps its controls
+        and status in view; explanation is a one-line footnote, and anything
+        longer sits behind a link.
       */}
-      <Section title="SUBSCRIPTION">
-        <Text style={s.status}>{pro ? '★ TaxTrail Pro is active' : 'Free plan · 10 scans a month'}</Text>
-        {pro
-          ? <Row label="Manage subscription" tone="accent" onPress={() => { void manageSubscription(); }} />
-          : <Row label="Upgrade to Pro" tone="accent" onPress={async () => { if (await presentPaywall()) onChanged(); }} />}
+      <LedgerSection n="01" title="Plan" style={{ marginTop: 18 }}>
+        {pro ? (
+          <>
+            <LedgerRow label="TaxTrail Pro" value="Active" valueTone="good" />
+            <LedgerRow label="Manage subscription" chevron disabled={busy != null}
+              onPress={() => { void manageSubscription(); }} />
+          </>
+        ) : (
+          <>
+            <LedgerRow label="Free plan" value={`${FREE_SCANS_PER_MONTH} scans a month`} />
+            <LedgerRow label="Upgrade to TaxTrail Pro" tone="accent" chevron disabled={busy != null}
+              onPress={async () => { if (await presentPaywall()) onChanged(); }} />
+          </>
+        )}
         {/*
           Apple requires a restore control for any app selling a subscription or
           non-consumable (Guideline 3.1.1). Until now the only one was inside the
           fallback paywall, which appears only when RevenueCat's remote template
-          fails to load — so in the normal case there was none at all.
+          fails to load, so in the normal case there was none at all.
         */}
-        <Row label="Restore purchases" k="restore"
+        <LedgerRow label="Restore purchases" busy={busy === 'restore'} disabled={busy != null}
           onPress={() => run('restore', async () => { await restorePurchases(); onChanged(); })} />
-      </Section>
+      </LedgerSection>
 
       {/*
         What survives losing the phone, stated plainly.
@@ -294,211 +324,162 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         even whether they cancelled out of it. Telling someone their tax records
         are safe when we cannot see that is the worst thing in this app to be
         wrong about (D-097).
-
-        The count line stays in view; it is the one fact here that changes.
       */}
-      <Section
-        title="KEEPING YOUR RECEIPTS"
-        details={(
-          <>
-            <Text style={s.note}>
-              Receipts are read and kept on this device. TaxTrail has no servers and
-              uploads nothing, which is the point, and also the catch.
-            </Text>
-            <Text style={s.note}>
+      <LedgerSection n="02" title="Your receipts">
+        <LedgerRow label="On this phone" value={String(receipts.length)} valueTone="normal" />
+        <LedgerRow label="Last archive"
+          value={mark === undefined ? '' : lastArchive ?? 'None yet'}
+          valueTone={lastArchive ? 'normal' : receipts.length ? 'warn' : 'muted'} />
+        {unarchived > 0 && (
+          <LedgerRow label="Added since then" value={String(unarchived)} valueTone="warn" />
+        )}
+        <LedgerRow label="Make an archive" sub="Every receipt and photo, as one .zip" tone="accent"
+          busy={busy === 'archive-make'} disabled={busy != null} onPress={makeArchive} />
+        {canRestore && (
+          <LedgerRow label="Restore from an archive" chevron busy={busy === 'archive'}
+            disabled={busy != null} onPress={runRestoreArchive} />
+        )}
+        <Footnote>
+          Kept only on this phone. iCloud Backup includes them if it is on; an
+          archive is the copy you control.
+        </Footnote>
+        {/* A Pressable of its own, not a link nested in the sentence: nested
+            text cannot take a hit slop, and this one was a small target. */}
+        <Pressable onPress={() => setBackupHelp((v) => !v)} hitSlop={8}
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+          accessibilityRole="button" accessibilityState={{ expanded: backupHelp }}>
+          <Text style={{ color: T.accent, fontWeight: '600', fontSize: T.fs.sm }}>
+            {backupHelp ? 'Hide how backups work' : 'How backups work'}
+          </Text>
+        </Pressable>
+        {backupHelp && (
+          <View style={{ gap: 8, marginTop: 4 }}>
+            <Footnote>
               <Text style={{ fontWeight: '700' }}>iOS backs them up for you, if you let it.</Text>{' '}
               Apple includes an app's data in iCloud Backup, so setting up a
               replacement phone from a backup brings your receipts and their photos
               back with it. That is iOS doing it, not us: we cannot see whether your
               backup is on, and you can switch it off per app in your iCloud
               settings.
-            </Text>
-            <Text style={s.note}>
+            </Footnote>
+            <Footnote>
               <Text style={{ fontWeight: '700' }}>Deleting the app deletes them.</Text>{' '}
               That is not a backup situation, it is a delete, and nothing brings them
               back.
-            </Text>
-            <Text style={s.note}>
+            </Footnote>
+            <Footnote>
               <Text style={{ fontWeight: '700' }}>An archive is the copy you control.</Text>{' '}
-              The Summary tab makes one as a .zip holding every receipt and every
-              photo, and hands it to the usual share sheet, so it can go to iCloud
-              Drive, Dropbox, Google Drive, Files or anywhere else you keep things.
-              Restore it here afterwards. Set the range to "All receipts": a single
-              year is substantiation for that year, not a backup.
-            </Text>
-          </>
+              It holds every receipt and every photo and goes to the share sheet, so
+              it can go to iCloud Drive, Dropbox, Google Drive, Files or anywhere else
+              you keep things. Restore it here afterwards.
+            </Footnote>
+          </View>
         )}
-      >
-        {canRestore && (
-          <Row label="Restore from a receipt archive (.zip)" k="archive" onPress={runRestoreArchive} />
-        )}
-        {backupLine && <Text style={s.backupLine}>{backupLine}</Text>}
-      </Section>
+      </LedgerSection>
 
-      {/* When the lock cannot be used, the reason stays in view: it explains a
-          control that does nothing, which a folded paragraph would hide. */}
-      <Section
-        title="PRIVACY"
-        details={lockAvailable ? (
-          <Text style={s.note}>
-            Face ID, Touch ID or your passcode is needed to open the app, and again
-            after a minute away. Your receipts are on this device, so this is the
-            only thing between them and whoever picks up your phone.
-          </Text>
-        ) : undefined}
-      >
-        <Pressable
-          style={[s.row, s.toggleRow]}
-          onPress={() => {
+      <LedgerSection n="03" title="Lock">
+        <LedgerSwitchRow
+          label="Require Face ID to open"
+          value={lockOn === true}
+          disabled={!lockAvailable || lockOn == null}
+          onValueChange={(next) => {
             if (!lockAvailable || lockOn == null) return;
-            const next = !lockOn;
             setLockOn(next);
             void setLockEnabled(next);
           }}
-          disabled={!lockAvailable || lockOn == null}
-          accessibilityRole="switch"
-          accessibilityLabel="Require Face ID to open TaxTrail"
-          accessibilityState={{ checked: lockOn === true, disabled: !lockAvailable }}
-        >
-          <Text style={{ color: lockAvailable ? T.text : T.muted2, fontSize: T.fs.body, flex: 1 }}>
-            Require Face ID to open
-          </Text>
-          <Icon
-            name={lockOn && lockAvailable ? 'checkbox' : 'square-outline'}
-            size={22}
-            color={lockAvailable ? (lockOn ? T.accent : T.muted) : T.muted2}
-          />
-        </Pressable>
-        {lockAvailable == null && <Text style={s.note}>Checking what this phone can use.</Text>}
-        {lockAvailable === false && (
-          <Text style={s.note}>
-            Unavailable: this phone has no Face ID, Touch ID or passcode set, so there
-            would be no way back in.
-          </Text>
-        )}
-      </Section>
+        />
+        {/* When the lock cannot be used, the reason stays in view: it explains
+            a switch that does nothing. */}
+        <Footnote>
+          {lockAvailable == null
+            ? 'Checking what this phone can use.'
+            : lockAvailable
+              ? 'Asked when TaxTrail opens, and again after a minute away.'
+              : 'Unavailable: this phone has no Face ID, Touch ID or passcode set, so there would be no way back in.'}
+        </Footnote>
+      </LedgerSection>
 
-      <Section title="APPEARANCE">
-        <View style={s.segment}>
-          {([
-            ['system', 'System'],
-            ['light', 'Light'],
-            ['dark', 'Dark'],
-          ] as [ThemeChoice, string][]).map(([value, label]) => {
-            const on = theme === value;
-            return (
-              <Pressable
-                key={value}
-                style={[s.segmentBtn, on && s.segmentBtnOn]}
-                onPress={() => { void setThemeChoice(value); }}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected: on }}
-              >
-                {/* The selected label is `text`, not `accent`: accent on
-                    accentSoft flattens to about 4.1:1, under the AA bar this
-                    project holds every other label to. The accent border
-                    carries the selection instead.
-
-                    SummaryScreen's range chips do recolour their label and sit
-                    at 3.47:1 because of it. That is older, it is Tyler's brand
-                    colour, and it belongs with the four baselined ratios he
-                    still has to rule on, not with a silent change here. */}
-                <Text style={[s.segmentText, on && { color: T.text, fontWeight: '700' }]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      <LedgerSection n="04" title="Appearance">
+        <LedgerSegment<ThemeChoice>
+          label="Appearance"
+          options={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]}
+          value={theme}
+          onChange={(v) => { void setThemeChoice(v); }}
+        />
         {/* "System" explains itself on a build that honours it. Only an older
             binary, where it cannot follow the phone yet, needs a sentence. */}
         {APP_BUILD < 7 && (
-          <Text style={s.note}>
+          <Footnote>
             Light and Dark work now. System will follow your phone's setting after
             the next app update from the App Store.
-          </Text>
+          </Footnote>
         )}
-      </Section>
+      </LedgerSection>
 
       {/*
         The app learns a sales-tax rate per city and uses it on every later
         receipt there, so one misread percentage keeps being wrong long after
-        the parser stopped making that mistake. D-095 and D-096 each fixed a
-        SOURCE of that; nothing let the user undo one that had already
-        happened, and deleting every receipt did not clear it either, because
-        the rates live under their own key (D-105).
+        the parser stopped making that mistake (D-105). Since r52/r53 one city
+        is fixed by changing the rate on any of its receipts, so forgetting them
+        all is the blunt tool, not the only one (D-112).
       */}
-      <Section
-        title="WHAT TAXTRAIL REMEMBERS"
-        details={(
-          <Text style={s.note}>
-            A rate learned from one receipt is reused for later receipts in the
-            same city. If a rate looks wrong, forget them all: the next receipt
-            in each place reads its own rate again, which it prefers anyway.
-          </Text>
-        )}
-      >
-        <Row label="Forget learned sales-tax rates" k="rates" onPress={confirmForgetRates} />
-      </Section>
+      <LedgerSection n="05" title="Sales tax rates">
+        <LedgerRow label="Learned"
+          value={cities == null ? '' : cities === 0 ? 'None' : `${cities} ${cities === 1 ? 'city' : 'cities'}`} />
+        <LedgerRow label="Forget learned rates" busy={busy === 'rates'} disabled={busy != null}
+          onPress={confirmForgetRates} />
+        <Footnote>To fix one city, change the rate on any of its receipts.</Footnote>
+      </LedgerSection>
 
-      <Section
-        title="HELP AND ABOUT"
-        details={(
-          <Text style={s.note}>
-            Every receipt is read and stored on this device. TaxTrail has no
-            servers, no account, and nothing to upload.
-          </Text>
-        )}
-      >
+      <LedgerSection n="06" title="Help">
         {/*
           Goes through the composer rather than a bare mailto:, so the user can
-          attach the diagnostics that make a parser bug fixable — and can see
+          attach the diagnostics that make a parser bug fixable, and can see
           exactly what they are attaching. See D-059.
         */}
         {isFeedbackAvailable() && (
-          <Row label="Send feedback" tone="accent" onPress={() => setFeedback(true)} />
+          <LedgerRow label="Send feedback" chevron disabled={busy != null} onPress={() => setFeedback(true)} />
         )}
-        <Row label={`Email ${SUPPORT_EMAIL}`}
+        <LedgerRow label="Email support" value={SUPPORT_EMAIL} disabled={busy != null}
           onPress={() => { void Linking.openURL(`mailto:${SUPPORT_EMAIL}`); }} />
-        <Row label="Privacy policy" tone="accent"
+        <LedgerRow label="Privacy policy" external disabled={busy != null}
           onPress={() => { void Linking.openURL(`${SITE}/privacy`); }} />
-      </Section>
+      </LedgerSection>
 
       {dev && (
-        <Section title="DEVELOPER">
+        <LedgerSection n="07" title="Developer">
           {/*
-            Both of these are useful to Tyler and misleading to everyone else.
-            The JSON backup records image PATHS, which go stale on reinstall —
-            it looks like a backup and is not one; the archive export is. The
+            Both exports are useful to Tyler and misleading to everyone else.
+            The JSON backup records image PATHS, which go stale on reinstall:
+            it looks like a backup and is not one; the archive is. The
             diagnostics dump is raw OCR text, useful only to somebody fixing the
             parser. Hidden rather than removed, because they are how parser bugs
             get fixed at all (D-057).
           */}
-          <Row label="Parser diagnostics (raw OCR text)" k="diag"
+          <LedgerRow label="Parser diagnostics (raw OCR text)" busy={busy === 'diag'} disabled={busy != null}
             onPress={() => run('diag', () => exportDiagnostics(receipts))} />
-          <Row label="Full JSON backup (data only, no images)" k="backup"
+          <LedgerRow label="Full JSON backup (data only, no images)" busy={busy === 'backup'} disabled={busy != null}
             onPress={() => run('backup', () => exportBackup(receipts))} />
-          <Row label={
+          <LedgerRow tone="accent" label={
             updateState === 'checking' ? 'Checking…'
               : updateState === 'none' ? 'Up to date · tap to check again'
               : updateState === 'error' ? 'Check failed · tap to retry'
               : 'Check for updates'
-          } tone="accent" onPress={checkForUpdate} />
-          <Row label="Turn off developer options" onPress={disableDev} />
-          <Text style={s.note}>
+          } disabled={busy != null} onPress={checkForUpdate} />
+          <LedgerRow label="Turn off developer options" disabled={busy != null} onPress={disableDev} />
+          <Footnote>
             Channel {String(Updates.channel ?? 'none')} · runtime {String(Updates.runtimeVersion ?? 'unknown')}
-          </Text>
-        </Section>
+          </Footnote>
+        </LedgerSection>
       )}
 
-      {/* The warning is not folded: it is the sentence that has to be read
-          before the button is pressed, not after. */}
-      <Section title="DANGER ZONE" danger>
-        <Row label="Delete all receipts and images" k="delete" tone="danger" onPress={confirmDeleteAll} />
-        <Text style={s.note}>
-          Irreversible. Export a receipt archive first if you might want any of
-          it back.
-        </Text>
-      </Section>
+      {/* Unnumbered and ruled in red. Its warning is not folded: it is the
+          sentence that has to be read before the button is pressed. */}
+      <View style={{ marginTop: 32, borderTopWidth: 1, borderTopColor: T.danger }}>
+        <LedgerRow label="Delete all receipts" tone="danger" ruleColor={T.danger}
+          busy={busy === 'delete'} disabled={busy != null} onPress={confirmDeleteAll} />
+        <Footnote>Cannot be undone. Make an archive first.</Footnote>
+      </View>
 
       <FeedbackComposer
         visible={feedback}
@@ -507,100 +488,29 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         onClose={() => setFeedback(false)}
       />
 
-      <Pressable onPress={tapVersion} hitSlop={10}>
+      {/* The version stamp, once. Summary carries it too; the receipt count
+          and "100% on-device" line that sat under it here repeated the header
+          badge and the receipts section, and are gone (D-113). */}
+      <Pressable onPress={tapVersion} hitSlop={10} style={{ marginTop: 28 }}>
         <Text style={s.version}>{versionStamp()}</Text>
       </Pressable>
       {/* No `!dev` guard: it batches with setDev(true), so the seventh tap's
           confirmation could never render. Nothing shows before the unlock now,
           so this line only ever carries the confirmation itself. */}
       {hint && <Text style={[s.version, { color: T.muted }]}>{hint}</Text>}
-      <Text style={s.version}>
-        {receipts.length} receipt{receipts.length === 1 ? '' : 's'} · 100% on-device
-      </Text>
     </ScrollView>
   );
 }
 
-/*
- * One settings card (D-111).
- *
- * Tyler, 2026-11-07: the screen was "cluttered and not well organized", and he
- * asked for each section's text and details to collapse. So a card shows its
- * title, its controls and anything that changes or warns; the explanation
- * behind them sits under "Details", closed until asked for.
- *
- * Defined outside SettingsScreen on purpose. A component declared inside a
- * render function is a new type every render, so React would remount it and
- * the open/closed state would snap shut whenever anything else on the screen
- * changed, such as the busy spinner on a row.
- */
-function Section({ title, danger, details, children }: {
-  title: string; danger?: boolean; details?: React.ReactNode; children?: React.ReactNode;
-}) {
-  const T = useTheme();
-  const s = makeStyles(T);
-  const [open, setOpen] = useState(false);
-  return (
-    <View style={[s.card, danger ? { borderColor: T.dangerLine } : null]}>
-      <Text style={[s.title, danger ? { color: T.danger } : null]}>{title}</Text>
-      {children}
-      {details != null && (
-        <>
-          <Pressable
-            style={s.detailsToggle}
-            onPress={() => setOpen((o) => !o)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            accessibilityLabel={`${open ? 'Hide' : 'Show'} details, ${title.toLowerCase()}`}
-          >
-            <Text style={s.detailsToggleText}>{open ? 'Hide details' : 'Details'}</Text>
-            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={T.accent} />
-          </Pressable>
-          {open && details}
-        </>
-      )}
-    </View>
-  );
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Nov 21, 2026" from an ISO timestamp, in local time. No Intl needed. */
+function shortDate(iso: string): string | null {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
 const makeStyles = styled((T) => ({
-  card: {
-    backgroundColor: T.card, borderColor: T.line, borderWidth: 1, borderRadius: T.radius,
-    padding: 14, marginTop: 12,
-  },
-  title: { color: T.accent, fontSize: T.fs.xs, letterSpacing: 0.8, fontWeight: '700', marginBottom: 8 },
-  status: { color: T.muted, fontSize: T.fs.md, marginBottom: 10 },
-  row: {
-    backgroundColor: T.card2, borderColor: T.line, borderWidth: 1, borderRadius: 10,
-    paddingVertical: 12, paddingHorizontal: 12, marginBottom: 8,
-  },
-  /* The one factual line: how many receipts no archive holds. Accent rather
-     than danger, because this is information and not an alarm. */
-  backupLine: { color: T.accent, fontSize: T.fs.sm, fontWeight: '600', marginTop: 8 },
-  note: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 4 },
-  // card2, not bg2: LIGHT.bg2 and LIGHT.card are both #ffffff, so an inset
-  // drawn with bg2 vanishes into the card it sits on. card2 is the inset
-  // colour in both palettes.
-  segment: {
-    flexDirection: 'row', gap: 6, backgroundColor: T.card2, borderRadius: 10,
-    borderColor: T.line, borderWidth: 1, padding: 4,
-  },
-  segmentBtn: {
-    flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 7,
-    borderColor: 'transparent', borderWidth: 1,
-  },
-  segmentBtnOn: { backgroundColor: T.accentSoft, borderColor: T.accentLine },
-  segmentText: { color: T.muted, fontSize: T.fs.body, fontWeight: '600' },
-  // Composed with `row`, which has no flexDirection, so a label and a control
-  // laid out with it alone stack vertically. Only the difference lives here.
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 14, letterSpacing: 0.3 },
-  // A text link rather than a row: it reveals reading, it does not do anything.
-  // paddingVertical plus hitSlop keeps the target near 44pt for a 15pt label.
-  detailsToggle: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start',
-    paddingVertical: 8, marginTop: 2,
-  },
-  detailsToggleText: { color: T.accent, fontSize: T.fs.sm, fontWeight: '600' },
+  version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 6, letterSpacing: 0.3, fontFamily: MONO },
 }));

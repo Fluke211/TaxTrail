@@ -1,10 +1,12 @@
 // Receipts list + detail modal (image, fields, edit, delete, raw-text copy).
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, FlatList, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { styled, useTheme } from '../lib/theme';
+import { MONO, styled, useTheme } from '../lib/theme';
+import Icon from '../components/Icon';
+import { LedgerField, LedgerRow, LedgerSection, LedgerSwitchRow, useLedgerInputStyle } from '../components/Ledger';
 import MoneyInput from '../components/MoneyInput';
 import DateInput from '../components/DateInput';
 import { resolveImage } from '../lib/images';
@@ -32,6 +34,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
 }) {
   const T = useTheme();
   const s = makeStyles(T);
+  const ledgerInput = useLedgerInputStyle();
   const [selected, setSelected] = useState<Receipt | null>(null);
   const [showCats, setShowCats] = useState(false);
   // The receipt being reported, or null. Held separately from `selected` so the
@@ -46,7 +49,11 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
    */
   const [rateEdited, setRateEdited] = useState(false);
   const selectedId = selected ? selected.id : null;
-  useEffect(() => { setRateEdited(false); }, [selectedId]);
+  useEffect(() => { setRateEdited(false); dateDraft.current = null; }, [selectedId]);
+  // What Save must read that state may not hold yet: the date as typed (the
+  // field reports it only on blur) and a rate typed but not confirmed.
+  const dateDraft = useRef<string | null>(null);
+  const ratePending = useRef<(() => { ok: boolean; rate?: number }) | null>(null);
   const rateCity: string | null = useMemo(() => {
     if (!selected || !selected.ocrText) return null;
     try { return C.parseReceipt(selected.ocrText).city || null; } catch { return null; }
@@ -64,7 +71,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   }, [openId, receipts, onOpened]);
 
   const remove = useCallback((r: Receipt) => {
-    Alert.alert('Delete receipt?', `${r.merchant} · $${r.total.toFixed(2)}`, [
+    Alert.alert('Delete receipt?', `${r.merchant} · ${money(r.total)}`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive',
@@ -85,24 +92,32 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   const saveEdits = useCallback(async () => {
     if (!selected) return;
     /*
-     * Normalize once more here, not only on the field's blur.
-     * Tapping Save does blur the input first, but a save that arrives any
-     * other way must not be the one path that writes a non-ISO date, because
-     * nothing downstream would report it.
+     * Save sits in the top bar and can be tapped with the keyboard up, and on
+     * iOS that does not blur the field being typed in (D-113 review). So read
+     * what the fields hold rather than what state has caught up with: the date
+     * as typed, and a tax rate typed but not yet confirmed with Use.
      */
-    const iso = DI.normalizeDateInput(selected.date);
+    const pending = ratePending.current ? ratePending.current() : { ok: true };
+    if (!pending.ok) return;   // the rate box is showing why
+    const taxRate = pending.rate != null ? pending.rate : selected.taxRate;
+    const rateIsUsers = rateEdited || pending.rate != null;
+    const rawDate = dateDraft.current != null ? dateDraft.current : selected.date;
+    // Normalized here as well as on blur: no path may write a non-ISO date,
+    // because nothing downstream would report it (D-100).
+    const iso = DI.normalizeDateInput(rawDate);
     if (!iso) {
       Alert.alert(
         'That date cannot be read',
-        `"${selected.date}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
+        `"${rawDate}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
       );
       return;
     }
-    await updateReceipt({ ...selected, date: iso });
+    await updateReceipt({ ...selected, date: iso, taxRate });
     // Same rule as a fresh scan: a rate the user typed teaches the city.
-    if (rateEdited && RS.shouldLearn(RS.ENTERED, selected.taxRate)) {
-      await taxMemLearn(rateCity, selected.taxRate);
+    if (rateIsUsers && RS.shouldLearn(RS.ENTERED, taxRate)) {
+      await taxMemLearn(rateCity, taxRate);
     }
+    dateDraft.current = null;
     setSelected(null);
     onChanged();
   }, [selected, onChanged, rateEdited, rateCity]);
@@ -135,7 +150,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
                   {item.date} · {item.category}{allocs.length > 1 ? ` +${allocs.length - 1} splits` : ''}
                 </Text>
               </View>
-              <Text style={s.cardAmt}>${item.total.toFixed(2)}</Text>
+              <Text style={s.cardAmt}>{money(item.total)}</Text>
             </Pressable>
           );
         }}
@@ -143,160 +158,148 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
 
       <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>
         {selected && (
-          /*
-            Delete and Save Changes sit OUTSIDE the scroll area.
-            They were the last thing in a long scrolling form, so finishing an
-            edit meant scrolling to find the button that finishes it. Trimming
-            the form would have fixed this one receipt and broken again on the
-            next one with three splits and a note, because the form has no
-            fixed height. A footer has one.
-          */
           <View style={s.detail}>
           {/*
-            The merchant name and the close control are pinned too, for the
-            same reason as the footer: on a long receipt they scrolled away, so
-            which receipt you were editing, and the way out of it, both left
-            the screen. The form now scrolls between two fixed bars.
+            Close and Save are pinned in one bar at the top (D-113). Save used
+            to sit in a pinned footer beside Delete, which put the everyday
+            action and the destructive one side by side; Delete is now the last
+            line of the form, ruled in red, where it takes intent to reach.
+            The bar is pinned for the same reason the footer was: on a long
+            receipt with splits and a note, the way out never scrolls away.
           */}
           <View style={s.titleBar}>
-            <Text style={s.detailTitle} numberOfLines={1}>{selected.merchant}</Text>
-            <Pressable onPress={() => setSelected(null)} hitSlop={10} style={{ padding: 8 }}>
-              <Text style={{ color: T.muted, fontSize: 24 }}>✕</Text>
+            <Pressable onPress={() => setSelected(null)} hitSlop={6} style={s.barBtn}
+              accessibilityRole="button" accessibilityLabel="Close without saving">
+              <Icon name="close" size={22} color={T.text} />
+            </Pressable>
+            <Text style={s.barTitle}>RECEIPT</Text>
+            <Pressable onPress={saveEdits} hitSlop={6} style={[s.barBtn, { alignItems: 'flex-end' }]}
+              accessibilityRole="button">
+              <Text style={s.saveText}>Save</Text>
             </Pressable>
           </View>
           <ScrollView
             style={{ flex: 1 }}
-            // paddingTop 0: the title bar above owns the gap from the notch
-            // now, and the receipt image carries its own margin.
-            contentContainerStyle={{ padding: 16, paddingBottom: 24, paddingTop: 0 }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 48 }}
             // Keeps the focused field above the keyboard. The ScrollView's own
             // inset, not a KeyboardAvoidingView: padding behaviour around a
             // ScrollView does not work (D-092).
             automaticallyAdjustKeyboardInsets
             keyboardDismissMode="interactive"
           >
-            {detailUri && <ZoomableImage uri={detailUri} style={s.detailImg} />}
-            <Text style={s.label}>MERCHANT</Text>
-            <TextInput style={s.input} value={selected.merchant}
-              onChangeText={(v) => setSelected({ ...selected, merchant: v })} />
-            {/* alignItems, because "SALES TAX ($)" wraps to two lines in a
-                third of the screen and the default stretch then dropped its
-                box a line below the other two. */}
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-              <View style={{ flex: 1.2 }}>
-                <Text style={s.label}>DATE</Text>
+            {/* The merchant is the page's heading and is edited in place, so
+                the name no longer appears twice (a title over a MERCHANT
+                field). The photo sits beside it, small, and opens full screen. */}
+            <View style={s.top}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.overline}>MERCHANT</Text>
+                <TextInput style={s.merchant} value={selected.merchant}
+                  onChangeText={(v) => setSelected({ ...selected, merchant: v })}
+                  accessibilityLabel="Merchant" />
+                <Text style={s.bigTotal}>{money(selected.total)}</Text>
+              </View>
+              {detailUri
+                ? <ZoomableImage uri={detailUri} style={s.thumbBig} hint={false} />
+                : <View style={[s.thumbBig, s.noPhoto]}><Text style={s.noPhotoText}>No photo</Text></View>}
+            </View>
+
+            <LedgerSection style={{ marginTop: 22 }} title="Amounts">
+              <LedgerField label="Date">
                 <DateInput
-                  style={[s.input, !DI.isIsoDay(selected.date) && s.inputBad]}
+                  style={[ledgerInput, !DI.isIsoDay(selected.date) && { color: T.danger }]}
                   placeholderTextColor={T.muted}
                   value={selected.date}
+                  onDraft={(raw) => { dateDraft.current = raw; }}
                   onChangeText={(v) => setSelected({ ...selected, date: v })} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.label}>TOTAL ($)</Text>
-                <MoneyInput style={s.input} value={selected.total}
+              </LedgerField>
+              {/*
+                An unreadable date is said out loud rather than stored quietly.
+                Everything downstream assumes ISO: a date in any other shape drops
+                the receipt out of every per-year export and sorts it to the top
+                of the list, and all of that happens without a symptom (D-100).
+              */}
+              {!DI.isIsoDay(selected.date) && (
+                <Text style={s.badHint}>
+                  That date cannot be read. Type it as 7/25/2026 or 2026-07-25.
+                </Text>
+              )}
+              <LedgerField label={selected.total < 0 ? 'Refund' : 'Total'}>
+                <MoneyInput style={ledgerInput} value={selected.total}
                   onChangeValue={(v) => setSelected({ ...selected, total: v ?? 0 })} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.label}>SALES TAX ($)</Text>
-                <MoneyInput style={s.input} value={selected.salesTax}
+              </LedgerField>
+              <LedgerField label="Sales tax">
+                <MoneyInput style={ledgerInput} value={selected.salesTax}
                   onChangeValue={(v) => setSelected({ ...selected, salesTax: v })} />
-              </View>
-            </View>
-            {/*
-              An unreadable date is said out loud rather than stored quietly.
-              Everything downstream assumes ISO: a date in any other shape drops
-              the receipt out of every per-year export and sorts it to the top
-              of the list, and all of that happens without a symptom (D-100).
-            */}
-            {!DI.isIsoDay(selected.date) && (
-              <Text style={s.badHint}>
-                That date cannot be read. Type it as 7/25/2026 or 2026-07-25.
-              </Text>
-            )}
-            <TaxRateLine
-              rate={selected.taxRate}
-              source={rateEdited ? RS.ENTERED : 'as saved'}
-              city={rateCity}
-              resetKey={selectedId}
-              onChange={(rate) => { setSelected({ ...selected, taxRate: rate }); setRateEdited(true); }}
-            />
-            {/* The only way to turn a receipt into a credit by hand: the money
-                fields are decimal-pads and iOS gives them no minus key. Flips
-                the sales tax with the total, because a return takes the tax
-                back out too. */}
-            <Pressable
-              hitSlop={10}
-              style={s.refundToggle}
-              onPress={() => setSelected({
-                ...selected,
-                total: -selected.total,
-                salesTax: selected.salesTax == null ? null : -selected.salesTax,
-              })}
-            >
-              <Text style={[s.refundLabel, selected.total < 0 && { color: T.danger, fontWeight: '700' }]}>
-                {selected.total < 0 ? '☑' : '☐'} Refund (negative amount)
-              </Text>
-            </Pressable>
-            <Text style={s.label}>MAIN TAX CATEGORY</Text>
-            <Pressable style={s.input} onPress={() => setShowCats(!showCats)}>
-              <Text style={{ color: T.text }}>{selected.category} ▾</Text>
-            </Pressable>
-            <CategoryPicker
-              visible={showCats}
-              categories={CATEGORY_NAMES}
-              lineFor={SC_BY_NAME}
-              selected={selected.category}
-              title="Main tax category"
-              onSelect={(name) => setSelected({ ...selected, category: name, scheduleC: SC_BY_NAME[name] || '' })}
-              onClose={() => setShowCats(false)}
-            />
-            <Text style={s.hint}>{SC_BY_NAME[selected.category] || ''}</Text>
-            {allocationsOf(selected).length > 1 && (
-              <>
-                <Text style={s.label}>SPLITS</Text>
-                {allocationsOf(selected).map((a, i) => (
-                  <Text key={i} style={{ color: T.muted, fontSize: T.fs.md, marginBottom: 2 }}>
-                    · {a.category}: ${a.amount.toFixed(2)}{a.tax ? ` ($${a.base?.toFixed(2)} + $${a.tax.toFixed(2)} tax)` : ''}
-                  </Text>
-                ))}
-              </>
-            )}
-            <Text style={s.label}>NOTES</Text>
-            <TextInput style={[s.input, { minHeight: 50 }]} multiline value={selected.notes}
-              onChangeText={(v) => setSelected({ ...selected, notes: v })} />
+              </LedgerField>
+              <TaxRateLine
+                layout="row"
+                rate={selected.taxRate}
+                source={rateEdited ? RS.ENTERED : 'as saved'}
+                city={rateCity}
+                resetKey={selectedId}
+                pendingRef={ratePending}
+                onChange={(rate) => { setSelected({ ...selected, taxRate: rate }); setRateEdited(true); }}
+              />
+              {/* The only way to turn a receipt into a credit by hand: the money
+                  fields are decimal-pads and iOS gives them no minus key. Flips
+                  the sales tax with the total, because a return takes the tax
+                  back out too. */}
+              <LedgerSwitchRow
+                label="Refund"
+                sub="Money back, recorded as a negative amount"
+                value={selected.total < 0}
+                onValueChange={() => setSelected({
+                  ...selected,
+                  total: -selected.total,
+                  salesTax: selected.salesTax == null ? null : -selected.salesTax,
+                })}
+              />
+            </LedgerSection>
+
+            <LedgerSection title="Tax category">
+              <LedgerRow label={selected.category} sub={SC_BY_NAME[selected.category] || undefined}
+                chevron onPress={() => setShowCats(true)}
+                accessibilityLabel={`Tax category, ${selected.category}. Change it`} />
+              <CategoryPicker
+                visible={showCats}
+                categories={CATEGORY_NAMES}
+                lineFor={SC_BY_NAME}
+                selected={selected.category}
+                title="Tax category"
+                onSelect={(name) => setSelected({ ...selected, category: name, scheduleC: SC_BY_NAME[name] || '' })}
+                onClose={() => setShowCats(false)}
+              />
+              {allocationsOf(selected).length > 1 && (
+                <Text style={[s.overline, { marginTop: 18, marginBottom: 2 }]}>SPLITS</Text>
+              )}
+              {allocationsOf(selected).length > 1 && allocationsOf(selected).map((a, i) => (
+                <LedgerRow key={i} label={a.category}
+                  sub={a.tax ? `${money(a.base ?? 0)} + ${money(a.tax)} tax` : undefined}
+                  value={money(a.amount)} valueTone="normal" />
+              ))}
+              <Text style={[s.overline, { marginTop: 18 }]}>NOTES</Text>
+              <TextInput style={s.notes} multiline value={selected.notes}
+                placeholder="e.g. Materials for the Nakamura job" placeholderTextColor={T.muted2}
+                onChangeText={(v) => setSelected({ ...selected, notes: v })}
+                accessibilityLabel="Notes" />
+            </LedgerSection>
 
             {/*
-              Both links on ONE row, and both labels short enough to sit there.
-              Stacked full-width they pushed Delete and Save Changes off the
-              bottom of the screen, so saving an edit meant scrolling to find
-              the button that finishes the job.
-
               Reporting from HERE rather than from Settings is what makes the
               report useful: it carries this one receipt's text and photo, which
               is the pair that fixes a parser bug, instead of every receipt on
               the device, most of which scanned fine.
             */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 18, marginTop: 14, flexWrap: 'wrap' }}>
-              <Pressable hitSlop={8}
-                onPress={async () => { await Clipboard.setStringAsync(selected.ocrText || ''); Alert.alert('Raw text copied'); }}>
-                <Text style={s.linkSm}>COPY RAW TEXT</Text>
-              </Pressable>
+            <View style={{ marginTop: 28, borderTopWidth: 1, borderTopColor: T.text }}>
+              <LedgerRow label="Copy the scanned text"
+                onPress={async () => { await Clipboard.setStringAsync(selected.ocrText || ''); Alert.alert('Scanned text copied'); }} />
               {isFeedbackAvailable() && (
-                <Pressable hitSlop={8} onPress={() => setReporting(selected)}>
-                  <Text style={s.linkSm}>REPORT A PROBLEM</Text>
-                </Pressable>
+                <LedgerRow label="Report a scanning problem" chevron onPress={() => setReporting(selected)} />
               )}
+              <LedgerRow label="Delete this receipt" tone="danger" ruleColor={T.danger}
+                onPress={() => remove(selected)} />
             </View>
-
           </ScrollView>
-          <View style={s.actionBar}>
-            <Pressable style={s.dangerBtn} onPress={() => remove(selected)}>
-              <Text style={{ color: T.danger, fontWeight: '600' }}>Delete</Text>
-            </Pressable>
-            <Pressable style={s.primaryBtn} onPress={saveEdits}>
-              <Text style={{ color: '#fff', fontWeight: '600' }}>Save Changes</Text>
-            </Pressable>
-          </View>
           </View>
         )}
       </Modal>
@@ -311,6 +314,15 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   );
 }
 
+/*
+ * Money as people write it. A refund is "-$28.88", never "$-28.88", which
+ * is what toFixed after a dollar sign produced (DESIGN_REVIEW_2026-11, item 10).
+ */
+function money(n: number | null | undefined): string {
+  const v = Number(n || 0);
+  return `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
+}
+
 const makeStyles = styled((T) => ({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
@@ -322,37 +334,31 @@ const makeStyles = styled((T) => ({
   cardSub: { color: T.muted2, fontSize: T.fs.sm, marginTop: 2 },
   cardAmt: { color: T.text, fontSize: T.fs.body, fontWeight: '700' },
   detail: { flex: 1, backgroundColor: T.bg },
-  detailTitle: { color: T.text, fontSize: 20, fontWeight: '700', flex: 1 },
-  detailImg: { width: '100%', height: 260, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.3)', marginTop: 10 },
-  label: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.6, marginTop: 14, marginBottom: 5, fontWeight: '600' },
-  input: {
-    backgroundColor: T.bg2, borderColor: T.line, borderWidth: 1, borderRadius: 10,
-    color: T.text, paddingHorizontal: 12, paddingVertical: 11, fontSize: T.fs.body,
-  },
-  hint: { color: T.muted2, fontSize: T.fs.sm, marginTop: 6 },
-  // A date the app cannot read is shown as wrong, in the same red the Delete
-  // control uses, rather than looking like any other filled-in field.
-  inputBad: { borderColor: T.dangerLine },
-  badHint: { color: T.danger, fontSize: T.fs.sm, marginTop: 6, fontWeight: '600' },
-  linkSm: { color: T.accent, fontSize: T.fs.sm, fontWeight: '600' },
-  // Pinned above the scroll area. The top padding clears the notch, which the
-  // scroll content used to do itself.
+  // Pinned above the scroll area: close, a mono label, Save (D-113). The top
+  // padding clears the notch, which the scroll content used to do itself.
   titleBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, paddingTop: 60, paddingBottom: 10,
-    borderBottomColor: T.line, borderBottomWidth: 1, backgroundColor: T.bg,
+    paddingHorizontal: 10, paddingTop: 54, paddingBottom: 6,
+    borderBottomColor: T.text, borderBottomWidth: 1, backgroundColor: T.bg,
   },
-  // Pinned below the scroll area. The bottom padding clears the home indicator.
-  actionBar: {
-    flexDirection: 'row', gap: 10,
-    paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28,
-    borderTopColor: T.line, borderTopWidth: 1, backgroundColor: T.bg,
+  barBtn: { minWidth: 64, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  barTitle: { color: T.muted, fontFamily: MONO, fontSize: T.fs.xs, letterSpacing: 1 },
+  saveText: { color: T.accent, fontSize: T.fs.lg, fontWeight: '700' },
+  top: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  overline: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.8, fontWeight: '700' },
+  merchant: {
+    color: T.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.3,
+    paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: T.line,
   },
-  refundToggle: { paddingVertical: 6, marginTop: 8, alignSelf: 'flex-start' },
-  refundLabel: { color: T.muted2, fontSize: T.fs.sm, fontWeight: '600' },
-  dangerBtn: {
-    flex: 1, borderColor: T.dangerLine, borderWidth: 1, borderRadius: 12,
-    paddingVertical: 14, alignItems: 'center',
+  bigTotal: { color: T.text, fontFamily: MONO, fontSize: 26, marginTop: 12 },
+  thumbBig: { width: 96, height: 136, borderWidth: 1, borderColor: T.text, backgroundColor: T.bg2 },
+  noPhoto: { alignItems: 'center', justifyContent: 'center' },
+  noPhotoText: { color: T.muted2, fontSize: T.fs.xs },
+  // A date the app cannot read is shown as wrong, in the same red the Delete
+  // control uses, rather than looking like any other filled-in field.
+  badHint: { color: T.danger, fontSize: T.fs.sm, marginTop: 6, fontWeight: '600' },
+  notes: {
+    color: T.text, fontSize: T.fs.body, minHeight: 72, marginTop: 6, padding: 10,
+    borderWidth: 1, borderColor: T.line, backgroundColor: T.bg2, textAlignVertical: 'top',
   },
-  primaryBtn: { flex: 1, backgroundColor: T.accent, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
 }));
