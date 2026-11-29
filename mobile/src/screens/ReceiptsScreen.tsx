@@ -1,5 +1,5 @@
 // Receipts list + detail modal (image, fields, edit, delete, raw-text copy).
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert, FlatList, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
@@ -14,6 +14,10 @@ import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackCom
 import { deleteReceipt, updateReceipt, type Receipt } from '../lib/db';
 import { deleteReceiptFiles } from '../lib/ocr';
 import { SC_BY_NAME, allocationsOf } from '../lib/rows';
+import TaxRateLine from '../components/TaxRateLine';
+import { taxMemLearn } from '../lib/memory';
+const RS = require('../lib/rateSource.js');
+const C = require('../lib/classifier.js');
 const DI = require('../lib/dateInput.js');
 
 const CATEGORY_NAMES: string[] = (require('../lib/classifier.js').CATEGORIES as { name: string }[]).map((c) => c.name);
@@ -33,6 +37,22 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   // The receipt being reported, or null. Held separately from `selected` so the
   // detail modal stays open behind it and comes back if the user cancels.
   const [reporting, setReporting] = useState<Receipt | null>(null);
+  /*
+   * The tax rate on a saved receipt (D-112). Tyler looked for the rate editor
+   * here first, so it is here too. The city is not stored on a receipt, but
+   * the OCR text is, and the parser reads the city back out of it, so a
+   * corrected rate can still fix that city's memory. `rateEdited` is what
+   * marks the rate as the user's own until the sheet closes.
+   */
+  const [rateEdited, setRateEdited] = useState(false);
+  const selectedId = selected ? selected.id : null;
+  useEffect(() => { setRateEdited(false); }, [selectedId]);
+  const rateCity: string | null = useMemo(() => {
+    if (!selected || !selected.ocrText) return null;
+    try { return C.parseReceipt(selected.ocrText).city || null; } catch { return null; }
+    // Keyed on the receipt, not the object: every keystroke makes a new one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   // Arriving from the Capture tab's Recent list with a receipt to open. Cleared
   // through onOpened so dismissing the modal does not immediately reopen it.
@@ -79,9 +99,13 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
       return;
     }
     await updateReceipt({ ...selected, date: iso });
+    // Same rule as a fresh scan: a rate the user typed teaches the city.
+    if (rateEdited && RS.shouldLearn(RS.ENTERED, selected.taxRate)) {
+      await taxMemLearn(rateCity, selected.taxRate);
+    }
     setSelected(null);
     onChanged();
-  }, [selected, onChanged]);
+  }, [selected, onChanged, rateEdited, rateCity]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -189,6 +213,13 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
                 That date cannot be read. Type it as 7/25/2026 or 2026-07-25.
               </Text>
             )}
+            <TaxRateLine
+              rate={selected.taxRate}
+              source={rateEdited ? RS.ENTERED : 'as saved'}
+              city={rateCity}
+              resetKey={selectedId}
+              onChange={(rate) => { setSelected({ ...selected, taxRate: rate }); setRateEdited(true); }}
+            />
             {/* The only way to turn a receipt into a credit by hand: the money
                 fields are decimal-pads and iOS gives them no minus key. Flips
                 the sales tax with the total, because a return takes the tax

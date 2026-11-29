@@ -9,6 +9,16 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r53 (2026-11-29), built, NOT yet published
+
+- **A saved receipt's tax rate can be changed too** (D-112). Tyler looked for
+  the rate on a saved receipt first, where it was not. It now sits under the
+  money fields on the edit screen, the same line and editor as after a scan.
+  The city is not stored on a receipt, so it is read back out of the saved OCR
+  text, and a corrected rate still fixes that city's memory on Save.
+
+---
+
 ## js r52 (2026-11-28), published 2026-11-28 (group `dfeb7687`)
 
 Published at Tyler's yes, while nothing is in review.

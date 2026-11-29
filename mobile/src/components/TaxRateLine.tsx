@@ -1,0 +1,121 @@
+/*
+ * "Tax rate: 4.712% (printed on receipt)  Change", and the editor behind it.
+ *
+ * One component for both places a rate is corrected (D-112): the review screen
+ * after a scan, and a saved receipt's edit screen. It started on the review
+ * screen only, and the first thing Tyler did was look for it on a saved
+ * receipt, so it lives in both and cannot drift between them.
+ *
+ * The rules (what a typed rate means, what is refused, what will be
+ * remembered) are in rateSource.js and unit-tested; this file is only the UI.
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { styled, useTheme } from '../lib/theme';
+import { MAX_LEARNABLE_RATE } from '../lib/memory';
+const RS = require('../lib/rateSource.js');
+
+export default function TaxRateLine({ rate, source, city, onChange, resetKey, trailing }: {
+  rate: number | null;
+  /** One of rateSource.js's labels, shown in brackets. */
+  source: string;
+  /** The city a typed rate would be remembered for, if any. */
+  city: string | null;
+  onChange: (rate: number) => void;
+  /** Closes the editor when it changes, e.g. a different receipt. */
+  resetKey?: string | number | null;
+  /** Drawn at the right end of the line (the review screen's Refund toggle). */
+  trailing?: React.ReactNode;
+}) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  // `null` means the editor is closed.
+  const [text, setText] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => { setText(null); setErr(null); }, [resetKey]);
+
+  const shown = rate != null && (rate > 0 || source === RS.ENTERED) ? RS.formatRate(rate) : 'unknown';
+
+  const open = useCallback(() => {
+    setErr(null);
+    setText(rate != null ? RS.formatRate(rate).replace(/%$/, '') : '');
+  }, [rate]);
+  const close = useCallback(() => { setText(null); setErr(null); }, []);
+  const apply = useCallback(() => {
+    const r = RS.parseRateInput(text);
+    if (r.error) { setErr(r.error); return; }
+    if (r.rate === null) { close(); return; }
+    onChange(r.rate);
+    close();
+  }, [text, onChange, close]);
+
+  return (
+    <View>
+      <View style={s.row}>
+        {/* The whole line is the target, not one small word. */}
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={text == null ? open : close}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`Tax rate ${shown}, ${source}. ${text == null ? 'Change it.' : 'Cancel.'}`}
+        >
+          <Text style={s.hint} numberOfLines={2}>
+            Tax rate: {shown} ({source}){'  '}
+            <Text style={s.link}>{text == null ? 'Change' : 'Cancel'}</Text>
+          </Text>
+        </Pressable>
+        {trailing}
+      </View>
+      {text != null && (
+        <View style={s.box}>
+          <View style={s.editRow}>
+            <TextInput
+              style={[s.input, { flex: 1 }, err ? s.inputBad : null]}
+              value={text}
+              onChangeText={(v) => { setText(v); setErr(null); }}
+              keyboardType="decimal-pad"
+              autoFocus
+              placeholder="4.712"
+              placeholderTextColor={T.muted2}
+              returnKeyType="done"
+              onSubmitEditing={apply}
+              accessibilityLabel="Sales tax rate, in percent"
+            />
+            <Text style={s.pct}>%</Text>
+            <Pressable style={s.use} onPress={apply} accessibilityRole="button">
+              <Text style={s.useText}>Use</Text>
+            </Pressable>
+          </View>
+          <Text style={[s.hint, err ? { color: T.danger } : null]}>
+            {err ?? 'Type the rate printed on the receipt, as a percent. 0 means no sales tax.'}
+          </Text>
+        </View>
+      )}
+      {/* Said before Save, because saving is when the city learns it. */}
+      {text == null && source === RS.ENTERED && (
+        <Text style={s.hint}>{RS.learnNote(rate, city, MAX_LEARNABLE_RATE)}</Text>
+      )}
+    </View>
+  );
+}
+
+const makeStyles = styled((T) => ({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  hint: { color: T.muted2, fontSize: T.fs.sm, marginTop: 6 },
+  link: { color: T.accent, fontWeight: '600' },
+  box: { marginTop: 6, gap: 2 },
+  editRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: {
+    backgroundColor: T.bg2, borderColor: T.line, borderWidth: 1, borderRadius: 10,
+    color: T.text, paddingHorizontal: 12, paddingVertical: 11, fontSize: T.fs.body,
+  },
+  inputBad: { borderColor: T.dangerLine },
+  pct: { color: T.muted, fontSize: T.fs.body, fontWeight: '600' },
+  use: {
+    backgroundColor: T.accent, borderRadius: 10, paddingHorizontal: 18,
+    minHeight: 44, justifyContent: 'center',
+  },
+  useText: { color: '#fff', fontSize: T.fs.body, fontWeight: '700' },
+}));

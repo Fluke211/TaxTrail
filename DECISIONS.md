@@ -6277,6 +6277,15 @@ is not stored on a receipt at all, so editing a saved one could not fix the
 city either. The review screen is where the rate is visible, where it is used,
 and where the city is known.
 
+**Reversed the next day (r53).** The first thing Tyler did with r52 was open a
+saved receipt and look for the rate there. The reasoning above was about where
+the rate is *used*; he was looking where receipts are *kept*. And the city
+argument was wrong: the OCR text is stored, and `parseReceipt` reads the city
+back out of it. So the line and its editor are one component now
+(`TaxRateLine`), on both screens. On a saved receipt the source reads "as
+saved" until the user changes it, and a changed rate teaches the city on Save
+exactly as after a scan.
+
 **What a typed rate does:** it is used for this receipt and, on Save, replaces
 the city's remembered rate (`rateSource` ENTERED, learned like a printed rate).
 That is the targeted fix Settings' "Forget learned sales-tax rates" never was:
