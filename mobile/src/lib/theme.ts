@@ -6,7 +6,7 @@
 // and build their StyleSheet from the palette it returns — StyleSheet.create
 // runs once at module load, so a themed screen cannot keep its styles at module
 // scope. See `styled()` below.
-import { StyleSheet, useColorScheme } from 'react-native';
+import { Platform, StyleSheet, useColorScheme } from 'react-native';
 import { useThemeChoice } from './appearance';
 
 export interface Palette {
@@ -249,3 +249,10 @@ export function styled<S extends StyleSheet.NamedStyles<S>>(
     return s;
   };
 }
+
+/*
+ * The ledger's figure face (D-113): amounts, counts, section numbers. Menlo
+ * ships with iOS, so it costs no font loading and no download, and every digit
+ * is the same width, which is what makes a column of amounts line up.
+ */
+export const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' }) as string;

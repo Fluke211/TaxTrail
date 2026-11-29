@@ -1,0 +1,214 @@
+/*
+ * The Ledger building blocks (D-113).
+ *
+ * Tyler chose "Ledger, with native-style toggles" from three directions drawn
+ * on the design canvas (docs/DESIGN_REVIEW_2026-11.md). The idea is a page in
+ * a bookkeeping ledger rather than a stack of cards: numbered sections under a
+ * double rule, rows separated by hairlines, figures in a monospaced face so
+ * they line up, and no box drawn inside another box. Switches are the iOS
+ * system switch, because that is the one control everybody already knows how
+ * to read.
+ *
+ * Every row is at least 52 points tall, over the 44 Apple asks for.
+ */
+import React from 'react';
+import { ActivityIndicator, Pressable, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { MONO, styled, useTheme } from '../lib/theme';
+import Icon from './Icon';
+
+export function LedgerTitle({ children }: { children: React.ReactNode }) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  return <Text style={s.title} accessibilityRole="header">{children}</Text>;
+}
+
+/** A numbered section: "01  PLAN" over a double rule. */
+export function LedgerSection({ n, title, children, style }: {
+  n?: string; title?: string; children?: React.ReactNode; style?: StyleProp<ViewStyle>;
+}) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  return (
+    <View style={[s.section, style]}>
+      {title != null && (
+        <>
+          <View style={s.heading}>
+            {n != null && <Text style={s.num}>{n}</Text>}
+            <Text style={s.headText} accessibilityRole="header">{title.toUpperCase()}</Text>
+          </View>
+          {/* Two hairlines two points apart: a ledger's double rule. */}
+          <View style={s.double} />
+        </>
+      )}
+      {children}
+    </View>
+  );
+}
+
+type Tone = 'normal' | 'accent' | 'danger';
+type ValueTone = 'normal' | 'muted' | 'good' | 'warn';
+
+/*
+ * One ledger line: a label on the left, a figure or a control on the right.
+ * With onPress it is a button; without, a plain line of information. A
+ * chevron means "opens something", `external` means "leaves the app".
+ */
+export function LedgerRow({
+  label, sub, value, valueTone = 'muted', tone = 'normal', onPress, chevron, external,
+  busy, right, disabled, accessibilityLabel, ruleColor,
+}: {
+  label: string;
+  sub?: string;
+  value?: string;
+  valueTone?: ValueTone;
+  tone?: Tone;
+  onPress?: () => void;
+  chevron?: boolean;
+  external?: boolean;
+  busy?: boolean;
+  right?: React.ReactNode;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  /** Overrides the hairline under the row (the danger row is ruled in red). */
+  ruleColor?: string;
+}) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  const labelColor = tone === 'danger' ? T.danger : tone === 'accent' ? T.accent : T.text;
+  // 'warn' is bold text, not the warn colour: on the light ground that amber
+  // measures under 4.5:1, and a figure that needs attention has to be legible.
+  const valueColor = valueTone === 'good' ? T.good
+    : valueTone === 'normal' || valueTone === 'warn' ? T.text : T.muted;
+  const body = (
+    <>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.label, { color: disabled ? T.muted2 : labelColor },
+          tone !== 'normal' && { fontWeight: '600' }]}>{label}</Text>
+        {sub ? <Text style={s.sub}>{sub}</Text> : null}
+      </View>
+      {busy ? <ActivityIndicator color={T.accent} /> : null}
+      {!busy && value != null ? (
+        <Text style={[s.value, { color: valueColor }, valueTone === 'warn' && { fontWeight: '700' }]} numberOfLines={1}>{value}</Text>
+      ) : null}
+      {!busy && right}
+      {!busy && chevron ? <Icon name="chevron-forward" size={16} color={T.muted2} /> : null}
+      {!busy && external ? <Icon name="open-outline" size={16} color={T.muted2} /> : null}
+    </>
+  );
+  const rowStyle = [s.row, ruleColor ? { borderBottomColor: ruleColor } : null];
+  if (!onPress) {
+    return <View style={rowStyle} accessible accessibilityLabel={accessibilityLabel}>{body}</View>;
+  }
+  return (
+    <Pressable
+      style={({ pressed }) => [rowStyle, pressed && { opacity: 0.6 }]}
+      onPress={onPress}
+      disabled={disabled || busy}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+/** A ledger line whose right side is an input (date, amount). */
+export function LedgerField({ label, children }: { label: string; children: React.ReactNode }) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  return (
+    <View style={s.row}>
+      <Text style={[s.label, { color: T.text, flex: 1 }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+/** The style for an input inside a LedgerField: a right-aligned figure. */
+export function useLedgerInputStyle() {
+  const T = useTheme();
+  return makeStyles(T).fieldInput;
+}
+
+/** A row whose control is the iOS system switch. */
+export function LedgerSwitchRow({ label, sub, value, onValueChange, disabled }: {
+  label: string; sub?: string; value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean;
+}) {
+  return (
+    <LedgerRow
+      label={label}
+      sub={sub}
+      disabled={disabled}
+      right={(
+        <Switch
+          value={value}
+          onValueChange={onValueChange}
+          disabled={disabled}
+          accessibilityLabel={label}
+        />
+      )}
+    />
+  );
+}
+
+/** Three or so options, divided by rules, the chosen one underlined. */
+export function LedgerSegment<V extends string>({ options, value, onChange, label }: {
+  options: [V, string][]; value: V; onChange: (v: V) => void; label: string;
+}) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  return (
+    <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map(([v, text], i) => {
+        const on = v === value;
+        return (
+          <Pressable
+            key={v}
+            onPress={() => onChange(v)}
+            style={[s.segBtn, i > 0 && s.segDivider, on && { borderBottomColor: T.accent }]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={text}
+          >
+            <Text style={[s.segText, on && { color: T.text, fontWeight: '700' }]}>{text}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One or two lines under a section. Anything longer belongs behind a link. */
+export function Footnote({ children }: { children: React.ReactNode }) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  return <Text style={s.foot}>{children}</Text>;
+}
+
+const makeStyles = styled((T) => ({
+  title: { color: T.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.8, marginTop: 10, marginBottom: 6 },
+  section: { marginTop: 28 },
+  heading: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingBottom: 6 },
+  num: { color: T.muted2, fontFamily: MONO, fontSize: T.fs.xs },
+  headText: { color: T.text, fontSize: T.fs.xs, fontWeight: '700', letterSpacing: 0.8 },
+  double: { height: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: T.text },
+  row: {
+    minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8,
+    borderBottomWidth: 1, borderBottomColor: T.line,
+  },
+  label: { fontSize: T.fs.body, lineHeight: T.lh.body },
+  sub: { color: T.muted2, fontSize: T.fs.xs, lineHeight: T.lh.xs, marginTop: 2 },
+  value: { fontFamily: MONO, fontSize: T.fs.md, maxWidth: '55%' },
+  segment: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: T.line },
+  segBtn: {
+    flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center',
+    borderBottomWidth: 3, borderBottomColor: 'transparent',
+  },
+  segDivider: { borderLeftWidth: 1, borderLeftColor: T.line },
+  segText: { color: T.muted, fontSize: T.fs.md },
+  foot: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 8 },
+  fieldInput: {
+    fontFamily: MONO, fontSize: T.fs.body, color: T.text, textAlign: 'right',
+    minWidth: 140, paddingVertical: 8, paddingHorizontal: 0,
+  },
+}));

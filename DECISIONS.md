@@ -6318,3 +6318,52 @@ behind the user's back would be the worse surprise.
 Unit-tested: parsing, formatting, the note's three cases, that an ENTERED rate
 is learned and a typed zero is not, and that the screen and the write gate read
 one ceiling (469 pass). Not seen on a device yet.
+
+## D-113
+
+**Ledger, with native switches: the redesign's direction, and its first two
+screens** (2026-11-29)
+
+Tyler picked direction A, "Ledger", from the three on the design canvas
+(`docs/DESIGN_REVIEW_2026-11.md`), with one change: "native style toggles".
+So the switches are the iOS system `Switch`, the one control everybody already
+reads correctly, and everything else is the ledger: numbered sections under a
+double rule, rows divided by hairlines, figures in a monospaced face so a
+column of amounts lines up, and no box drawn inside another box.
+
+**First two screens, in r54:** Settings and the saved receipt's editor, the
+two he was looking at. The building blocks are `src/components/Ledger.tsx`
+(section, row, field, switch row, segmented control, footnote), so Capture,
+Summary and the receipt list can follow without each inventing its own.
+
+**Settings, reorganised** as drawn: Plan, Your receipts, Lock, Appearance,
+Sales tax rates, Help, then Delete all receipts, unnumbered and ruled in red.
+What changed in substance, not just looks:
+
+- **Make an archive** is in Settings now, beside "Last archive". The screen
+  used to report the backup state and send the user to Summary to act on it.
+  It always archives the whole library, the only kind recorded as a backup.
+- "Last archive" shows the date; "Added since then" appears only when receipts
+  arrived after it. The count line replaces the sentence that said the same.
+- The learned tax rates show how many cities, and the footnote says one city
+  is fixed from any of its receipts (D-112), so "forget them all" reads as the
+  blunt tool it is.
+- The four backup paragraphs sit behind "How backups work". Footnotes are one
+  line. The repeated "100% on-device" line under the version stamp is gone.
+
+**The receipt editor:** Close and Save in one pinned bar at the top; Delete is
+the last line of the form, ruled in red, no longer beside Save in the footer.
+The merchant is the page heading, edited in place, so the name no longer
+appears twice. The photo is a small framed thumbnail beside it that still opens
+full screen. Date, total and sales tax are ledger lines with right-aligned
+figures; the tax rate is a line with its source underneath; Refund is a switch
+with a plain-words subtitle. A refund prints as "-$28.88", never "$-28.88".
+
+**Why the ground did not change yet.** The canvas drew the ledger on a warm
+off-white. The app's light background stays its cool grey for now, because the
+contrast check (correctly) requires a white card to stand out from the page,
+and the screens not yet redone are still made of cards. When the last card is
+gone the page colour moves, and that check retires with them.
+
+Not seen on a device: no simulator here. Reviewed by a separate agent against
+the old screens for lost behaviour before merging.
