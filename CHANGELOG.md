@@ -9,7 +9,9 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r54 (2026-11-29), built, NOT yet published
+## js r54 (2026-11-29), published 2026-11-29 (group `a282d34f`)
+
+Published at Tyler's yes.
 
 The first two screens of the redesign Tyler chose: Ledger, with native
 switches (D-113).
