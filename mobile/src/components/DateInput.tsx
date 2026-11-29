@@ -15,11 +15,19 @@ const D = require('../lib/dateInput.js');
 export default function DateInput({
   value,
   onChangeText,
+  onDraft,
   style,
   placeholderTextColor,
 }: {
   value: string;
   onChangeText: (v: string) => void;
+  /*
+   * The raw text while it is being typed, and null once it settles. For a
+   * Save that can be tapped while the keyboard is still up (D-113): tapping
+   * a control outside the scroll view does not blur this field on iOS, so
+   * onChangeText has not fired yet and the parent would save the old date.
+   */
+  onDraft?: (raw: string | null) => void;
   style?: StyleProp<TextStyle>;
   placeholderTextColor?: string;
 }) {
@@ -39,7 +47,7 @@ export default function DateInput({
       // Deliberately NOT reported per keystroke. Half a date is not a date,
       // and pushing it to the parent makes the warning below flash on every
       // character typed.
-      onChangeText={setDraft}
+      onChangeText={(t) => { setDraft(t); onDraft?.(t); }}
       onBlur={() => {
         if (draft !== null) {
           const normalized = D.normalizeDateInput(draft);
@@ -49,6 +57,7 @@ export default function DateInput({
           onChangeText(normalized || draft.trim());
         }
         setDraft(null);
+        onDraft?.(null);
       }}
     />
   );

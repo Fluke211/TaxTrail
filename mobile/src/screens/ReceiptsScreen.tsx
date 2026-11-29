@@ -1,5 +1,5 @@
 // Receipts list + detail modal (image, fields, edit, delete, raw-text copy).
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, FlatList, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
@@ -49,7 +49,11 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
    */
   const [rateEdited, setRateEdited] = useState(false);
   const selectedId = selected ? selected.id : null;
-  useEffect(() => { setRateEdited(false); }, [selectedId]);
+  useEffect(() => { setRateEdited(false); dateDraft.current = null; }, [selectedId]);
+  // What Save must read that state may not hold yet: the date as typed (the
+  // field reports it only on blur) and a rate typed but not confirmed.
+  const dateDraft = useRef<string | null>(null);
+  const ratePending = useRef<(() => { ok: boolean; rate?: number }) | null>(null);
   const rateCity: string | null = useMemo(() => {
     if (!selected || !selected.ocrText) return null;
     try { return C.parseReceipt(selected.ocrText).city || null; } catch { return null; }
@@ -88,24 +92,32 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   const saveEdits = useCallback(async () => {
     if (!selected) return;
     /*
-     * Normalize once more here, not only on the field's blur.
-     * Tapping Save does blur the input first, but a save that arrives any
-     * other way must not be the one path that writes a non-ISO date, because
-     * nothing downstream would report it.
+     * Save sits in the top bar and can be tapped with the keyboard up, and on
+     * iOS that does not blur the field being typed in (D-113 review). So read
+     * what the fields hold rather than what state has caught up with: the date
+     * as typed, and a tax rate typed but not yet confirmed with Use.
      */
-    const iso = DI.normalizeDateInput(selected.date);
+    const pending = ratePending.current ? ratePending.current() : { ok: true };
+    if (!pending.ok) return;   // the rate box is showing why
+    const taxRate = pending.rate != null ? pending.rate : selected.taxRate;
+    const rateIsUsers = rateEdited || pending.rate != null;
+    const rawDate = dateDraft.current != null ? dateDraft.current : selected.date;
+    // Normalized here as well as on blur: no path may write a non-ISO date,
+    // because nothing downstream would report it (D-100).
+    const iso = DI.normalizeDateInput(rawDate);
     if (!iso) {
       Alert.alert(
         'That date cannot be read',
-        `"${selected.date}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
+        `"${rawDate}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
       );
       return;
     }
-    await updateReceipt({ ...selected, date: iso });
+    await updateReceipt({ ...selected, date: iso, taxRate });
     // Same rule as a fresh scan: a rate the user typed teaches the city.
-    if (rateEdited && RS.shouldLearn(RS.ENTERED, selected.taxRate)) {
-      await taxMemLearn(rateCity, selected.taxRate);
+    if (rateIsUsers && RS.shouldLearn(RS.ENTERED, taxRate)) {
+      await taxMemLearn(rateCity, taxRate);
     }
+    dateDraft.current = null;
     setSelected(null);
     onChanged();
   }, [selected, onChanged, rateEdited, rateCity]);
@@ -197,6 +209,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
                   style={[ledgerInput, !DI.isIsoDay(selected.date) && { color: T.danger }]}
                   placeholderTextColor={T.muted}
                   value={selected.date}
+                  onDraft={(raw) => { dateDraft.current = raw; }}
                   onChangeText={(v) => setSelected({ ...selected, date: v })} />
               </LedgerField>
               {/*
@@ -224,6 +237,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
                 source={rateEdited ? RS.ENTERED : 'as saved'}
                 city={rateCity}
                 resetKey={selectedId}
+                pendingRef={ratePending}
                 onChange={(rate) => { setSelected({ ...selected, taxRate: rate }); setRateEdited(true); }}
               />
               {/* The only way to turn a receipt into a credit by hand: the money
@@ -255,6 +269,9 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
                 onSelect={(name) => setSelected({ ...selected, category: name, scheduleC: SC_BY_NAME[name] || '' })}
                 onClose={() => setShowCats(false)}
               />
+              {allocationsOf(selected).length > 1 && (
+                <Text style={[s.overline, { marginTop: 18, marginBottom: 2 }]}>SPLITS</Text>
+              )}
               {allocationsOf(selected).length > 1 && allocationsOf(selected).map((a, i) => (
                 <LedgerRow key={i} label={a.category}
                   sub={a.tax ? `${money(a.base ?? 0)} + ${money(a.tax)} tax` : undefined}

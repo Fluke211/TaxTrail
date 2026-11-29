@@ -55,7 +55,7 @@ type ValueTone = 'normal' | 'muted' | 'good' | 'warn';
  */
 export function LedgerRow({
   label, sub, value, valueTone = 'muted', tone = 'normal', onPress, chevron, external,
-  busy, right, disabled, accessibilityLabel, ruleColor,
+  busy, right, disabled, accessibilityLabel, ruleColor, group = true,
 }: {
   label: string;
   sub?: string;
@@ -71,6 +71,12 @@ export function LedgerRow({
   accessibilityLabel?: string;
   /** Overrides the hairline under the row (the danger row is ruled in red). */
   ruleColor?: string;
+  /*
+   * Whether a non-pressable row reads as one element to VoiceOver. A row that
+   * holds its own control (a Switch) must NOT: grouping it made the switch
+   * unreachable, because the row has no tap action of its own (D-113 review).
+   */
+  group?: boolean;
 }) {
   const T = useTheme();
   const s = makeStyles(T);
@@ -97,7 +103,7 @@ export function LedgerRow({
   );
   const rowStyle = [s.row, ruleColor ? { borderBottomColor: ruleColor } : null];
   if (!onPress) {
-    return <View style={rowStyle} accessible accessibilityLabel={accessibilityLabel}>{body}</View>;
+    return <View style={rowStyle} accessible={group} accessibilityLabel={group ? accessibilityLabel : undefined}>{body}</View>;
   }
   return (
     <Pressable
@@ -139,6 +145,7 @@ export function LedgerSwitchRow({ label, sub, value, onValueChange, disabled }: 
       label={label}
       sub={sub}
       disabled={disabled}
+      group={false}
       right={(
         <Switch
           value={value}

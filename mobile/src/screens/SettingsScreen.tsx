@@ -286,13 +286,15 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
       */}
       <LedgerSection n="01" title="Plan" style={{ marginTop: 18 }}>
         {pro ? (
-          <LedgerRow label="TaxTrail Pro" value="Active" valueTone="good" chevron
-            accessibilityLabel="TaxTrail Pro is active. Manage subscription"
-            onPress={() => { void manageSubscription(); }} />
+          <>
+            <LedgerRow label="TaxTrail Pro" value="Active" valueTone="good" />
+            <LedgerRow label="Manage subscription" chevron disabled={busy != null}
+              onPress={() => { void manageSubscription(); }} />
+          </>
         ) : (
           <>
             <LedgerRow label="Free plan" value={`${FREE_SCANS_PER_MONTH} scans a month`} />
-            <LedgerRow label="Upgrade to TaxTrail Pro" tone="accent" chevron
+            <LedgerRow label="Upgrade to TaxTrail Pro" tone="accent" chevron disabled={busy != null}
               onPress={async () => { if (await presentPaywall()) onChanged(); }} />
           </>
         )}
@@ -339,12 +341,17 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         )}
         <Footnote>
           Kept only on this phone. iCloud Backup includes them if it is on; an
-          archive is the copy you control.{' '}
-          <Text style={{ color: T.accent, fontWeight: '600' }} onPress={() => setBackupHelp((v) => !v)}
-            accessibilityRole="button">
-            {backupHelp ? 'Hide' : 'How backups work'}
-          </Text>
+          archive is the copy you control.
         </Footnote>
+        {/* A Pressable of its own, not a link nested in the sentence: nested
+            text cannot take a hit slop, and this one was a small target. */}
+        <Pressable onPress={() => setBackupHelp((v) => !v)} hitSlop={8}
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+          accessibilityRole="button" accessibilityState={{ expanded: backupHelp }}>
+          <Text style={{ color: T.accent, fontWeight: '600', fontSize: T.fs.sm }}>
+            {backupHelp ? 'Hide how backups work' : 'How backups work'}
+          </Text>
+        </Pressable>
         {backupHelp && (
           <View style={{ gap: 8, marginTop: 4 }}>
             <Footnote>
@@ -431,11 +438,11 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
           exactly what they are attaching. See D-059.
         */}
         {isFeedbackAvailable() && (
-          <LedgerRow label="Send feedback" chevron onPress={() => setFeedback(true)} />
+          <LedgerRow label="Send feedback" chevron disabled={busy != null} onPress={() => setFeedback(true)} />
         )}
-        <LedgerRow label="Email support" value={SUPPORT_EMAIL}
+        <LedgerRow label="Email support" value={SUPPORT_EMAIL} disabled={busy != null}
           onPress={() => { void Linking.openURL(`mailto:${SUPPORT_EMAIL}`); }} />
-        <LedgerRow label="Privacy policy" external
+        <LedgerRow label="Privacy policy" external disabled={busy != null}
           onPress={() => { void Linking.openURL(`${SITE}/privacy`); }} />
       </LedgerSection>
 
@@ -458,8 +465,8 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
               : updateState === 'none' ? 'Up to date · tap to check again'
               : updateState === 'error' ? 'Check failed · tap to retry'
               : 'Check for updates'
-          } onPress={checkForUpdate} />
-          <LedgerRow label="Turn off developer options" onPress={disableDev} />
+          } disabled={busy != null} onPress={checkForUpdate} />
+          <LedgerRow label="Turn off developer options" disabled={busy != null} onPress={disableDev} />
           <Footnote>
             Channel {String(Updates.channel ?? 'none')} · runtime {String(Updates.runtimeVersion ?? 'unknown')}
           </Footnote>

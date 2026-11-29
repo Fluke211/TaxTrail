@@ -89,15 +89,15 @@ export async function taxMemLearn(city: string | null, rate: number | null): Pro
  * the only cost of clearing the lot is that the next receipt in each city
  * reads its rate off the receipt again, which is what it should prefer anyway.
  */
-/** How many cities have a learned rate, for Settings (D-113). */
-export async function taxMemCityCount(): Promise<number> {
-  const mem = await loadTax();
-  return Object.keys(mem.cities || {}).length;
-}
-
 export async function taxMemForgetAll(): Promise<number> {
   const mem = await loadTax();
   const n = Object.keys(mem.cities || {}).length;
   await AsyncStorage.setItem(TAX_KEY, JSON.stringify({ cities: {}, last: null }));
   return n;
+}
+
+/** How many cities have a learned rate, for Settings (D-113). */
+export async function taxMemCityCount(): Promise<number> {
+  const mem = await loadTax();
+  return Object.keys(mem.cities || {}).length;
 }

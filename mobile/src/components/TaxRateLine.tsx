@@ -9,14 +9,14 @@
  * The rules (what a typed rate means, what is refused, what will be
  * remembered) are in rateSource.js and unit-tested; this file is only the UI.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, type MutableRefObject } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { MONO, styled, useTheme } from '../lib/theme';
 import Icon from './Icon';
 import { MAX_LEARNABLE_RATE } from '../lib/memory';
 const RS = require('../lib/rateSource.js');
 
-export default function TaxRateLine({ rate, source, city, onChange, resetKey, trailing, layout = 'hint' }: {
+export default function TaxRateLine({ rate, source, city, onChange, resetKey, trailing, layout = 'hint', pendingRef }: {
   rate: number | null;
   /** One of rateSource.js's labels, shown in brackets. */
   source: string;
@@ -31,6 +31,13 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
    *  line, "Tax rate" with its source underneath and the figure on the right
    *  (a saved receipt, D-113). */
   layout?: 'hint' | 'row';
+  /*
+   * Set by this component to a function the parent's Save calls first. It
+   * applies a rate that was typed but not confirmed with Use, and returns
+   * { ok: false } (showing the reason) when the text cannot be a rate. Without
+   * it a Save tapped with the box still open dropped the typed rate (D-113).
+   */
+  pendingRef?: MutableRefObject<(() => { ok: boolean; rate?: number }) | null>;
 }) {
   const T = useTheme();
   const s = makeStyles(T);
@@ -54,6 +61,18 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
     onChange(r.rate);
     close();
   }, [text, onChange, close]);
+
+  if (pendingRef) {
+    pendingRef.current = () => {
+      if (text == null) return { ok: true };
+      const r = RS.parseRateInput(text);
+      if (r.error) { setErr(r.error); return { ok: false }; }
+      if (r.rate === null) { close(); return { ok: true }; }
+      onChange(r.rate);
+      close();
+      return { ok: true, rate: r.rate };
+    };
+  }
 
   const sourceLine = source ? source.charAt(0).toUpperCase() + source.slice(1) : '';
   const head = layout === 'row' ? (
