@@ -93,16 +93,16 @@ func rows(_ spec: String) -> [Row] {
   }
 }
 
-func ctLine(_ s: String, _ font: CTFont) -> CTLine {
+func ctLine(_ s: String, _ font: CTFont, _ ink: CGFloat) -> CTLine {
   let attrs: [NSAttributedString.Key: Any] = [
     NSAttributedString.Key(kCTFontAttributeName as String): font,
-    NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0.12, alpha: 1),
+    NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: ink, alpha: 1),
   ]
   return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
 }
 
 // 1600 px wide, which is what ocr.ts resizes every scan to before Vision sees it.
-func render(_ rs: [Row], rotateDeg: CGFloat, blur: Double) -> CGImage {
+func render(_ rs: [Row], rotateDeg: CGFloat, blur: Double, ink: CGFloat = 0.12) -> CGImage {
   let width = 1600, fontSize: CGFloat = 40, lineH: CGFloat = 40 * 1.4, margin: CGFloat = 90
   let height = Int(CGFloat(rs.count) * lineH + margin * 2)
   let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -116,12 +116,12 @@ func render(_ rs: [Row], rotateDeg: CGFloat, blur: Double) -> CGImage {
   let font = CTFontCreateWithName("Courier" as CFString, fontSize, nil)
   for (i, r) in rs.enumerated() {
     let y = CGFloat(height) - margin - CGFloat(i + 1) * lineH + lineH * 0.3
-    let l = ctLine(r.left, font)
+    let l = ctLine(r.left, font, ink)
     let lw = CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil))
     ctx.textPosition = CGPoint(x: r.center ? (CGFloat(width) - lw) / 2 : margin, y: y)
     CTLineDraw(l, ctx)
     if !r.right.isEmpty {
-      let rl = ctLine(r.right, font)
+      let rl = ctLine(r.right, font, ink)
       let rw = CGFloat(CTLineGetTypographicBounds(rl, nil, nil, nil))
       ctx.textPosition = CGPoint(x: CGFloat(width) - margin - rw, y: y)
       CTLineDraw(rl, ctx)
@@ -148,22 +148,54 @@ func ocr(_ img: CGImage, languageCorrection: Bool? = nil) throws -> [VNRecognize
   return req.results ?? []
 }
 
-// Rows from geometry: fragments whose vertical extents overlap by more than
-// half belong to one printed line; within a line, left to right.
-func rebuildRows(_ obs: [VNRecognizedTextObservation]) -> [String] {
-  let items = obs.compactMap { o -> (CGRect, String)? in
+// Rows from geometry, tilt-aware.
+//
+// A photographed receipt is never quite level, and over the width of the paper
+// even one degree puts the price column half a line below its label. So:
+// measure the tilt from the fragments' own corner points, rotate every
+// fragment's centre back by it, then group fragments whose centres sit within
+// half a line of each other, and read each group left to right.
+struct Frag { let text: String; let cx: Double; let cy: Double; let h: Double; let angle: Double }
+
+func frags(_ obs: [VNRecognizedTextObservation], _ w: Double, _ h: Double) -> [Frag] {
+  obs.compactMap { o in
     guard let s = o.topCandidates(1).first?.string else { return nil }
-    return (o.boundingBox, s)
-  }.sorted { $0.0.midY > $1.0.midY }
-  var groups: [[(CGRect, String)]] = []
-  for it in items {
-    if let last = groups.last, let ref = last.first {
-      let overlap = min(ref.0.maxY, it.0.maxY) - max(ref.0.minY, it.0.minY)
-      if overlap > 0.5 * min(ref.0.height, it.0.height) { groups[groups.count - 1].append(it); continue }
+    let dx = Double(o.topRight.x - o.topLeft.x) * w, dy = Double(o.topRight.y - o.topLeft.y) * h
+    let hh = hypot(Double(o.topLeft.x - o.bottomLeft.x) * w, Double(o.topLeft.y - o.bottomLeft.y) * h)
+    return Frag(text: s, cx: Double(o.boundingBox.midX) * w, cy: Double(o.boundingBox.midY) * h, h: hh, angle: atan2(dy, dx))
+  }
+}
+
+func skewOf(_ fs: [Frag]) -> Double {
+  let a = fs.filter { $0.text.count >= 8 }.map { $0.angle }.sorted()
+  return a.isEmpty ? 0 : a[a.count / 2]
+}
+
+func rebuildRows(_ fs: [Frag], skew: Double) -> [String] {
+  let c = cos(-skew), s = sin(-skew)
+  let r = fs.map { f in (f, f.cx * s + f.cy * c, f.cx * c - f.cy * s) }   // (frag, y', x')
+    .sorted { $0.1 > $1.1 }
+  var groups: [[(Frag, Double, Double)]] = []
+  for it in r {
+    if let g = groups.last {
+      let gy = g.map { $0.1 }.reduce(0, +) / Double(g.count)
+      let gh = g.map { $0.0.h }.min() ?? it.0.h
+      if abs(gy - it.1) < 0.5 * min(gh, it.0.h) { groups[groups.count - 1].append(it); continue }
     }
     groups.append([it])
   }
-  return groups.map { g in g.sorted { $0.0.minX < $1.0.minX }.map { $0.1 }.joined(separator: "    ") }
+  return groups.map { g in g.sorted { $0.2 < $1.2 }.map { $0.0.text }.joined(separator: "    ") }
+}
+
+func json(_ obs: [VNRecognizedTextObservation]) -> String {
+  let rows: [[String: Any]] = obs.compactMap { o in
+    guard let c = o.topCandidates(1).first else { return nil }
+    func p(_ q: CGPoint) -> [Double] { [Double(q.x), Double(q.y)] }
+    return ["text": c.string, "confidence": Double(c.confidence),
+            "quad": [p(o.topLeft), p(o.topRight), p(o.bottomRight), p(o.bottomLeft)]]
+  }
+  let d = try! JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys])
+  return String(data: d, encoding: .utf8)!
 }
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "out"
@@ -180,17 +212,21 @@ print("  automaticallyDetectsLanguage \(probe.automaticallyDetectsLanguage)")
 
 for (name, spec) in receipts {
   let rs = rows(spec)
-  for (variant, rot, blur) in [("clean", CGFloat(0), 0.0), ("tilted-blurred", CGFloat(1.2), 1.6)] {
-    let img = render(rs, rotateDeg: rot, blur: blur)
+  for (variant, rot, blur, ink) in [("clean", CGFloat(0), 0.0, CGFloat(0.12)), ("tilted-blurred", CGFloat(1.2), 1.6, CGFloat(0.12)),
+                                   ("tilted-3deg", CGFloat(-3.0), 0.8, CGFloat(0.12)), ("faded-thermal", CGFloat(0.6), 1.2, CGFloat(0.58))] {
+    let img = render(rs, rotateDeg: rot, blur: blur, ink: ink)
     save(img, "\(out)/\(name)-\(variant).png")
     let obs = try ocr(img)
     print("\n\n######## \(name) · \(variant)")
     print("=== APP VIEW (what classifier.js receives today)")
     print(obs.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
-    print("=== ROWS REBUILT FROM GEOMETRY")
-    print(rebuildRows(obs).joined(separator: "\n"))
+    let fs = frags(obs, Double(img.width), Double(img.height))
+    let skew = skewOf(fs)
+    print(String(format: "=== ROWS REBUILT FROM GEOMETRY (measured tilt %.2f deg, drawn at %.1f)", skew * 180 / .pi, Double(rot)))
+    print(rebuildRows(fs, skew: skew).joined(separator: "\n"))
+    try json(obs).write(toFile: "\(out)/\(name)-\(variant).json", atomically: true, encoding: .utf8)
     print("=== WHAT THE WRAPPER DISCARDS: box x,y,w,h · confidence · runner-up readings")
-    for o in obs {
+    for o in (variant == "clean" ? obs : []) {
       let c = o.topCandidates(3)
       let b = o.boundingBox
       let alts = c.dropFirst().map { "\"\($0.string)\" \(String(format: "%.2f", $0.confidence))" }.joined(separator: ", ")
