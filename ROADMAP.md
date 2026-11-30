@@ -211,12 +211,20 @@ what blocks what, not by size.
       with real Vision on a free macOS runner and reproduces the phone's column
       split. Prototypes and fixtures in `tools/ocr-bench/`; the analysis is
       `docs/PARSER_ACCURACY_2026-11.md`
-- [ ] **Self-check on every receipt** (D-114). Says it adds up, or which figure
-      to check and why, as a quiet line. Measures silent errors. JS only, OTA.
-      Uses the remembered city rate as evidence
-- [ ] **Cash sale in a column layout reads the cash tendered as the total**
-      ($60.00 for $55.87). Found by the bench, D-109 family. Fixture first
-- [ ] **Keep Vision's positions** (D-114): our own module in `mobile/modules/`,
+- [x] **Self-check on every receipt** (D-115, js r55). Shows only "Check
+      this", naming the figure and why; never "adds up", after two reviews
+      broke that claim. Every case they built is a test
+- [ ] **Measure the self-check's positive tiers on the OCR bench** (D-115)
+      before any "adds up" reaches the screen or drives `readings.js` further
+      than resolving a contradiction
+- [x] **Cash sale in a column layout reads the cash tendered as the total**
+      ($60.00 for $55.87). Registers printing "CASH TEND" never reached the cash
+      proof. Fixed in js r55 with the bench's own Vision text as the fixture
+- [ ] **AutoZone refunds lose their sales tax.** Three GET lines print
+      (-4.64, -0.62, -0.62) and the parser reads none, so the corpus never
+      pinned refund tax. Found by the self-check (D-115). Pin it, then fix
+- [ ] **Keep Vision's positions** (D-114): `mobile/modules/receipt-ocr`, built
+      and compiling (r55, not yet called). Our own module in `mobile/modules/`,
       shipped switched off in a build, switched on over the air after a phone
       test. The parser reads both ways and the self-check keeps whichever
       proves itself. The diagnostics export carries positions. Rides in build
@@ -228,9 +236,12 @@ what blocks what, not by size.
       against the runner's reading of the same photo
 - [ ] **Learn from corrections, per store**: remember which printed line held
       the right total, and start there next time
-- [ ] *Later:* Apple's on-device model as a referee, choosing only among
-      printed figures with the arithmetic as judge (`expo-ai` 0.3.0 is a
-      preview and needs iOS 16.4)
+- [ ] **Apple's on-device model as a referee** (D-114), Tyler's yes
+      2026-11-30. `mobile/modules/receipt-referee`, built (r55, not yet called):
+      answers only with marks on printed amounts, never a figure, and the
+      arithmetic still judges. Our own module rather than `expo-ai`, which is a
+      preview and would raise the app's minimum iOS to 16.4. Needs iOS 26 and an
+      Apple Intelligence device; everything else carries on without it
 
 ### Polish
 

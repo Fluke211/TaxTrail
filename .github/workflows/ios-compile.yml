@@ -1,0 +1,95 @@
+name: iOS compile preflight
+
+# Builds the whole app for the iOS simulator on a macOS runner: prebuild, pod
+# install, xcodebuild. Free on a public repository, so a native change is
+# proven to compile BEFORE an EAS build is spent on it (D-114).
+#
+# It also checks three things about the result that an EAS build would not
+# tell us until a phone did:
+#   - both local modules (modules/receipt-ocr, modules/receipt-referee) linked
+#   - Apple's FoundationModels is WEAK-linked, so the app still launches on
+#     iOS 15 to 25, which have no such framework
+#   - the permission prompts in the generated Info.plist (D-007: an
+#     unexplained permission is corrosive for a privacy-first app)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/receiptsnap-github-work-4rcvdf]
+    paths: ['mobile/modules/**', 'mobile/package.json', 'mobile/app.json', '.github/workflows/ios-compile.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Machine
+        run: sw_vers && xcodebuild -version && pod --version
+      - run: npm ci
+      - name: Prebuild
+        run: npx expo prebuild --platform ios --no-install --clean
+      - name: Info.plist permission prompts
+        run: |
+          plist=$(ls ios/*/Info.plist | head -1)
+          echo "$plist"
+          /usr/libexec/PlistBuddy -c Print "$plist" | grep -E "UsageDescription" || echo "(none)"
+      - name: Pod install
+        run: cd ios && pod install
+      - name: Local modules picked up by autolinking
+        run: |
+          grep -E "ReceiptOcr|ReceiptReferee" ios/Podfile.lock
+          grep -q "ReceiptOcr" ios/Podfile.lock && grep -q "ReceiptReferee" ios/Podfile.lock
+          echo "FoundationModels in the pods' link flags:"
+          grep -rho -- '-weak_framework "FoundationModels"' ios/Pods/Target\ Support\ Files/ | sort -u || echo "  (none: this SDK has no FoundationModels)"
+      # Release, like the EAS production build: no separate debug dylib, and the
+      # JS bundle is built and embedded, so a bundling error fails here too.
+      - name: Build for the simulator (Release)
+        run: |
+          ws=$(ls -d ios/*.xcworkspace | head -1)
+          scheme=$(basename "$ws" .xcworkspace)
+          set -o pipefail
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+      # Every Mach-O in the app, not just the main executable: a Debug build
+      # keeps the app's code in <App>.debug.dylib, and the first version of
+      # this check read only the stub and reported nothing at all.
+      - name: The app links FoundationModels weakly
+        run: |
+          app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
+          weak=0
+          strong=0
+          for bin in "$app/$exe" "$app"/*.dylib "$app"/Frameworks/*.framework/*; do
+            [ -f "$bin" ] || continue
+            file "$bin" | grep -q "Mach-O" || continue
+            if otool -l "$bin" | grep -A2 "cmd LC_LOAD_WEAK_DYLIB" | grep -q FoundationModels; then
+              echo "weak:   $bin"
+              weak=$((weak+1))
+            fi
+            if otool -l "$bin" | grep -A2 "cmd LC_LOAD_DYLIB" | grep -q FoundationModels; then
+              echo "STRONG: $bin"
+              strong=$((strong+1))
+            fi
+          done
+          if [ "$strong" -gt 0 ]; then
+            echo "::error::FoundationModels is STRONGLY linked: the app would not launch below iOS 26"
+            exit 1
+          fi
+          if [ "$weak" -eq 0 ]; then
+            echo "::error::No weak FoundationModels link found: the referee was not compiled in with this Xcode"
+            exit 1
+          fi
+          echo "OK: FoundationModels is weak-linked, so the app still launches below iOS 26."

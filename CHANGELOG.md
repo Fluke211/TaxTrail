@@ -9,6 +9,26 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r55 (2026-11-30), built, NOT yet published
+
+The first of the accuracy plan Tyler approved on 2026-11-30 (D-114, D-115).
+
+- **Check this.** When a receipt contradicts a figure, or one is missing, a
+  line under its amounts says which and why: "Subtotal and tax make $132.23.
+  The total reads $132.41." On the review screen and on a saved receipt, and
+  correcting the figure clears it. It never says a receipt adds up: two
+  independent reviews showed that claim could vouch for a wrong number (D-115).
+  Over every parser version ever shipped it warned on 21 of 22 wrong totals and
+  never on a correct receipt.
+- **A cash sale no longer records the cash handed over.** Registers that print
+  "CASH TEND" read $60.00 for a $55.87 sale. Found by the OCR bench on its
+  first run.
+- **The two receipt modules for build 8**, which nothing calls yet: one keeps
+  where Vision found each piece of text, one asks Apple's on-device model. The
+  developer screen says which of them a binary carries.
+
+---
+
 ## js r54 (2026-11-29), published 2026-11-29 (group `a282d34f`)
 
 Published at Tyler's yes.

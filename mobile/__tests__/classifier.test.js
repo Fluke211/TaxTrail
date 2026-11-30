@@ -2058,6 +2058,30 @@ const decoy = C.parseReceipt(['CORNER MART', '123 Main St', 'Spokane, WA 99201',
 check('a coincidental difference in a later savings block does not become the total',
   decoy.total === 19.62, decoy.total);
 
+/*
+ * "CASH TEND" (D-114). The first receipt the OCR bench read with real Apple
+ * Vision was a cash sale in a column layout, and the parser booked the $60.00
+ * handed over as the total of a $55.87 sale, on all four renderings. The cash
+ * proof only knew "CASH" and "CASH TENDERED", so the common short form never
+ * qualified and the largest number on the slip won. This is Vision's own text
+ * for that drawn receipt, fragment by fragment, from the bench.
+ */
+const benchFx = (n) => JSON.parse(fs.readFileSync(
+  path.join(__dirname, '..', '..', 'tools', 'ocr-bench', 'fixtures', `${n}.json`), 'utf8'));
+for (const v of ['clean', 'tilted-blurred', 'tilted-3deg', 'faded-thermal']) {
+  const hw = C.parseReceipt(benchFx(`hardware-${v}`).fragments.map((f) => f.text).join('\n'));
+  check(`a CASH TEND receipt reads the sale, not the cash handed over (${v})`,
+    hw.total === 55.87, hw.total);
+}
+const tendShort = C.parseReceipt(['CORNER MART', '123 Main St', 'Spokane, WA 99201',
+  'COFFEE', 'TAX', 'TOTAL', 'CASH TEND', 'CHANGE DUE',
+  '4.50', '0.40', '4.90', '10.00', '5.10'].join('\n'));
+check('CASH TEND with CHANGE DUE is a cash proof', tendShort.total === 4.90, tendShort.total);
+const tendDot = C.parseReceipt(['CORNER MART', '123 Main St', 'Spokane, WA 99201',
+  'COFFEE', 'TAX', 'TOTAL', 'CASH TEND.', 'CHANGE',
+  '4.50', '0.40', '4.90', '10.00', '5.10'].join('\n'));
+check('CASH TEND. with a full stop is a cash proof too', tendDot.total === 4.90, tendDot.total);
+
 // A tax-labelled percentage is still a printed rate; a savings one is not.
 const getPct = C.parseReceipt(['ISLAND DELI', 'Honolulu, HI 96813',
   'SANDWICH', 'Subtotal', 'GET', '4.712%', 'Total',
@@ -2160,6 +2184,8 @@ check('a code without a readable name still appears',
 check('no purchase message carries an em or en dash',
   [pf, pending, noOffer, PF.purchaseFailure(storeProblem, 'restore')]
     .every((f) => !/[–—]/.test(f.title + f.message)));
+
+// The self-check (D-114, D-115) has its own suite: __tests__/selfcheck.test.js.
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

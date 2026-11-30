@@ -6437,3 +6437,75 @@ per-store learning from corrections, and Apple's on-device model as a referee
 that may only choose among printed figures. Whether the positions module rides
 in build 8 is Tyler's call; the recommendation is yes if it is ready and
 preflighted when the iPad test passes, and never to hold build 8 for it.
+
+---
+
+## D-115
+
+**The self-check only ever warns. Two reviews showed why** (2026-11-30)
+
+Tyler approved all five steps of D-114. The first ships as js r55: under a
+receipt's amounts, on the review screen and on a saved receipt, one line
+appears **when the receipt contradicts a figure or one is missing**: "Check
+this:" with the figure and why. Recomputed from the figures on screen, so
+correcting the total clears it. `mobile/src/lib/selfCheck.js`.
+
+**It never says a receipt "adds up", and that is the decision.** The plan said
+it would. Two independent reviews (D-094's practice) broke that claim:
+
+- **The first, in five ways.** On a cash sale the change always equals the gap
+  between the cash handed over and subtotal plus tax, so "a printed tip makes
+  up the difference" vouched for the very $60.00-for-$55.87 bug r55 fixes in
+  the parser. Also debit cash back, a figure printed on two copies of a slip, a
+  rate times the subtotal, and the Refund switch never questioned.
+- **The second, in fourteen**, after all five were fixed: a pre-tip total
+  under any of a dozen ways registers word a tip, an auto-gratuity plus a tip,
+  refunds printed with CR or parentheses, a dozen ways of wording a tax line,
+  a thousands separator OCR broke apart ($1,087.50 read as $87.50), a coupon
+  after the total, exact cash, a tip read as tax under the ceiling.
+
+Each round found the next. A wrong figure can look consistent in more ways
+than rules written against forty receipts can foresee, and **an app that
+vouches for a wrong number on a tax record does more harm than one that says
+nothing.** A missed warning leaves the user exactly where the app was before
+this line existed. So only warnings reach the screen. The positive tiers stay
+in `selfCheck.js`, where the OCR bench can measure them on receipts they were
+never written against, and come back only if those numbers earn it.
+
+**Every case both reviews built is a test** in `__tests__/selfcheck.test.js`,
+asserting what the user would see: a warning on the wrong figure, none on the
+right one. The suite also tries 11,680 wrong totals over the corpus (every
+printed amount, a flipped sign, six remembered rates, eight footers).
+
+**The measurement**, every parser version ever shipped over the 40 real
+receipts, 360 parses:
+
+| | Warned | Not warned |
+|---|---|---|
+| Wrong total (22) | **21** | 1 |
+| Wrong tax only (28) | **19** | 9 |
+| Correct (310) | 9 | 301 |
+
+The 9 are one slip that prints no total at all, once per version: on real
+receipts a correct one was never warned about. Most of the 9 unwarned tax
+mistakes are Safeway, which prints no subtotal, so a dropped tax there has
+nothing on the receipt to contradict it.
+
+**Rules worth knowing before changing any of it:**
+
+- A rate the app remembers can never raise a warning: rates it DERIVED before
+  r50 (D-109) are still in some phones' memory. Only a rate the receipt prints
+  can, and only one-sidedly (a tax ABOVE the printed rate on the whole bill),
+  because part of a bill can be untaxed.
+- The tax ceiling is 15.5%: Chicago with soda and bag taxes reaches 14%, a tip
+  read as tax is 15% to 22%. Lodging wording lifts it only on the tax line
+  itself, not a resort's name in a restaurant's header.
+- The sign is a figure: a negative on a payment or tender line is money moving,
+  not a credit, and an exchange's return line is one item.
+
+**The same caution applies to step 2.** `readings.js` lets a newer reading
+replace the parser's only when the receipt contradicts the parser's figure and
+not the newer one, never because the newer one "adds up".
+
+**Found on the way, not fixed here:** the AutoZone refunds lose their sales tax
+(ROADMAP).

@@ -23,6 +23,7 @@ import { isLockAvailable, isLockEnabled, setLockEnabled } from '../lib/appLockNa
 import { Footnote, LedgerRow, LedgerSection, LedgerSegment, LedgerSwitchRow, LedgerTitle } from '../components/Ledger';
 import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackComposer';
 import { readArchiveMark } from '../lib/backupMemory';
+import { nativeReceiptSummary } from '../lib/nativeReceipt';
 const DM = require('../lib/devMode.js');
 const BS = require('../lib/backupState.js');
 
@@ -470,6 +471,9 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
           <Footnote>
             Channel {String(Updates.channel ?? 'none')} · runtime {String(Updates.runtimeVersion ?? 'unknown')}
           </Footnote>
+          {/* What this binary can do for scanning (D-114): whether it carries
+              the positions module and whether Apple's on-device model can run. */}
+          <Footnote>{nativeReceiptSummary()}</Footnote>
         </LedgerSection>
       )}
 
