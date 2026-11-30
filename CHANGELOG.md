@@ -9,7 +9,9 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r55 (2026-11-30), built, NOT yet published
+## js r55 (2026-11-30), published 2026-11-30 (group `909f2a0a`)
+
+Published at Tyler's yes.
 
 The first of the accuracy plan Tyler approved on 2026-11-30 (D-114, D-115).
 
