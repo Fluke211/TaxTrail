@@ -7,12 +7,13 @@
  * the line a store's memory points at, or the marks Apple's on-device model
  * chose. Each is judged by selfCheck.js against its own text.
  *
- * The rule is deliberately conservative. A reading replaces the first one (the
- * parser on today's text, which is what every receipt got before this) only
- * when it is STRICTLY better: "adds up" beats "not confirmed" beats "check
- * this". On a tie the earlier, more trusted reading stays. So a receipt the
- * parser already proves can never be changed by a newer source, and a newer
- * source can only win by proving itself where the old reading could not.
+ * The rule is as conservative as the screen (D-115). A newer reading replaces
+ * the first one (the parser on today's text, which is what every receipt got
+ * before this) ONLY when the receipt contradicts the parser's figure and does
+ * not contradict the newer one. "Adds up" is never a reason to switch: the
+ * second review showed a self-consistent WRONG reading can look better than a
+ * correct one the receipt simply cannot confirm. Among readings that clear
+ * the contradiction, the more trusted (earlier) one wins.
  */
 'use strict';
 
@@ -27,17 +28,21 @@ var RANK = { 'adds-up': 2, unconfirmed: 1, check: 0 };
  * @returns         { reading, verdict, index } for the winner, or null
  */
 function pick(readings, opts) {
-  var best = null;
+  var judged = [];
   (readings || []).forEach(function (r, i) {
     if (!r || r.total === null || r.total === undefined) return;
     var verdict = SC.selfCheck(r.text || '', {
       total: r.total, subtotal: r.subtotal, taxTotal: r.taxTotal,
     }, opts);
-    var rank = RANK[verdict.tier];
-    if (!best || rank > best.rank) best = { reading: r, verdict: verdict, index: i, rank: rank };
+    judged.push({ reading: r, verdict: verdict, index: i });
   });
-  if (!best) return null;
-  return { reading: best.reading, verdict: best.verdict, index: best.index };
+  if (!judged.length) return null;
+  var first = judged[0];
+  if (first.verdict.tier !== 'check') return first;
+  for (var k = 1; k < judged.length; k++) {
+    if (judged[k].verdict.tier !== 'check') return judged[k];
+  }
+  return first;
 }
 
 module.exports = { pick: pick, RANK: RANK };

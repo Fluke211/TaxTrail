@@ -56,6 +56,13 @@ check('no fragments, no lines', rebuildLines([], 1600, 2000).lines.length === 0)
   const w2 = R.pick([same, { ...memory, source: 'store' }]);
   check('on a tie the more trusted, earlier reading stays', w2 && w2.reading.source === 'parser', w2 && w2.reading.source);
   check('a source with no answer is skipped', R.pick([null, same]).reading.source === 'parser');
+  // The second review (D-115): "adds up" is never a reason to switch.
+  const sw = fs.readFileSync(path.join(__dirname, 'corpus', 'safeway-2026-07-17-13.txt'), 'utf8');
+  const unconfirmed = { source: 'parser', text: sw, total: 8.88, subtotal: null, taxTotal: 0.40 };
+  const consistent = { source: 'store', text: 'TOTAL 5.00\nVISA 5.00', total: 5.00, subtotal: null, taxTotal: null };
+  const w3 = R.pick([unconfirmed, consistent]);
+  check('a self-consistent reading does not replace one the receipt merely cannot confirm',
+    w3 && w3.reading.source === 'parser', w3 && `${w3.reading.source} ${w3.verdict.tier}`);
   check('no readings, no winner', R.pick([]) === null);
 }
 

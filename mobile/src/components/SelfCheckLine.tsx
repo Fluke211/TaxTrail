@@ -1,14 +1,19 @@
 /*
- * One line under a receipt's amounts: does it add up? (D-114)
+ * One line under a receipt's amounts, shown ONLY when the receipt contradicts
+ * a figure or one is missing: "Check this: ..." with the figure and why
+ * (D-114, D-115).
  *
- * Three looks, on purpose. "Check this" is bold, because in the measurements
- * it fired on every money mistake ever shipped and almost never on a correct
- * receipt. "Adds up" is quiet and green. "Not confirmed" is quieter still,
- * because a third of correct receipts land there and a line that cries wolf
- * gets ignored.
+ * It never says a receipt adds up. Two independent reviews broke that claim,
+ * fourteen ways in the second round alone: a wrong total can look consistent
+ * in more ways than rules written against forty receipts can foresee, and an
+ * app that vouches for a wrong number on a tax record does more harm than one
+ * that says nothing. A missed warning leaves the user exactly where the app
+ * was before this line existed. So the positive verdicts stay inside
+ * selfCheck.js, where the OCR bench can measure them on receipts they were
+ * never written against, and come back to the screen only if those numbers
+ * earn it.
  *
- * The verdict is recomputed from the figures on screen, so correcting the
- * total re-checks it immediately.
+ * Recomputed from the figures on screen, so correcting the total clears it.
  */
 import React from 'react';
 import { Text, type StyleProp, type TextStyle } from 'react-native';
@@ -21,24 +26,14 @@ export default function SelfCheckLine({ result, style }: {
 }) {
   const T = useTheme();
   const s = makeStyles(T);
-  if (!result) return null;
-  if (result.tier === 'check') {
-    return (
-      <Text style={[s.line, s.check, style]} accessibilityRole="text">
-        Check this: {result.message}
-      </Text>
-    );
-  }
+  if (!result || result.tier !== 'check') return null;
   return (
-    <Text style={[s.line, result.tier === 'adds-up' ? s.good : s.quiet, style]} accessibilityRole="text">
-      {result.message}
+    <Text style={[s.line, style]} accessibilityRole="text">
+      Check this: {result.message}
     </Text>
   );
 }
 
 const makeStyles = styled((T) => ({
-  line: { fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 8 },
-  check: { color: T.text, fontWeight: '700' },
-  good: { color: T.good },
-  quiet: { color: T.muted2 },
+  line: { color: T.text, fontWeight: '700', fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 8 },
 }));

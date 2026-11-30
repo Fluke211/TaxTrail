@@ -13,13 +13,13 @@ visible version, and it gets recorded here.
 
 The first of the accuracy plan Tyler approved on 2026-11-30 (D-114, D-115).
 
-- **Does it add up?** Every receipt now carries one line under its amounts,
-  on the review screen and on a saved receipt. "Adds up" when the receipt's
-  own figures prove the total, "Check this" with the figure and the reason
-  when they contradict it, and a quiet "Not confirmed" otherwise. It is
-  recomputed from what is on screen, so correcting a figure re-checks it.
-  Over every parser version ever shipped it never once vouched for a wrong
-  figure, and asked about 37 of the 50 mistakes (D-115).
+- **Check this.** When a receipt contradicts a figure, or one is missing, a
+  line under its amounts says which and why: "Subtotal and tax make $132.23.
+  The total reads $132.41." On the review screen and on a saved receipt, and
+  correcting the figure clears it. It never says a receipt adds up: two
+  independent reviews showed that claim could vouch for a wrong number (D-115).
+  Over every parser version ever shipped it warned on 21 of 22 wrong totals and
+  never on a correct receipt.
 - **A cash sale no longer records the cash handed over.** Registers that print
   "CASH TEND" read $60.00 for a $55.87 sale. Found by the OCR bench on its
   first run.

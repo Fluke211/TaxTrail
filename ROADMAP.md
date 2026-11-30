@@ -211,10 +211,12 @@ what blocks what, not by size.
       with real Vision on a free macOS runner and reproduces the phone's column
       split. Prototypes and fixtures in `tools/ocr-bench/`; the analysis is
       `docs/PARSER_ACCURACY_2026-11.md`
-- [x] **Self-check on every receipt** (D-115, js r55). Adds up, Check this, or
-      Not confirmed, recomputed from the figures on screen. A unit test tries
-      every printed amount on every corpus receipt as the total and fails if a
-      wrong one reads "adds up"
+- [x] **Self-check on every receipt** (D-115, js r55). Shows only "Check
+      this", naming the figure and why; never "adds up", after two reviews
+      broke that claim. Every case they built is a test
+- [ ] **Measure the self-check's positive tiers on the OCR bench** (D-115)
+      before any "adds up" reaches the screen or drives `readings.js` further
+      than resolving a contradiction
 - [x] **Cash sale in a column layout reads the cash tendered as the total**
       ($60.00 for $55.87). Registers printing "CASH TEND" never reached the cash
       proof. Fixed in js r55 with the bench's own Vision text as the fixture
