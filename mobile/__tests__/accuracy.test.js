@@ -1,8 +1,8 @@
 /*
- * The accuracy plan's groundwork for js r56 (D-114): lines rebuilt from
- * Vision's positions, readings that compete, and a store's memory of which
- * line holds its total. None of it is wired into a screen yet; these pin what
- * each was measured to do before it is.
+ * The accuracy plan (D-114): lines rebuilt from Vision's positions, readings
+ * that compete, and a store's memory of which line holds its total. The store
+ * memory is wired into the scan and edit screens from js r57; the rest is
+ * not yet. These pin what each was measured to do.
  *
  *   node __tests__/accuracy.test.js
  */
@@ -87,6 +87,80 @@ check('no fragments, no lines', rebuildLines([], 1600, 2000).lines.length === 0)
   check('and the line it learned gives that receipt\'s right total', got && near(got.total, 132.23), got && JSON.stringify(got));
   check('another store does not match', SM.cuesForStore(mem, safeway) === null);
   check('nothing to learn from a figure not printed anywhere', SM.learn([], july, 999.99) === null);
+
+  // offerTotal: what the scan screen offers (js r57).
+  const ps = C.parseReceipt(sept);
+  const misread = { total: 5.82, subtotal: ps.subtotal, taxTotal: ps.taxTotal };   // the tax taken for the total
+  const o1 = SM.offerTotal(sept, misread, cues);
+  check('a total the receipt disputes is replaced by the remembered line',
+    o1.fromStore && near(o1.total, 132.23), JSON.stringify(o1));
+  const o2 = SM.offerTotal(sept, ps, cues);
+  check('a total the receipt does not dispute is left alone',
+    !o2.fromStore && near(o2.total, ps.total), JSON.stringify(o2));
+  const above = { total: 132.41, subtotal: ps.subtotal, taxTotal: ps.taxTotal };   // above S+X: a tip could explain it
+  const o3 = SM.offerTotal(sept, above, cues);
+  check('even a wrong total stays when the receipt cannot dispute it (D-115)',
+    !o3.fromStore && near(o3.total, 132.41), JSON.stringify(o3));
+  const o4 = SM.offerTotal(sept, { total: null, subtotal: ps.subtotal, taxTotal: ps.taxTotal }, cues);
+  check('no total read: the remembered line fills it', o4.fromStore && near(o4.total, 132.23), JSON.stringify(o4));
+  const o5 = SM.offerTotal(sept, { total: -5.82, subtotal: ps.subtotal, taxTotal: ps.taxTotal }, cues);
+  check('a refund is never touched', !o5.fromStore && o5.total === -5.82, JSON.stringify(o5));
+  const o6 = SM.offerTotal(sept, misread, null);
+  check('a store never corrected offers the parser\'s total', !o6.fromStore && o6.total === 5.82, JSON.stringify(o6));
+  const o7 = SM.offerTotal(sept, ps, [{ kind: 'label', arg: 'subtotal' }]);
+  check('a memory pointing at the wrong line cannot override a right total',
+    !o7.fromStore && near(o7.total, ps.total), JSON.stringify(o7));
+  const o8 = SM.offerTotal(sept, misread, [{ kind: 'label', arg: 'subtotal' }]);
+  check('nor replace a wrong one with another figure the receipt disputes',
+    !o8.fromStore, JSON.stringify(o8));
+}
+
+// ---------------------------------------------------- the store memory over the corpus
+/*
+ * Every pair of real receipts the store fingerprint links: learn from one's
+ * true total, then offer on the other, with the parser's figure and with
+ * every other printed amount standing in for a misread total. The memory may
+ * fail to help; it must never make a figure worse.
+ */
+{
+  const SCk = require('../src/lib/selfCheck.js');
+  const D = path.join(__dirname, 'corpus');
+  const recs = fs.readdirSync(D).filter((f) => f.endsWith('.txt')).map((f) => {
+    const text = fs.readFileSync(path.join(D, f), 'utf8');
+    const exp = JSON.parse(fs.readFileSync(path.join(D, f.replace(/\.txt$/, '.expected.json')), 'utf8'));
+    return { text, exp, p: C.parseReceipt(text) };
+  });
+  let pairs = 0, rightChanged = 0, fixed = 0, harmed = 0, filled = 0, filledWrong = 0;
+  for (const A of recs) {
+    if (A.exp.total == null || A.exp.total <= 0) continue;
+    const mem = SM.learn([], A.text, A.exp.total);
+    if (!mem) continue;
+    for (const B of recs) {
+      const cues = B === A ? null : SM.cuesForStore(mem, B.text);
+      if (!cues) continue;
+      pairs++;
+      const T = B.exp.total;
+      const base = { subtotal: B.p.subtotal, taxTotal: B.p.taxTotal };
+      const o = SM.offerTotal(B.text, { total: B.p.total, ...base }, cues);
+      if (near(B.p.total, T) && o.fromStore && !near(o.total, T)) rightChanged++;
+      const n = SM.offerTotal(B.text, { total: null, ...base }, cues);
+      if (n.fromStore) { if (near(n.total, T)) filled++; else filledWrong++; }
+      const seen = new Set();
+      for (const a of SCk.amountsIn(B.text)) {
+        const v = Math.abs(a.v);
+        if (near(v, Math.abs(T)) || seen.has(v.toFixed(2))) continue;
+        seen.add(v.toFixed(2));
+        const w = SM.offerTotal(B.text, { total: v, ...base }, cues);
+        if (w.fromStore) { if (near(w.total, T)) fixed++; else harmed++; }
+      }
+    }
+  }
+  console.log(`  corpus: ${pairs} same-store pairs, ${fixed} misread totals fixed, ${filled} missing filled`);
+  check('the corpus links receipts from the same store', pairs >= 100, pairs);
+  check('the memory never changes a right total', rightChanged === 0, rightChanged);
+  check('it never turns a wrong total into another wrong one', harmed === 0, harmed);
+  check('it never fills a missing total wrongly', filledWrong === 0, filledWrong);
+  check('and it does fix most misread totals', fixed >= 600, fixed);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

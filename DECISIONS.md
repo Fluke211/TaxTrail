@@ -6512,6 +6512,49 @@ not the newer one, never because the newer one "adds up".
 
 ---
 
+## D-117
+
+**A store's memory offers its line only where the receipt disputes the parser**
+(2026-11-30)
+
+Step 4 of D-114, wired into the scan and edit screens as js r57.
+`storeMemory.js` was built and tested with r55; this decides how the app
+uses it.
+
+**Offer, never impose.** On a fresh scan, the line a store's memory points at
+replaces the parser's total only through `readings.pick`: when the receipt
+contradicts the parser's figure ("check this") and does not contradict the
+remembered line's. A total the receipt merely cannot confirm stays, even a
+wrong one, which is D-115's rule: the self-check does not dispute a total
+above subtotal plus tax, because a tip or a fee can explain one, so neither
+does the memory. A refund is never touched, and is never learned from.
+
+**Learn only what the receipt vouches for.** A save teaches the store only
+when the user changed the total and the new one adds up, or clears a
+contradiction the old one raised. Saving the business share of a bill is a
+deliberate edit that does not add up, so it is never learned. The same rule
+applies to a total corrected later on a saved receipt, compared with the total
+as it was saved before.
+
+**Said on screen.** A total offered from memory carries a line under the
+amounts saying so, as a remembered merchant name already does. An unexplained
+figure on a tax record is the thing to avoid.
+
+**Stored: the store fingerprint and the kind of line, nothing else.** No
+figure, no photo, on the phone only (AsyncStorage `rs.storeMemory.v1`), so
+the privacy label does not change.
+
+**Measured** over every pair of real receipts in the corpus that the store
+fingerprint links (108), learning from one's true total and offering on the
+other, with every other printed amount standing in for a misread total: it
+never changed a right total, fixed 684 of 897 misread totals, left 213 as they
+were, filled all 96 missing totals correctly, and never turned a wrong total
+into another wrong one. `accuracy.test.js` holds those four as a guard.
+
+**Not done:** the tax and subtotal are not learned, only the total; a wrong
+memory is replaced by the next vouched-for correction, and there is no
+"forget" in Settings yet, as there is none for merchant names.
+
 ## D-116
 
 **The OCR bench at scale: positions take the tax from two thirds to all**

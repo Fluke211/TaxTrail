@@ -9,6 +9,26 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r57 (2026-11-30), built, NOT yet published
+
+Step 4 of the accuracy plan (D-114, D-117).
+
+- **The app learns from your corrections, per store.** When you fix a total
+  and the receipt itself backs the new figure (it adds up, or it clears a
+  "Check this"), the app remembers which printed line held it at that store,
+  such as Costco's AMOUNT line. On the next receipt from that store it uses
+  that line, but only when the receipt contradicts the scanned total and not
+  the remembered one. A line under the amounts says so: "★ Total read from
+  where you corrected it at this store before". Saving the business share of
+  a bill is not a correction and is never learned. Corrections made later on
+  a saved receipt teach it too.
+- **Measured on every same-store pair of real receipts (108):** it never
+  changed a right total, fixed 684 of 897 misread totals, filled all 96
+  missing ones correctly, and never turned a wrong total into another wrong
+  one.
+
+---
+
 ## js r56 (2026-11-30), built, NOT yet published
 
 - **State and county tax are added together.** A receipt printing them on

@@ -241,8 +241,10 @@ what blocks what, not by size.
       the Loop
 - [ ] **Parity test**: one receipt with nothing personal on it, phone text
       against the runner's reading of the same photo
-- [ ] **Learn from corrections, per store**: remember which printed line held
-      the right total, and start there next time
+- [x] **Learn from corrections, per store** (D-117, js r57): remembers which
+      printed line held a corrected total, and offers it only where the
+      receipt disputes the scanned total. Over 108 same-store pairs of real
+      receipts: 684 of 897 misread totals fixed, no right total changed
 - [ ] **Apple's on-device model as a referee** (D-114), Tyler's yes
       2026-11-30. `mobile/modules/receipt-referee`, built (r55, not yet called):
       answers only with marks on printed amounts, never a figure, and the

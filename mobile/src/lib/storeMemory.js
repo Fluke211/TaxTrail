@@ -27,6 +27,7 @@
 
 var M = require('./merchantMemory.js');
 var SC = require('./selfCheck.js');
+var R = require('./readings.js');
 
 var MAX_ENTRIES = 200;
 var CARD = /visa|master\s*card|mastercard|amex|american express|discover|debit|credit|\bcard\b|\bemv\b|method|approved|amount\s*:/i;
@@ -140,7 +141,38 @@ function cuesForStore(entries, text) {
   return i >= 0 ? entries[i].cues : null;
 }
 
+/*
+ * The total to offer on a fresh scan: the parser's, unless the receipt
+ * contradicts it ("check this") and the line this store's memory points at
+ * gives a figure the receipt does not contradict. readings.pick makes that
+ * call, so the memory can only ever replace a figure the receipt itself
+ * already disputes (D-115), and never a refund, which is not learned.
+ *
+ * @param parsed  the parser's figures: { total, subtotal, taxTotal }
+ * @param cues    this store's cues (cuesForStore), or null
+ * @param opts    { rate } for selfCheck, independent of this receipt
+ * @returns       { total, fromStore }
+ */
+function offerTotal(text, parsed, cues, opts) {
+  var p = parsed ? parsed.total : null;
+  var keep = { total: p === undefined ? null : p, fromStore: false };
+  if (!cues || !cues.length) return keep;
+  if ((p !== null && p !== undefined && p < 0) || (parsed.taxTotal !== null && parsed.taxTotal !== undefined && parsed.taxTotal < 0)) return keep;
+  var recalled = recallTotal(cues, text);
+  if (!recalled || (p !== null && p !== undefined && near(recalled.total, p))) return keep;
+  var base = { text: text, subtotal: parsed.subtotal, taxTotal: parsed.taxTotal };
+  var win = R.pick([
+    { source: 'parser', text: base.text, total: keep.total, subtotal: base.subtotal, taxTotal: base.taxTotal },
+    { source: 'store', text: base.text, total: recalled.total, subtotal: base.subtotal, taxTotal: base.taxTotal },
+  ], opts);
+  if (win && win.reading.source === 'store' && win.verdict.tier !== SC.CHECK) {
+    return { total: recalled.total, fromStore: true };
+  }
+  return keep;
+}
+
 module.exports = {
+  offerTotal: offerTotal,
   cuesFor: cuesFor,
   recallTotal: recallTotal,
   worthLearning: worthLearning,

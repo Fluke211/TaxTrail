@@ -17,9 +17,10 @@ import { deleteReceipt, updateReceipt, type Receipt } from '../lib/db';
 import { deleteReceiptFiles } from '../lib/ocr';
 import { SC_BY_NAME, allocationsOf } from '../lib/rows';
 import TaxRateLine from '../components/TaxRateLine';
-import { taxMemLearn, taxMemLookup } from '../lib/memory';
+import { storeMemLearn, taxMemLearn, taxMemLookup } from '../lib/memory';
 import SelfCheckLine from '../components/SelfCheckLine';
 import { selfCheck } from '../lib/selfCheck';
+import { worthLearning } from '../lib/storeMemory';
 const RS = require('../lib/rateSource.js');
 const C = require('../lib/classifier.js');
 const DI = require('../lib/dateInput.js');
@@ -151,10 +152,23 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
     if (rateIsUsers && RS.shouldLearn(RS.ENTERED, taxRate)) {
       await taxMemLearn(rateCity, taxRate);
     }
+    /*
+     * A total corrected here teaches the store's memory on the same terms as
+     * a fresh scan: only when the receipt vouches for the new figure
+     * (storeMemory.js). Compared with the total as it was saved before.
+     */
+    try {
+      const before = receipts.find((r) => r.id === selected.id);
+      if (before && selected.ocrText && selected.total > 0 && worthLearning(selected.ocrText, before.total,
+        { total: selected.total, subtotal: reread.subtotal, taxTotal: selected.salesTax },
+        { rate: rateIsUsers ? taxRate : cityRate })) {
+        await storeMemLearn(selected.ocrText, selected.total);
+      }
+    } catch (e) { console.warn('store memory', e); }
     dateDraft.current = null;
     setSelected(null);
     onChanged();
-  }, [selected, onChanged, rateEdited, rateCity]);
+  }, [selected, onChanged, rateEdited, rateCity, receipts, reread, cityRate]);
 
   return (
     <View style={{ flex: 1 }}>

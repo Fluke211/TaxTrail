@@ -14,10 +14,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styled, useTheme } from '../lib/theme';
 import { addReceipt, updateReceipt, countAll, countThisMonth, type Allocation, type Receipt } from '../lib/db';
 import { processReceiptPages } from '../lib/ocr';
-import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn } from '../lib/memory';
+import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn, storeMemCues, storeMemLearn } from '../lib/memory';
 import TaxRateLine from '../components/TaxRateLine';
 import SelfCheckLine from '../components/SelfCheckLine';
 import { selfCheck } from '../lib/selfCheck';
+import { offerTotal, worthLearning } from '../lib/storeMemory';
 const RS = require('../lib/rateSource.js');
 import { isPro, presentPaywall } from '../lib/purchases';
 import { FREE_SCANS_PER_MONTH, ASK_REVIEW_AFTER_SCANS } from '../lib/config';
@@ -114,6 +115,13 @@ interface Pending {
   /* The parser's subtotal. Not shown or edited; the self-check needs it to
    * test subtotal + tax = total (D-114). */
   subtotal: number | null;
+  /* The total as first offered, signed, before the user touched it: what a
+   * saved total is compared with to tell a correction from acceptance, for
+   * the store memory (D-114, step 4). */
+  offeredTotal: number | null;
+  /* That offer came from the line this store's total was on last time, not
+   * from the parser. Said on screen, so a figure is never unexplained. */
+  totalFromStore: boolean;
   // What the classifier said, frozen before the merchant-memory override and
   // before the user touches anything. Saved with the receipt so a correction
   // becomes a labelled fixture rather than just a changed row (edited.js).
@@ -262,6 +270,17 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
       // The rule lives in rateSource.js so it can be tested (D-043, D-109).
       const mem = await taxMemLookup(parsed.city);
       const { taxRate, rateSource } = RS.pickRate(parsed, mem);
+      /*
+       * A store the user has corrected before (D-114, step 4). The line its
+       * total was on last time is offered only when this receipt contradicts
+       * the parser's total and not that line's figure, so the memory can never
+       * replace a total the receipt does not itself dispute.
+       */
+      let offered: { total: number | null; fromStore: boolean } = { total: parsed.total ?? null, fromStore: false };
+      try {
+        offered = offerTotal(text, parsed, await storeMemCues(text),
+          { rate: rateSource === RS.REMEMBERED ? taxRate : null });
+      } catch (e) { console.warn('store memory', e); }
 
       // A refund parses negative (D-088). The fields hold magnitudes and the
       // flag holds the sign, so the minus survives editing on a keypad that
@@ -272,7 +291,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         imagePath, thumbPath, ocrText: text,
         merchant,
         date: parsed.date || new Date().toISOString().slice(0, 10),
-        total: parsed.total != null ? Math.abs(parsed.total).toFixed(2) : '',
+        total: offered.total != null ? Math.abs(offered.total).toFixed(2) : '',
         salesTax: parsed.taxTotal ? Math.abs(parsed.taxTotal).toFixed(2) : '',
         taxRate, rateSource,
         category: resolved.category, confidence: resolved.confidence,
@@ -282,6 +301,8 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         refund,
         city: parsed.city,
         subtotal: parsed.subtotal ?? null,
+        offeredTotal: offered.total,
+        totalFromStore: offered.fromStore,
         // `parsed`, not the values above: the merchant-memory override and the
         // tax-rate fallbacks are the app being helpful, and folding them in
         // would credit the parser with answers it did not produce.
@@ -538,6 +559,21 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     // Printed rates only. A derived rate is a floor, not a rate, and a stored
     // one outranks every later receipt's own evidence (D-109).
     if (RS.shouldLearn(pending.rateSource, pending.taxRate)) await taxMemLearn(pending.city, pending.taxRate);
+    /*
+     * Which line held the total, learned ONLY from a correction the receipt
+     * vouches for: the new total adds up, or clears a contradiction the old
+     * one raised (storeMemory.js). Saving the business share of a bill is a
+     * deliberate edit that does not add up, so it is never learned. The
+     * receipt is already saved, so a failure here must not stop the screen.
+     */
+    try {
+      const independent = pending.rateSource === RS.REMEMBERED || pending.rateSource === RS.ENTERED;
+      if (total > 0 && worthLearning(pending.ocrText, pending.offeredTotal,
+        { total, subtotal: pending.subtotal, taxTotal: row.salesTax },
+        { rate: independent ? pending.taxRate : null })) {
+        await storeMemLearn(pending.ocrText, total);
+      }
+    } catch (e) { console.warn('store memory', e); }
     setPending(null);
     onSaved();
     /*
@@ -849,6 +885,12 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
               )}
             />
             <SelfCheckLine result={verdict} />
+            {pending.totalFromStore && pending.offeredTotal != null
+              && Math.abs((parseFloat(pending.total) || 0) - Math.abs(pending.offeredTotal)) < 0.005 && (
+              <Text style={s.hint}>
+                ★ Total read from where you corrected it at this store before
+              </Text>
+            )}
 
             <Text style={s.label}>MAIN TAX CATEGORY</Text>
             <Pressable style={s.input} onPress={() => setShowCats(!showCats)}>
