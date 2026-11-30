@@ -53,22 +53,43 @@ jobs:
           grep -q "ReceiptOcr" ios/Podfile.lock && grep -q "ReceiptReferee" ios/Podfile.lock
           echo "FoundationModels in the pods' link flags:"
           grep -rho -- '-weak_framework "FoundationModels"' ios/Pods/Target\ Support\ Files/ | sort -u || echo "  (none: this SDK has no FoundationModels)"
-      - name: Build for the simulator
+      # Release, like the EAS production build: no separate debug dylib, and the
+      # JS bundle is built and embedded, so a bundling error fails here too.
+      - name: Build for the simulator (Release)
         run: |
           ws=$(ls -d ios/*.xcworkspace | head -1)
           scheme=$(basename "$ws" .xcworkspace)
           set -o pipefail
-          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Debug \
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
-      - name: The built binary links FoundationModels weakly, if at all
+      # Every Mach-O in the app, not just the main executable: a Debug build
+      # keeps the app's code in <App>.debug.dylib, and the first version of
+      # this check read only the stub and reported nothing at all.
+      - name: The app links FoundationModels weakly
         run: |
-          app=$(ls -d build/Build/Products/Debug-iphonesimulator/*.app | head -1)
-          bin="$app/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
-          echo "$bin"
-          otool -l "$bin" | grep -A2 -E "LC_LOAD_(WEAK_)?DYLIB" | grep -B2 FoundationModels || echo "FoundationModels not linked at all"
-          if otool -l "$bin" | grep -A2 "cmd LC_LOAD_DYLIB" | grep -q FoundationModels; then
+          app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
+          weak=0
+          strong=0
+          for bin in "$app/$exe" "$app"/*.dylib "$app"/Frameworks/*.framework/*; do
+            [ -f "$bin" ] || continue
+            file "$bin" | grep -q "Mach-O" || continue
+            if otool -l "$bin" | grep -A2 "cmd LC_LOAD_WEAK_DYLIB" | grep -q FoundationModels; then
+              echo "weak:   $bin"
+              weak=$((weak+1))
+            fi
+            if otool -l "$bin" | grep -A2 "cmd LC_LOAD_DYLIB" | grep -q FoundationModels; then
+              echo "STRONG: $bin"
+              strong=$((strong+1))
+            fi
+          done
+          if [ "$strong" -gt 0 ]; then
             echo "::error::FoundationModels is STRONGLY linked: the app would not launch below iOS 26"
             exit 1
           fi
-          echo "OK: the app still launches on iOS versions without FoundationModels."
+          if [ "$weak" -eq 0 ]; then
+            echo "::error::No weak FoundationModels link found: the referee was not compiled in with this Xcode"
+            exit 1
+          fi
+          echo "OK: FoundationModels is weak-linked, so the app still launches below iOS 26."
