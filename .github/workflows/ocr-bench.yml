@@ -1,0 +1,35 @@
+name: OCR bench
+
+# Apple Vision on a macOS runner, the engine the app uses on the phone.
+# Standard runners are free on public repositories, macOS included.
+# Only synthetic receipts are drawn and read here: the logs are public.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/receiptsnap-github-work-4rcvdf]
+    paths: ['tools/ocr-bench/**', '.github/workflows/ocr-bench.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  vision:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Machine
+        run: sw_vers && xcodebuild -version && swift --version
+      - name: Classic text recognition, as the app calls it today
+        run: swift tools/ocr-bench/vision-probe.swift out
+      - name: Document recognition (RecognizeDocumentsRequest)
+        continue-on-error: true
+        run: |
+          swiftc -O tools/ocr-bench/docs-probe.swift -o docs-probe
+          ./docs-probe out/*-clean.png out/*-tilted-blurred.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocr-bench-images
+          path: out
+          retention-days: 7
