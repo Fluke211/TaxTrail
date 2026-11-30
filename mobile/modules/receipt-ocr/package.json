@@ -1,0 +1,7 @@
+{
+  "name": "receipt-ocr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Apple Vision text recognition that keeps each fragment's position (D-114)",
+  "license": "UNLICENSED"
+}
