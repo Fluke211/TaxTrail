@@ -2185,6 +2185,27 @@ check('no purchase message carries an em or en dash',
   [pf, pending, noOffer, PF.purchaseFailure(storeProblem, 'restore')]
     .every((f) => !/[–—]/.test(f.title + f.message)));
 
+/*
+ * A second tax line (D-116). The OCR bench found that a receipt printing state
+ * and county tax separately recorded the state line alone, on all 55 such
+ * receipts: the tax loop keeps the LARGEST tax line, on the theory that TOTAL
+ * TAX prints last. With no TOTAL TAX line, the tax is their sum, but only when
+ * the receipt proves it by printing subtotal plus that sum.
+ */
+const splitTax = C.parseReceipt(['OFFICE DEPOT', 'Aberdeen WA 98520', 'PAPER 154.60', 'SUBTOTAL 154.60',
+  'STATE TAX 7.42', 'COUNTY TAX 4.95', 'TOTAL 166.97', 'VISA 166.97'].join('\n'));
+check('state and county tax are summed when subtotal plus their sum is the total',
+  splitTax.taxTotal === 12.37, splitTax.taxTotal);
+const splitTwice = C.parseReceipt(['OFFICE DEPOT', 'PAPER 154.60', 'SUBTOTAL 154.60', 'STATE TAX 7.42', 'COUNTY TAX 4.95',
+  'TOTAL 166.97', 'MERCHANT COPY', 'PAPER 154.60', 'SUBTOTAL 154.60', 'STATE TAX 7.42', 'COUNTY TAX 4.95', 'TOTAL 166.97',
+  'CUSTOMER COPY'].join('\n'));
+check('a second copy of the slip does not double the tax', splitTwice.taxTotal === 12.37, splitTwice.taxTotal);
+const splitWithTotalTax = C.parseReceipt(['STORE', 'ITEM 100.00', 'SUBTOTAL 100.00', 'STATE TAX 6.00', 'COUNTY TAX 1.25',
+  'TOTAL TAX 7.25', 'TOTAL 107.25'].join('\n'));
+check('a printed TOTAL TAX still wins over adding the lines', splitWithTotalTax.taxTotal === 7.25, splitWithTotalTax.taxTotal);
+const splitNoProof = C.parseReceipt(['STORE', 'ITEM 100.00', 'STATE TAX 6.00', 'COUNTY TAX 1.25', 'TOTAL 107.25'].join('\n'));
+check('without a subtotal to prove the sum, the largest tax line stands (unchanged)', splitNoProof.taxTotal === 6, splitNoProof.taxTotal);
+
 // The self-check (D-114, D-115) has its own suite: __tests__/selfcheck.test.js.
 
 console.log(`\n${pass} passed, ${fail} failed`);

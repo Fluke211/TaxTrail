@@ -9,6 +9,17 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r56 (2026-11-30), built, NOT yet published
+
+- **State and county tax are added together.** A receipt printing them on
+  separate lines, with no TOTAL TAX line, recorded the state tax alone. Now the
+  lines are summed when the receipt proves it, by printing subtotal plus their
+  sum. On the OCR bench's 55 such receipts: 0 right before, 47 with lines
+  rebuilt from positions (D-116). A second copy of the slip is not counted
+  twice.
+
+---
+
 ## js r55 (2026-11-30), published 2026-11-30 (group `909f2a0a`)
 
 Published at Tyler's yes.

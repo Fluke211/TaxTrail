@@ -1838,6 +1838,7 @@
       if (derived <= 0.115 && printedRate < derived - slop) printedRate = null;
     }
 
+    var taxLines = [];   // every tax line's amount, for the sum below (D-116)
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
       var m = matchMoney(line);
@@ -1889,7 +1890,41 @@
           }
         }
         if (!plausibleTax(cand)) continue;
+        if (vLine === line) taxLines.push({ text: line.replace(/\s+/g, ' ').trim().toUpperCase(), value: cand });
         if (tax === null || cand > tax) tax = cand;   // "TOTAL TAX" usually prints last/largest
+      }
+    }
+    /*
+     * Several tax lines and no TOTAL TAX: the tax is their sum (D-116).
+     *
+     * Largest-wins above is right when a TOTAL TAX line prints, and wrong when
+     * state and county (or city) tax print separately with no total: the OCR
+     * bench found every such receipt recording the state line alone, 0 of 55.
+     *
+     * Only on the receipt's own say-so: the subtotal plus the sum must be
+     * printed somewhere as an amount, the same proof repairColumnTotal relies
+     * on, so a stray tax-looking line can never inflate the tax. Lines with the
+     * same text and amount count once, because a slip printed in two copies
+     * repeats every one of them.
+     */
+    if (!col && subtotal !== null && taxLines.length >= 2
+        && !taxLines.some(function (t) { return /TOTAL\s*TAX|TAX\s*TOTAL/.test(t.text); })) {
+      var seenTax = {}, sumTax = 0, distinct = 0;
+      taxLines.forEach(function (t) {
+        var key = t.text + '|' + t.value;
+        if (seenTax[key]) return;
+        seenTax[key] = true; sumTax += t.value; distinct++;
+      });
+      sumTax = Math.round(sumTax * 100) / 100;
+      if (distinct >= 2 && Math.abs(sumTax - tax) >= 0.005) {
+        var want = Math.round((subtotal + sumTax) * 100) / 100;
+        var proved = lines.some(function (l) {
+          return scanMoney(l).some(function (mm) {
+            var vv = normalizeAmount(mm[1]);
+            return vv !== null && Math.abs(vv - want) < 0.005;
+          });
+        });
+        if (proved) tax = sumTax;
       }
     }
     var rate = printedRate;
