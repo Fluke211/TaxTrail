@@ -6509,3 +6509,46 @@ not the newer one, never because the newer one "adds up".
 
 **Found on the way, not fixed here:** the AutoZone refunds lose their sales tax
 (ROADMAP).
+
+---
+
+## D-116
+
+**The OCR bench at scale: positions take the tax from two thirds to all**
+(2026-11-30)
+
+Step 3 of D-114. `ocr-bench.yml` now draws 300 of the synthetic generator's
+receipts, each with its own damage (a tilt up to 2 degrees, blur, faded ink),
+reads them with Apple Vision at the app's defaults on a free macOS runner, in
+about six minutes, and scores them (`tools/ocr-bench/score-bench.js`). The
+ground truth is exact; the noise is Vision's own.
+
+| Parser right | Today's text | Lines rebuilt from positions |
+|---|---|---|
+| Total | 289 of 300 | **300 of 300** |
+| Tax, one tax line | 161 of 245 | **243 of 245** |
+| Subtotal | 131 of 236 | **234 of 236** |
+
+That is the case for step 2 in numbers: the module that keeps Vision's
+positions (in build 8, switched off) is worth wiring as soon as build 8 is on a
+phone.
+
+**What the user would see**, today's text with r55's self-check: 50 wrong
+figures warned, 94 not, and **no false alarm on 156 correct receipts**. The
+internal "adds up" vouched for 2 wrong figures (a tip folded into the tax),
+which is D-115's decision not to show it, confirmed on fresh data.
+
+**Found: the parser drops a second tax line.** On every receipt printing state
+and county tax separately it records the state line alone: 0 of 55, on either
+text. The synthetic corpus never asserted a tax there (D-041 called summing
+them a convention), so nothing failed. For a tax app the tax paid is all of
+it. Nothing on such a receipt prints the sum, so the self-check cannot warn.
+ROADMAP, for r56.
+
+**Also found:** on two such restaurant slips the parser read the TIP as the
+tax; the self-check warned on both, which the first scoring wrongly counted as
+false alarms until split taxes were scored as their sum.
+
+**Not claimed:** drawn receipts are not photographs of thermal paper (no curl,
+no shadow, no crumple), and the runner is a virtual Mac. The parity test with
+one real receipt is still owed.

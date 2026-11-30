@@ -25,17 +25,20 @@ const near = (a, b) => a != null && b != null && Math.abs(a - b) < 0.005;
 
 const tally = {
   n: 0,
-  today: { total: 0, tax: 0, subtotal: 0, taxN: 0, subN: 0 },
-  rows: { total: 0, tax: 0, subtotal: 0, taxN: 0, subN: 0 },
+  today: { total: 0, tax: 0, subtotal: 0, taxN: 0, subN: 0, split: 0, splitN: 0 },
+  rows: { total: 0, tax: 0, subtotal: 0, taxN: 0, subN: 0, split: 0, splitN: 0 },
   shown: { wrongWarned: 0, wrongSilent: 0, rightWarned: 0, rightQuiet: 0 },
   addsUpWrong: 0, addsUpRight: 0,
 };
 const silent = [], falseAlarms = [], addsUpLeaks = [];
 
-function score(text, want, t) {
+function score(text, want, t, split) {
   const p = C.parseReceipt(text);
   if (near(p.total, want.total)) t.total++;
-  if (want.taxTotal !== undefined) { t.taxN++; if (near(p.taxTotal, want.taxTotal)) t.tax++; }
+  if (want.taxTotal !== undefined) {
+    if (split) { t.splitN++; if (near(p.taxTotal, want.taxTotal)) t.split++; }
+    else { t.taxN++; if (near(p.taxTotal, want.taxTotal)) t.tax++; }
+  }
   if (want.subtotal !== undefined) { t.subN++; if (near(p.subtotal, want.subtotal)) t.subtotal++; }
   return p;
 }
@@ -44,11 +47,21 @@ for (const r of read) {
   const spec = byName.get(r.name);
   if (!spec) continue;
   tally.n++;
-  const want = spec.expected;
+  const want = { ...spec.expected };
+  /*
+   * The generator states no single tax when it prints state and county tax on
+   * separate lines. For SCORING, their sum is the tax: a parser that reads the
+   * tip as the tax there is wrong, and the self-check that says so is right
+   * (the first run counted exactly that as a false alarm, twice).
+   */
+  if (want.taxTotal === undefined && spec.axes.splitTax) {
+    const parts = spec.rows.filter(([l]) => /^(STATE|COUNTY) TAX$/.test(l)).map(([, v]) => parseFloat(v.replace(/,/g, '')));
+    if (parts.length === 2) want.taxTotal = Math.round((parts[0] + parts[1]) * 100) / 100;
+  }
   const todayText = r.fragments.map((f) => f.text).join('\n');
   const rowsText = rebuildLines(r.fragments, r.width, r.height).lines.join('\n');
-  const p = score(todayText, want, tally.today);
-  score(rowsText, want, tally.rows);
+  const p = score(todayText, want, tally.today, spec.axes.splitTax);
+  score(rowsText, want, tally.rows, spec.axes.splitTax);
 
   // What the app would show for the parser's figures on today's text.
   const verdict = SC.selfCheck(todayText, { total: p.total, subtotal: p.subtotal, taxTotal: p.taxTotal });
@@ -67,7 +80,8 @@ for (const r of read) {
 const pct = (a, b) => (b ? `${a}/${b} (${(100 * a / b).toFixed(1)}%)` : 'n/a');
 console.log(`Drawn receipts read by Apple Vision: ${tally.n}\n`);
 console.log('Parser right                  today\'s text           rebuilt lines');
-for (const [k, label, den] of [['total', 'total', 'n'], ['tax', 'tax', 'taxN'], ['subtotal', 'subtotal', 'subN']]) {
+for (const [k, label, den] of [['total', 'total', 'n'], ['tax', 'tax, one tax line', 'taxN'],
+  ['split', 'tax, state + county (sum)', 'splitN'], ['subtotal', 'subtotal', 'subN']]) {
   const d1 = den === 'n' ? tally.n : tally.today[den];
   const d2 = den === 'n' ? tally.n : tally.rows[den];
   console.log(`  ${label.padEnd(26)}  ${pct(tally.today[k], d1).padEnd(22)} ${pct(tally.rows[k], d2)}`);

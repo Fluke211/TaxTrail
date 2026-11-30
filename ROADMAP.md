@@ -229,9 +229,15 @@ what blocks what, not by size.
       test. The parser reads both ways and the self-check keeps whichever
       proves itself. The diagnostics export carries positions. Rides in build
       8 only if ready when the iPad test passes, Tyler's call
-- [ ] **Grow the OCR bench**: the synthetic generator drawn instead of written,
-      point-of-sale template families, curl and shadow, the 192 CC0 receipts
-      from Humans in the Loop, scored on every parser PR
+- [x] **The OCR bench at scale** (D-116): 300 synthetic receipts drawn with
+      damage and read by real Vision on every parser change, in about six
+      minutes. Rebuilt lines take the tax from 161 to 243 of 245
+- [ ] **A second tax line is dropped** (D-116): state and county tax printed
+      separately record the state line alone, 0 of 55. Sum them when no TOTAL
+      TAX line prints. Fixture first, measured on the bench
+- [ ] **Grow the bench further**: point-of-sale template families (Toast,
+      Clover, Square), curl and shadow, and the 192 CC0 receipts from Humans in
+      the Loop
 - [ ] **Parity test**: one receipt with nothing personal on it, phone text
       against the runner's reading of the same photo
 - [ ] **Learn from corrections, per store**: remember which printed line held
