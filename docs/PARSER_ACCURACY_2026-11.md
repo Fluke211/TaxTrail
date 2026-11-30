@@ -112,6 +112,12 @@ asked about instead of saved. **The caveat, stated with the number:** the
 self-check was written while looking at these same 40 receipts, so this is
 optimistic until it meets receipts it has never seen.
 
+**Superseded (D-115).** An independent review broke this prototype: some of
+the rules behind that 50 of 50 also endorsed wrong totals (a cash sale's change
+read as a tip, among others). The version that ships, `selfCheck.js`, never
+reads a wrong figure as "adds up" on any of the 360 historical parses, and asks
+loudly about 37 of the 50 mistakes rather than all of them.
+
 **It asks too often today: 16 of 40 correct receipts.** Nearly all of those are
 column-split receipts, where it cannot tell which figure belongs to which
 label. On the bench, rebuilt lines took "verified without asking" from 4 of 12

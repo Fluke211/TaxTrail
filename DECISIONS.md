@@ -6442,42 +6442,74 @@ preflighted when the iPad test passes, and never to hold build 8 for it.
 
 ## D-115
 
-**The self-check: three tiers, a leak test, and an independent rate**
+**The self-check: one rule above all, and the review that broke it first**
 (2026-11-30)
 
 Tyler approved all five steps of D-114. The first ships as js r55: every
 receipt says whether it adds up, on the review screen and on a saved receipt.
-`mobile/src/lib/selfCheck.js`, recomputed from the figures on screen.
+`mobile/src/lib/selfCheck.js`, recomputed from the figures on screen, in three
+tiers: **Adds up** (quiet, green), **Check this** (bold, naming the figure and
+why), and **Not confirmed** (quieter still).
 
-**Three tiers, because two would cry wolf.** The prototype asked about 16 of
-40 correct receipts. Split by what the receipt says, the picture changes: on
-the true values, "Check this" fires on only 4 receipts, and all 4 are real
-misses (three AutoZone refunds whose three GET lines the parser does not read,
-and one slip with no total). The other correct receipts that cannot be proved
-land in "Not confirmed", which is a quiet line, not a warning. Over every parser
-version ever shipped, all 50 money mistakes land in "Check this".
+**The rule: a wrong figure must never read "Adds up".** That is the app vouching
+for a wrong number on a tax record, which is worse than saying nothing.
 
-**The test that matters is a leak test.** Every amount printed on every corpus
-receipt was tried as the total: 262 wrong totals. When first written, 5 read as
-"adds up", and each was a real flaw, now fixed and named in the code:
+**Version 1 passed its own leak test and was broken by an independent review
+within the hour** (D-094's practice, and the reason for it). The corpus test
+never supplied a remembered rate, never flipped a sign, and never saw cash or
+cash back. The review found, each by running it:
 
-- a card receipt's `CHANGE 0.00` sent the cash proof to the next line, the GET,
-  and 140.35 minus 6.29 is exactly Costco's subtotal. Cash proofs now need a
-  receipt that says cash, and a change label read across lines only when it
-  carries no amount of its own;
-- a receipt printed in two copies repeats its suggested-tip guide, so "printed
-  twice" counted a suggestion. Only charge lines count now;
-- Mamaya's $16.00 really is subtotal plus tax, and is still wrong: its tip label
-  OCR'd as Cyrillic, and only its card line ("18.29 | Method: EMV") says the
-  bill was $18.29. A payment line charging more than the total now outranks the
-  sum, the same way a printed tip does (D-042).
+- **On a cash sale the change always equals the gap between the cash handed
+  over and subtotal plus tax**, so "a printed tip makes up the difference"
+  endorsed the very $60.00-for-$55.87 bug r55 fixes in the parser. A footer
+  saying "Customer Service" was enough to trigger it.
+- **Debit cash back** read as a card charging more than the total, and the
+  warning steered the user onto the wrong figure, which the check then
+  endorsed.
+- **"Printed twice"** counted a repeated item, a second copy of a slip, and a
+  hotel's nightly tax.
+- **A rate times the SUBTOTAL** lifted a wrong total to "adds up"; it proves the
+  tax and says nothing about the total.
+- **The Refund switch** was never questioned: a purchase saved as a refund read
+  "adds up".
+- "GET THE APP" read as Hawaii's GET; "TAX 0.00" on one line hid a missed tax on
+  another; lodging taxes over the ceiling were called impossible; and rates the
+  app DERIVED before r50 (D-109) are still in some phones' memory and would
+  prove a receipt with its own ratio.
 
-The leak test is a unit test now: 0 of 262 may read "adds up", and a change that
-lets one through fails CI.
+**Version 2** fixes each, and every receipt the review constructed is a test in
+`__tests__/selfcheck.test.js`:
 
-**A rate is evidence only when it is independent of the receipt**: remembered
-for the city, or typed by the user. A rate derived from this receipt's tax and
-subtotal would prove itself. A saved receipt does not record where its rate
-came from, so there the city's remembered rate is looked up fresh instead.
+- Tender lines prove a total (cash or card tendered, minus change or cash back,
+  inline or in a column) and contradict any other one, except a cash and card
+  split.
+- A tip proves a total only from a tip-labelled line, or a bare figure under a
+  tip label where no money was handed back.
+- Weak evidence is the total on two different total or card lines, and lifts to
+  "Adds up" only with a tax proof that ties the total (rate times total minus
+  tax).
+- The sign is a figure: a receipt that reads as a refund contradicts a purchase,
+  and the reverse.
+- A remembered rate counts only in the shape of a printed one, at most four
+  decimals of a percent, which a derived quotient never has.
 
-**Found on the way, not fixed here:** the AutoZone refund tax (ROADMAP).
+**The measurement**, every parser version ever shipped over the 40 real
+receipts (360 parses):
+
+| Mistake | Check this | Not confirmed | Adds up |
+|---|---|---|---|
+| Wrong total (22) | 19 | 3 | **0** |
+| Wrong tax only (28) | 18 | 10 | **0** |
+| Correct (310) | 9 | 174 | 127 |
+
+The 9 are one slip that prints no total at all. The adversarial suite tries
+11,680 wrong totals over the corpus (every printed amount, a flipped sign, six
+plausible remembered rates, eight footers) and fails CI if one reads "adds up".
+
+**What it does not do:** catch every mistake loudly. Thirteen land in "Not
+confirmed", most of them a correct total with a missed tax. That tier is quiet
+on purpose: a third of correct receipts land there, and a warning that fires
+that often gets ignored.
+
+**Found on the way, not fixed here:** the AutoZone refunds lose their sales tax
+(ROADMAP).
