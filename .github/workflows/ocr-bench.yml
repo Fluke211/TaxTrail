@@ -28,6 +28,11 @@ jobs:
         run: |
           swiftc -O tools/ocr-bench/docs-probe.swift -o docs-probe
           ./docs-probe out/*-clean.png out/*-tilted-blurred.png
+      - name: Apple's on-device model, if this machine can run it
+        continue-on-error: true
+        run: |
+          swiftc -O tools/ocr-bench/fm-probe.swift -o fm-probe
+          ./fm-probe
       - uses: actions/upload-artifact@v4
         with:
           name: ocr-bench-images

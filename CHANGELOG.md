@@ -9,6 +9,24 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r55 (2026-11-30), built, NOT yet published
+
+The first of the accuracy plan Tyler approved on 2026-11-30 (D-114, D-115).
+
+- **Does it add up?** Every receipt now carries one line under its amounts,
+  on the review screen and on a saved receipt. "Adds up" when the receipt's
+  own figures prove the total, "Check this" with the figure and the reason
+  when they contradict it, and a quiet "Not confirmed" otherwise. It is
+  recomputed from what is on screen, so correcting a figure re-checks it.
+- **A cash sale no longer records the cash handed over.** Registers that print
+  "CASH TEND" read $60.00 for a $55.87 sale. Found by the OCR bench on its
+  first run.
+- **The two receipt modules for build 8**, which nothing calls yet: one keeps
+  where Vision found each piece of text, one asks Apple's on-device model. The
+  developer screen says which of them a binary carries.
+
+---
+
 ## js r54 (2026-11-29), published 2026-11-29 (group `a282d34f`)
 
 Published at Tyler's yes.

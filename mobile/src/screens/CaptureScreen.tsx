@@ -16,6 +16,8 @@ import { addReceipt, updateReceipt, countAll, countThisMonth, type Allocation, t
 import { processReceiptPages } from '../lib/ocr';
 import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn } from '../lib/memory';
 import TaxRateLine from '../components/TaxRateLine';
+import SelfCheckLine from '../components/SelfCheckLine';
+import { selfCheck } from '../lib/selfCheck';
 const RS = require('../lib/rateSource.js');
 import { isPro, presentPaywall } from '../lib/purchases';
 import { FREE_SCANS_PER_MONTH, ASK_REVIEW_AFTER_SCANS } from '../lib/config';
@@ -109,6 +111,9 @@ interface Pending {
    * with the total, which a sign on one field would not. */
   refund: boolean;
   city: string | null;
+  /* The parser's subtotal. Not shown or edited; the self-check needs it to
+   * test subtotal + tax = total (D-114). */
+  subtotal: number | null;
   // What the classifier said, frozen before the merchant-memory override and
   // before the user touches anything. Saved with the receipt so a correction
   // becomes a labelled fixture rather than just a changed row (edited.js).
@@ -276,6 +281,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         parsedMerchant: parsed.merchant || '',
         refund,
         city: parsed.city,
+        subtotal: parsed.subtotal ?? null,
         // `parsed`, not the values above: the merchant-memory override and the
         // tax-rate fallbacks are the app being helpful, and folding them in
         // would credit the parser with answers it did not produce.
@@ -587,6 +593,23 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
   // prorating a credit across categories is a question nobody has asked for yet.
   const totalNum = pending ? (parseFloat(pending.total) || 0) * (pending.refund ? -1 : 1) : 0;
 
+  /*
+   * Does it add up? Recomputed from the figures on screen, so a corrected
+   * total re-checks at once (D-114). A rate counts as evidence only when it is
+   * independent of this receipt: remembered for the city, or typed by the
+   * user. A derived rate is this receipt's tax over its subtotal and would
+   * prove itself.
+   */
+  const verdict = useMemo(() => {
+    if (!pending) return null;
+    const independent = pending.rateSource === RS.REMEMBERED || pending.rateSource === RS.ENTERED;
+    return selfCheck(pending.ocrText, {
+      total: pending.total.trim() === '' ? null : totalNum,
+      subtotal: pending.subtotal,
+      taxTotal: pending.salesTax.trim() === '' ? null : pending.salesTax,
+    }, { rate: independent ? pending.taxRate : null });
+  }, [pending, totalNum]);
+
   const addSplit = useCallback(() => {
     if (!pending) return;
     const amt = parseFloat(splitAmt);
@@ -825,6 +848,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
                 </Pressable>
               )}
             />
+            <SelfCheckLine result={verdict} />
 
             <Text style={s.label}>MAIN TAX CATEGORY</Text>
             <Pressable style={s.input} onPress={() => setShowCats(!showCats)}>

@@ -6437,3 +6437,47 @@ per-store learning from corrections, and Apple's on-device model as a referee
 that may only choose among printed figures. Whether the positions module rides
 in build 8 is Tyler's call; the recommendation is yes if it is ready and
 preflighted when the iPad test passes, and never to hold build 8 for it.
+
+---
+
+## D-115
+
+**The self-check: three tiers, a leak test, and an independent rate**
+(2026-11-30)
+
+Tyler approved all five steps of D-114. The first ships as js r55: every
+receipt says whether it adds up, on the review screen and on a saved receipt.
+`mobile/src/lib/selfCheck.js`, recomputed from the figures on screen.
+
+**Three tiers, because two would cry wolf.** The prototype asked about 16 of
+40 correct receipts. Split by what the receipt says, the picture changes: on
+the true values, "Check this" fires on only 4 receipts, and all 4 are real
+misses (three AutoZone refunds whose three GET lines the parser does not read,
+and one slip with no total). The other correct receipts that cannot be proved
+land in "Not confirmed", which is a quiet line, not a warning. Over every parser
+version ever shipped, all 50 money mistakes land in "Check this".
+
+**The test that matters is a leak test.** Every amount printed on every corpus
+receipt was tried as the total: 262 wrong totals. When first written, 5 read as
+"adds up", and each was a real flaw, now fixed and named in the code:
+
+- a card receipt's `CHANGE 0.00` sent the cash proof to the next line, the GET,
+  and 140.35 minus 6.29 is exactly Costco's subtotal. Cash proofs now need a
+  receipt that says cash, and a change label read across lines only when it
+  carries no amount of its own;
+- a receipt printed in two copies repeats its suggested-tip guide, so "printed
+  twice" counted a suggestion. Only charge lines count now;
+- Mamaya's $16.00 really is subtotal plus tax, and is still wrong: its tip label
+  OCR'd as Cyrillic, and only its card line ("18.29 | Method: EMV") says the
+  bill was $18.29. A payment line charging more than the total now outranks the
+  sum, the same way a printed tip does (D-042).
+
+The leak test is a unit test now: 0 of 262 may read "adds up", and a change that
+lets one through fails CI.
+
+**A rate is evidence only when it is independent of the receipt**: remembered
+for the city, or typed by the user. A rate derived from this receipt's tax and
+subtotal would prove itself. A saved receipt does not record where its rate
+came from, so there the city's remembered rate is looked up fresh instead.
+
+**Found on the way, not fixed here:** the AutoZone refund tax (ROADMAP).

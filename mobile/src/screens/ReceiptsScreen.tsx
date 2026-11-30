@@ -17,7 +17,9 @@ import { deleteReceipt, updateReceipt, type Receipt } from '../lib/db';
 import { deleteReceiptFiles } from '../lib/ocr';
 import { SC_BY_NAME, allocationsOf } from '../lib/rows';
 import TaxRateLine from '../components/TaxRateLine';
-import { taxMemLearn } from '../lib/memory';
+import { taxMemLearn, taxMemLookup } from '../lib/memory';
+import SelfCheckLine from '../components/SelfCheckLine';
+import { selfCheck } from '../lib/selfCheck';
 const RS = require('../lib/rateSource.js');
 const C = require('../lib/classifier.js');
 const DI = require('../lib/dateInput.js');
@@ -54,12 +56,44 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   // field reports it only on blur) and a rate typed but not confirmed.
   const dateDraft = useRef<string | null>(null);
   const ratePending = useRef<(() => { ok: boolean; rate?: number }) | null>(null);
-  const rateCity: string | null = useMemo(() => {
-    if (!selected || !selected.ocrText) return null;
-    try { return C.parseReceipt(selected.ocrText).city || null; } catch { return null; }
+  // What the parser reads back out of the stored OCR text: the city, for the
+  // rate memory, and the subtotal, for the self-check. Neither is stored.
+  const reread: { city: string | null; subtotal: number | null } = useMemo(() => {
+    if (!selected || !selected.ocrText) return { city: null, subtotal: null };
+    try {
+      const p = C.parseReceipt(selected.ocrText);
+      return { city: p.city || null, subtotal: p.subtotal ?? null };
+    } catch { return { city: null, subtotal: null }; }
     // Keyed on the receipt, not the object: every keystroke makes a new one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
+  const rateCity = reread.city;
+
+  /*
+   * Does it add up? (D-114) A saved receipt does not record where its rate came
+   * from, so the saved rate is not evidence: it may have been derived from this
+   * very receipt and would prove itself. The city's remembered rate is, and so
+   * is a rate the user types in this sheet.
+   */
+  const [cityRate, setCityRate] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    setCityRate(null);
+    if (rateCity) {
+      taxMemLookup(rateCity)
+        .then((m) => { if (live && m && m.fromCity) setCityRate(m.rate); })
+        .catch(() => {});
+    }
+    return () => { live = false; };
+  }, [selectedId, rateCity]);
+  const verdict = useMemo(() => {
+    if (!selected || !selected.ocrText) return null;
+    return selfCheck(selected.ocrText, {
+      total: selected.total,
+      subtotal: reread.subtotal,
+      taxTotal: selected.salesTax,
+    }, { rate: rateEdited ? selected.taxRate : cityRate });
+  }, [selected, reread, rateEdited, cityRate]);
 
   // Arriving from the Capture tab's Recent list with a receipt to open. Cleared
   // through onOpened so dismissing the modal does not immediately reopen it.
@@ -254,6 +288,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
                   salesTax: selected.salesTax == null ? null : -selected.salesTax,
                 })}
               />
+              <SelfCheckLine result={verdict} />
             </LedgerSection>
 
             <LedgerSection title="Tax category">

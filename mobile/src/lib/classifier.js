@@ -393,7 +393,9 @@
   function cashTenderTotal(lines) {
     var hasCash = false, hasChange = false;
     for (var i = 0; i < lines.length; i++) {
-      if (/^\s*[*=\s]*cash\s*(tend(ere)?d)?\s*:?\s*$/i.test(lines[i])) hasCash = true;
+      // CASH, CASH TENDERED, and the short CASH TEND / CASH TEND. that many
+      // registers print (D-114: the bench's first cash receipt read $60.00).
+      if (/^\s*[*=\s]*cash\s*(tend(ered|\.)?)?\s*:?\s*$/i.test(lines[i])) hasCash = true;
       else if (/^\s*[*=\s]*change(\s*due)?\s*:?\s*$/i.test(lines[i])) hasChange = true;
     }
     if (!hasCash || !hasChange) return null;
