@@ -1737,6 +1737,11 @@
   // Tax rate: an explicitly printed percentage (e.g. "A 4.712% GET") is the most
   // reliable source — survives even when the tax-name word is misread by OCR.
   // Falls back to taxTotal/subtotal, then tax/(total-tax).
+  // A line that names tax only to qualify something else: a fee, a tip, a
+  // donation, a bag charge, or a total "with tax". Never summed as a tax line
+  // (D-116, review 3).
+  var TAX_QUALIFIER = /non[-\s]?tax|\bno\s+tax|\bnot\s+tax|exempt|pre[-\s]?tax|deductible|\bincl|w\/\s*tax|with\s+tax|after\s+tax|before\s+tax|\bbag\b|shipping|freight|deliver|donat|\btip\b|gratuity|\bfee\b/i;
+
   function extractTaxInfo(lines) {
     var subtotal = null, tax = null, printedRate = null;
     var moneyRe = MONEY;
@@ -1881,7 +1886,9 @@
         // several header lines, so the adjacent amount is an item price. When
         // the neighbour is implausible, scan ahead for the first amount that
         // could actually be a tax.
+        var ownAmount = true;
         if (!plausibleTax(cand)) {
+          ownAmount = false;
           for (var k = i + 1; k < Math.min(lines.length, i + 7); k++) {
             var fm = matchMoney(lines[k]);
             if (!fm) continue;
@@ -1890,7 +1897,17 @@
           }
         }
         if (!plausibleTax(cand)) continue;
-        if (vLine === line) taxLines.push({ text: line.replace(/\s+/g, ' ').trim().toUpperCase(), value: cand });
+        /*
+         * Only a line's OWN amount may join the sum below. A borrowed one
+         * ("CITY TAX 0.00" reaching ahead to the change, a tip or a bag fee)
+         * is another line's figure, and the payment lines then "prove" the
+         * inflated sum. A fee that merely mentions tax ("SHIPPING (NON-TAX)",
+         * "DONATION (TAX DEDUCTIBLE)", "TIP (PRE-TAX 5%)", "BAG TAX") is not
+         * one of the receipt's tax lines either.
+         */
+        if (vLine === line && ownAmount && !TAX_QUALIFIER.test(line)) {
+          taxLines.push({ text: line.replace(/\s+/g, ' ').trim().toUpperCase(), value: cand });
+        }
         if (tax === null || cand > tax) tax = cand;   // "TOTAL TAX" usually prints last/largest
       }
     }
@@ -1904,14 +1921,16 @@
      * Only on the receipt's own say-so: the subtotal plus the sum must be
      * printed somewhere as an amount, the same proof repairColumnTotal relies
      * on, so a stray tax-looking line can never inflate the tax. Lines with the
-     * same text and amount count once, because a slip printed in two copies
-     * repeats every one of them.
+     * same label and amount count once, because a slip printed in two copies
+     * repeats every one of them. The label is compared on its letters alone,
+     * with 0 read as O, so OCR's "TAX: 1.53" against "TAX 1.53", or "C0UNTY"
+     * against "COUNTY", is still one line.
      */
     if (!col && subtotal !== null && taxLines.length >= 2
         && !taxLines.some(function (t) { return /TOTAL\s*TAX|TAX\s*TOTAL/.test(t.text); })) {
       var seenTax = {}, sumTax = 0, distinct = 0;
       taxLines.forEach(function (t) {
-        var key = t.text + '|' + t.value;
+        var key = t.text.replace(/0/g, 'O').replace(/[^A-Z]/g, '') + '|' + t.value;
         if (seenTax[key]) return;
         seenTax[key] = true; sumTax += t.value; distinct++;
       });

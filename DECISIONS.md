@@ -6552,3 +6552,19 @@ false alarms until split taxes were scored as their sum.
 **Not claimed:** drawn receipts are not photographs of thermal paper (no curl,
 no shadow, no crumple), and the runner is a virtual Mac. The parity test with
 one real receipt is still owed.
+
+**What may be summed (r56, review 3).** An independent review of the first cut
+found the payment lines can "prove" a wrong sum: a zero line such as
+"CITY TAX 0.00" borrowed the next figure (the cash change, a tip, a round-up
+donation), and STATE TAX 3.00 plus CASH 53.50 then made $3.50 look printed. The
+self-check would then have pushed the user to change a correct total. So the
+sum takes **only a tax line's own amount**, never one borrowed from a later
+line, and **never a line that names tax to qualify something else**: NON-TAX,
+NO TAX, EXEMPT, PRE-TAX, DEDUCTIBLE, INCL, W/TAX, a bag, shipping, freight,
+delivery, a donation, a tip or a fee. A bag tax is a per-bag charge, not sales
+tax. Duplicate lines are compared on their letters alone, with 0 read as O, so
+two copies of a slip still count once when OCR reads "TAX:" on one. Of the
+reviewer's 63 cases, 11 improve on r55, 40 stay right and none gets worse; the
+12 still wrong were wrong before (tip-guide lines, a tax amount printed after
+its base, column layouts). The fuzz run shows no regression, and the bench is
+unchanged at 47 of 55 on rebuilt lines, with no false alarm.
