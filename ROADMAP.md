@@ -207,6 +207,30 @@ what blocks what, not by size.
       "INSTANT SAVINGS"), two markers required — Safeway prints one of them,
       and that guard is a test. Naming the merchant settled the category too.
       Real corpus: 4 clean of 9 -> 6
+- [x] **Apple Vision in CI** (D-114). `ocr-bench.yml` reads drawn receipts
+      with real Vision on a free macOS runner and reproduces the phone's column
+      split. Prototypes and fixtures in `tools/ocr-bench/`; the analysis is
+      `docs/PARSER_ACCURACY_2026-11.md`
+- [ ] **Self-check on every receipt** (D-114). Says it adds up, or which figure
+      to check and why, as a quiet line. Measures silent errors. JS only, OTA.
+      Uses the remembered city rate as evidence
+- [ ] **Cash sale in a column layout reads the cash tendered as the total**
+      ($60.00 for $55.87). Found by the bench, D-109 family. Fixture first
+- [ ] **Keep Vision's positions** (D-114): our own module in `mobile/modules/`,
+      shipped switched off in a build, switched on over the air after a phone
+      test. The parser reads both ways and the self-check keeps whichever
+      proves itself. The diagnostics export carries positions. Rides in build
+      8 only if ready when the iPad test passes, Tyler's call
+- [ ] **Grow the OCR bench**: the synthetic generator drawn instead of written,
+      point-of-sale template families, curl and shadow, the 192 CC0 receipts
+      from Humans in the Loop, scored on every parser PR
+- [ ] **Parity test**: one receipt with nothing personal on it, phone text
+      against the runner's reading of the same photo
+- [ ] **Learn from corrections, per store**: remember which printed line held
+      the right total, and start there next time
+- [ ] *Later:* Apple's on-device model as a referee, choosing only among
+      printed figures with the arithmetic as judge (`expo-ai` 0.3.0 is a
+      preview and needs iOS 16.4)
 
 ### Polish
 

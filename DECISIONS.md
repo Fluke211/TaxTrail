@@ -6386,3 +6386,54 @@ fixed in the same revision:
 Also from the review: Manage subscription is a visible row again rather than
 only an accessibility label, every row disables while another action runs, the
 splits have a heading, and "How backups work" is a full-size target.
+
+---
+
+## D-114
+
+**Apple Vision runs in CI after all, and accuracy is measured as silent
+errors** (2026-11-30)
+
+Tyler asked for a way to make receipt entry really accurate, given that his
+own receipts are one drop of an ocean of formats. The full analysis, with
+every number and how to rerun it, is `docs/PARSER_ACCURACY_2026-11.md`.
+
+**D-041's objection to image data no longer holds.** It said Apple Vision is
+"not runnable from a CI or agent session", so any image would be OCR'd by a
+different engine. Standard macOS runners are free on public repositories, and
+`.github/workflows/ocr-bench.yml` now runs `VNRecognizeTextRequest` on one,
+at revision 3 with the same defaults the app uses. It reproduces the phone's
+signature defect exactly: all the labels, then all the prices. What is not yet
+proven is that the runner reads exactly as an iPhone does; it is a virtual Mac.
+A parity test settles that, with one receipt that carries nothing personal.
+D-041's other objection stands: real photos of other people's receipts carry
+names and card digits, so only drawn receipts and CC0 data go in this repo.
+
+**The weak link is what the app keeps from Vision, not Vision.** The wrapper
+keeps each fragment's words and discards its position. Rebuilding lines from
+positions paired 120 of 120 label and price rows over 12 drawn images, and
+took the parser from 44 to 48 of 48 fields. Two methods failed first and are
+recorded in the analysis: Vision's corner points report level up to about 1°,
+and "the angle that makes fewest lines" finds a one-line-off angle as readily
+as the right one. The receipt's own margins work.
+
+**The metric is silent errors**: wrong money saved without a question. A
+self-check that reads only the text and the parser's answer would have flagged
+all 50 money mistakes in every parser version shipped, over today's corpus,
+and let none through. It was written looking at those same receipts, so that
+is optimistic until the bench feeds it unseen ones. It also asks about 16 of
+40 receipts that are right, nearly all column-split, which is why it should be
+a quiet line on the receipt rather than an alert, and why positions matter.
+
+**Ruled out by measurement:** `RecognizeDocumentsRequest` found no table on any
+receipt; turning language correction off made reading worse; Vision's
+runner-up readings carry little. **Found:** a cash sale in a column layout
+records the cash tendered as its total ($60.00 for $55.87), the D-109 family
+in a new layout.
+
+**Proposed, in order, nothing built into the app yet:** the self-check (OTA),
+a positions module of our own shipped switched off in a build, a larger bench,
+per-store learning from corrections, and Apple's on-device model as a referee
+that may only choose among printed figures. Whether the positions module rides
+in build 8 is Tyler's call; the recommendation is yes if it is ready and
+preflighted when the iPad test passes, and never to hold build 8 for it.

@@ -921,6 +921,24 @@ receipt. Expect roughly half your guesses to be wrong — of the two axes added 
 D-045, one was a real defect and the other was already handled. That is the
 reason to measure both instead of fixing the one you assumed.
 
+### Read receipts with real Apple Vision, in CI (D-114)
+
+**Cost: nothing.** Standard macOS runners are free on public repositories. A
+run takes about four minutes.
+
+The workflow is `.github/workflows/ocr-bench.yml`. It runs on any push to the
+work branch that touches `tools/ocr-bench/`, or by dispatch. Read the log with
+`gh api repos/Fluke211/TaxTrail/actions/jobs/<job id>/logs`, and the images and
+positions from the run's artifact.
+
+- **Only drawn receipts or CC0 data.** The logs are public, and a real receipt
+  carries names and card digits.
+- The probe uses the app's own call and defaults. Change a Vision setting in the
+  probe to see what it would do on the phone before spending a build on it.
+- `node tools/ocr-bench/prototype/layout-test.js` scores the parser on the saved
+  positions, today's text against rebuilt lines. `retro.js` replays every
+  shipped parser version through the self-check.
+
 ---
 
 ## Wording and image paths, checked in CI
