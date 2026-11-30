@@ -232,9 +232,10 @@ what blocks what, not by size.
 - [x] **The OCR bench at scale** (D-116): 300 synthetic receipts drawn with
       damage and read by real Vision on every parser change, in about six
       minutes. Rebuilt lines take the tax from 161 to 243 of 245
-- [ ] **A second tax line is dropped** (D-116): state and county tax printed
-      separately record the state line alone, 0 of 55. Sum them when no TOTAL
-      TAX line prints. Fixture first, measured on the bench
+- [x] **A second tax line is dropped** (D-116, js r56): summed when no TOTAL TAX
+      prints and the receipt prints subtotal plus the sum. Bench: 0 to 47 of 55
+      on rebuilt lines; on today's text the labels print apart from their
+      figures, which the positions path fixes
 - [ ] **Grow the bench further**: point-of-sale template families (Toast,
       Clover, Square), curl and shadow, and the 192 CC0 receipts from Humans in
       the Loop

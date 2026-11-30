@@ -2185,6 +2185,77 @@ check('no purchase message carries an em or en dash',
   [pf, pending, noOffer, PF.purchaseFailure(storeProblem, 'restore')]
     .every((f) => !/[–—]/.test(f.title + f.message)));
 
+/*
+ * A second tax line (D-116). The OCR bench found that a receipt printing state
+ * and county tax separately recorded the state line alone, on all 55 such
+ * receipts: the tax loop keeps the LARGEST tax line, on the theory that TOTAL
+ * TAX prints last. With no TOTAL TAX line, the tax is their sum, but only when
+ * the receipt proves it by printing subtotal plus that sum.
+ */
+const splitTax = C.parseReceipt(['OFFICE DEPOT', 'Aberdeen WA 98520', 'PAPER 154.60', 'SUBTOTAL 154.60',
+  'STATE TAX 7.42', 'COUNTY TAX 4.95', 'TOTAL 166.97', 'VISA 166.97'].join('\n'));
+check('state and county tax are summed when subtotal plus their sum is the total',
+  splitTax.taxTotal === 12.37, splitTax.taxTotal);
+const splitTwice = C.parseReceipt(['OFFICE DEPOT', 'PAPER 154.60', 'SUBTOTAL 154.60', 'STATE TAX 7.42', 'COUNTY TAX 4.95',
+  'TOTAL 166.97', 'MERCHANT COPY', 'PAPER 154.60', 'SUBTOTAL 154.60', 'STATE TAX 7.42', 'COUNTY TAX 4.95', 'TOTAL 166.97',
+  'CUSTOMER COPY'].join('\n'));
+check('a second copy of the slip does not double the tax', splitTwice.taxTotal === 12.37, splitTwice.taxTotal);
+const splitWithTotalTax = C.parseReceipt(['STORE', 'ITEM 100.00', 'SUBTOTAL 100.00', 'STATE TAX 6.00', 'COUNTY TAX 1.25',
+  'TOTAL TAX 7.25', 'TOTAL 107.25'].join('\n'));
+check('a printed TOTAL TAX still wins over adding the lines', splitWithTotalTax.taxTotal === 7.25, splitWithTotalTax.taxTotal);
+const splitNoProof = C.parseReceipt(['STORE', 'ITEM 100.00', 'STATE TAX 6.00', 'COUNTY TAX 1.25', 'TOTAL 107.25'].join('\n'));
+check('without a subtotal to prove the sum, the largest tax line stands (unchanged)', splitNoProof.taxTotal === 6, splitNoProof.taxTotal);
+
+/*
+ * Review 3 of the sum. Each of these went wrong in the first cut, and the
+ * payment lines then "proved" the wrong figure, so the self-check would have
+ * pushed the user to change a correct total. Only a tax line's OWN amount may
+ * be summed, never one borrowed from a later line, and a fee that merely
+ * mentions tax is not a tax line.
+ */
+const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
+[
+  ['a zero city tax does not borrow the cash change',
+    ['CORNER MARKET', 'ITEM 50.00', 'SUBTOTAL 50.00', 'STATE TAX 3.00', 'CITY TAX 0.00', 'TOTAL 53.00', 'CASH 53.50', 'CHANGE 0.50'], 3.00],
+  ['a zero tax line does not borrow a round-up donation',
+    ['PET SUPPLY', 'DOG FOOD 45.99', 'SUBTOTAL 45.99', 'SALES TAX 3.79', 'LOCAL TAX 0.00', 'ROUND UP DONATION 0.22', 'TOTAL 50.00', 'VISA 50.00'], 3.79],
+  ['a zero tax line does not borrow a bag fee',
+    ['GROCER', 'STUFF 45.99', 'SUBTOTAL 45.99', 'SALES TAX 3.79', 'LOCAL TAX 0.00', 'BAG FEE 0.10', 'TOTAL 49.88', 'VISA 49.88'], 3.79],
+  ['a zero tax line does not borrow the tip',
+    ['BISTRO', 'DINNER 120.00', 'SUBTOTAL 120.00', 'STATE TAX 9.60', 'CITY TAX 0.00', 'TOTAL 129.60', 'TIP 5.00', 'TOTAL 134.60'], 9.60],
+  ['TAX EXEMPT 0.00 is not summed',
+    ['HARDWARE', 'ITEM 18.50', 'SUBTOTAL 18.50', 'SALES TAX 1.53', 'TAX EXEMPT 0.00', 'TOTAL 20.03', 'CASH 21.00', 'CHANGE 0.97'], 1.53],
+  ['shipping marked NON-TAX is not a tax line',
+    ['ACME SUPPLY', 'WIDGETS 100.00', 'SUBTOTAL 100.00', 'SALES TAX 8.25', 'SHIPPING (NON-TAX) 4.95', 'TOTAL 113.20'], 8.25],
+  ['freight marked NO TAX is not a tax line',
+    ['ACME SUPPLY', 'WIDGETS 100.00', 'SUBTOTAL 100.00', 'SALES TAX 8.25', 'FREIGHT - NO TAX 4.95', 'TOTAL 113.20'], 8.25],
+  ['a tax-deductible donation is not a tax line',
+    ['PET STORE', 'DOG FOOD 40.00', 'SUBTOTAL 40.00', 'TAX 3.30', 'DONATION (TAX DEDUCTIBLE) 1.00', 'TOTAL 44.30'], 3.30],
+  ['a tax-exempt delivery fee is not a tax line',
+    ['GROCERY', 'STUFF 40.00', 'SUBTOTAL 40.00', 'TAX 3.30', 'DELIVERY FEE TAX EXEMPT 2.99', 'TOTAL 46.29'], 3.30],
+  ['a tip on the pre-tax amount is not a tax line',
+    ['CAFE', 'LUNCH 40.00', 'SUBTOTAL 40.00', 'TAX 3.30', 'TIP (PRE-TAX 5%) 2.00', 'TOTAL 45.30'], 3.30],
+  ['a bag tax is not added to the sales tax',
+    ['JEWEL', 'STUFF 40.00', 'SUBTOTAL 40.00', 'TAX 1.00', 'CHECKOUT BAG TAX 0.14', 'TOTAL 41.14'], 1.00],
+  ['two copies with OCR punctuation differences count once',
+    ['STORE', 'ITEM 18.50', 'SUBTOTAL 18.50', 'TAX 1.53', 'TOTAL 20.03', 'CASH 21.56', 'CHANGE 1.53', 'STORE COPY',
+      'ITEM 18.50', 'SUBTOTAL 18.50', 'TAX: 1.53', 'TOTAL 20.03'], 1.53],
+  ['two copies with C0UNTY misread count once, and still sum',
+    ['STORE', 'ITEM 100.00', 'SUBTOTAL 100.00', 'STATE TAX 6.00', 'COUNTY TAX 1.25', 'TOTAL 107.25', 'MERCHANT COPY',
+      'ITEM 100.00', 'SUBTOTAL 100.00', 'STATE TAX 6.00', 'C0UNTY TAX 1.25', 'TOTAL 107.25'], 7.25],
+  ['state, county and a zero city tax: the two real ones sum',
+    ['STORE', 'ITEM 100.00', 'SUBTOTAL 100.00', 'STATE TAX 6.00', 'COUNTY TAX 1.25', 'CITY TAX 0.00', 'TOTAL 107.25', 'CASH 110.00', 'CHANGE 2.75'], 7.25],
+  ['Hawaii GET plus the county surcharge sum',
+    ['FOODLAND', 'A 50.00', 'SUBTOTAL 50.00', 'GET 4.000% 2.00', 'COUNTY GET 0.500% 0.25', 'TOTAL 52.25'], 2.25],
+  ['a tip slip with state and county tax sums to the tax, not the tip',
+    ['DINER', 'A 40.00', 'SUBTOTAL 40.00', 'STATE TAX 2.40', 'COUNTY TAX 0.50', 'TOTAL 42.90', 'TIP 8.00', 'TOTAL 50.90'], 2.90],
+  ['a TAX TTL line still wins over adding',
+    ['STORE', 'ITEM 100.00', 'SUBTOTAL 100.00', 'STATE TAX 6.00', 'COUNTY TAX 1.25', 'TAX TTL 7.25', 'TOTAL 107.25'], 7.25],
+].forEach(([name, lines, want]) => {
+  const got = sumTaxOf(lines);
+  check(name, got != null && Math.abs(got - want) < 0.005, got);
+});
+
 // The self-check (D-114, D-115) has its own suite: __tests__/selfcheck.test.js.
 
 console.log(`\n${pass} passed, ${fail} failed`);
