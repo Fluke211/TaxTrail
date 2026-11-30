@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/receiptsnap-github-work-4rcvdf]
-    paths: ['tools/ocr-bench/**', '.github/workflows/ocr-bench.yml']
+    paths: ['tools/ocr-bench/**', '.github/workflows/ocr-bench.yml', 'mobile/src/lib/classifier.js',
+            'mobile/src/lib/selfCheck.js', 'mobile/src/lib/layout.js', 'mobile/scripts/synth-corpus.js']
 
 permissions:
   contents: read
@@ -33,6 +34,15 @@ jobs:
         run: |
           swiftc -O tools/ocr-bench/fm-probe.swift -o fm-probe
           ./fm-probe
+      # Step 3 of D-114: hundreds of synthetic receipts, drawn with damage and
+      # read by real Vision, then scored: the parser on today's text against
+      # rebuilt lines, and what the self-check would show the user.
+      - name: Synthetic receipts, drawn and read by Vision
+        run: |
+          node tools/ocr-bench/synth-specs.js 300 20261130 > out/specs.json
+          swiftc -O tools/ocr-bench/draw-and-read.swift -o draw-and-read
+          ./draw-and-read out/specs.json out/read.json
+          node tools/ocr-bench/score-bench.js out/specs.json out/read.json
       - uses: actions/upload-artifact@v4
         with:
           name: ocr-bench-images
