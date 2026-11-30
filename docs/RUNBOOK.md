@@ -938,6 +938,12 @@ positions from the run's artifact.
 - `node tools/ocr-bench/prototype/layout-test.js` scores the parser on the saved
   positions, today's text against rebuilt lines. `retro.js` replays every
   shipped parser version through the self-check.
+- **The run itself scores 300 synthetic receipts** drawn with damage (D-116). It
+  starts on any push that touches the parser, the self-check, the row rebuild or
+  the generator, and prints the parser on today's text against rebuilt lines and
+  what the self-check would show. To score a run here: download its artifact
+  (`gh api repos/Fluke211/TaxTrail/actions/runs/<id>/artifacts`, then the zip),
+  and `node tools/ocr-bench/score-bench.js specs.json read.json`.
 
 ---
 
