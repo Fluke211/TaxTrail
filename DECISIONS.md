@@ -6512,6 +6512,104 @@ not the newer one, never because the newer one "adds up".
 
 ---
 
+## D-117
+
+**A store's memory offers its line only where the receipt disputes the parser**
+(2026-11-30)
+
+Step 4 of D-114, wired into the scan and edit screens as js r57.
+`storeMemory.js` was built and tested with r55; this decides how the app
+uses it.
+
+**Offer, never impose.** On a fresh scan, the line a store's memory points at
+replaces the parser's total only through `readings.pick`: when the receipt
+contradicts the parser's figure ("check this") and does not contradict the
+remembered line's. A total the receipt merely cannot confirm stays, even a
+wrong one, which is D-115's rule: the self-check does not dispute a total
+above subtotal plus tax, because a tip or a fee can explain one, so neither
+does the memory. A refund is never touched, and is never learned from.
+
+**Learn only what the receipt vouches for.** A save teaches the store only
+when the user changed the total and the new one adds up, or clears a
+contradiction the old one raised. Saving the business share of a bill is a
+deliberate edit that does not add up, so it is never learned. The same rule
+applies to a total corrected later on a saved receipt, compared with the total
+as it was saved before.
+
+**Said on screen.** A total offered from memory carries a line under the
+amounts saying so, as a remembered merchant name already does. An unexplained
+figure on a tax record is the thing to avoid.
+
+**Stored: the store fingerprint and the kind of line, nothing else.** No
+figure, no photo, on the phone only (AsyncStorage `rs.storeMemory.v1`), so
+the privacy label does not change.
+
+**Review 4 broke the first cut, five ways.** An independent review found:
+- **A misread remembered line could replace a proved total.** When two
+  printed figures disagree, the larger is never contradicted (a tip could
+  explain it), so "not check" is no evidence for the remembered figure. Costco
+  September with its AMOUNT line read as $133.23 lost its right $132.23, which
+  subtotal plus tax proves. Now a parser total the receipt proves gives way
+  only to a remembered figure that is proved too.
+- **The business share was learned when the tax field was emptied.** The old
+  total was then disputed about its TAX, and the share "cleared" it. Now a
+  dispute that is not about the total, with the tax left blank, teaches
+  nothing.
+- **A dispute about the tax alone let the memory replace a right total.** Now
+  it does not.
+- **Two stores in one ZIP code shared a memory** (D-118).
+- **A label printed twice** (TOTAL before the tip, TOTAL after) was learned
+  from the second line and recalled from the first. Now a label is learned
+  only if recall reads that line.
+
+One more rule came out of measuring the leftovers: unless it adds up, the
+remembered figure must be **printed on two lines at least**. A one-digit
+misread of the remembered line is printed once, and on a receipt where the
+parser was also wrong it swapped one wrong total for another and removed the
+warning: 12 times in 3,041 simulated misreads, now none, for 12 of 50 fixes.
+Demanding that it add up outright would have cost 385 of the corpus fixes.
+
+**Measured** over every pair of real receipts in the corpus that the store
+fingerprint links (101 once D-118 stopped linking different stores), learning
+from one's true total and offering on the other, with every other printed
+amount standing in for a misread total: it never changed a right total, fixed
+637 misread totals, filled all 92 missing totals correctly, and never turned a
+wrong total into another wrong one. And over 3,041 one-digit misreads of the
+receipts' own text: it fixed 38, and never replaced a right total, filled a
+missing one wrongly, or swapped one wrong total for another. Before review 4
+those were 8, 0 and 12. `accuracy.test.js` holds all of it, and every one of
+those tests fails on the first cut.
+
+**Not done:** the tax and subtotal are not learned, only the total; a wrong
+memory is replaced by the next vouched-for correction, and there is no
+"forget" in Settings yet, as there is none for merchant names.
+
+## D-118
+
+**A store's fingerprint leaves out its city line, as it was always meant to**
+(2026-11-30)
+
+`merchantMemory.js` fingerprints a receipt by its first eight header lines,
+and was written to leave out a city line ("HONOLULU HI 96825"), which every
+store in town prints. The pattern asked for an upper-case state code, and the
+lines are lower-cased before it is tested, so it never matched. Since the
+merchant-name memory began, a city line has counted toward "same store", and
+two stores in one ZIP code could pass the two-line floor on it alone. Review 4
+of D-117 found it: in the corpus, 10 of 128 linked receipt pairs were different
+stores (Costco and Safeway in Hawaii Kai, Home Depot and Mamaya). After naming
+a Safeway receipt "Safeway", a Costco receipt looked up as Safeway.
+
+**The pattern is now case-insensitive and accepts ZIP+4.** Same-store links
+are unchanged (118), and different-store links drop to none. Names and store
+memories already saved keep matching their own store, because their other
+header lines still match; a stored fingerprint that holds a city line can
+still link to a neighbour until that store is named or corrected again, which
+rewrites it. Three such links remain in the corpus.
+
+A store name that ends in a two-letter word ("SHELL OIL CO") now reads as a
+city line and drops out of the fingerprint, leaving its address and phone
+lines to match. That costs nothing in the corpus.
+
 ## D-116
 
 **The OCR bench at scale: positions take the tax from two thirds to all**

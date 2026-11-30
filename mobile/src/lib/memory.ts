@@ -7,10 +7,13 @@
 // (D-092).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { MerchantEntry } from './merchantMemory';
+import type { StoreCue, StoreEntry } from './storeMemory';
 const M = require('./merchantMemory.js');
+const SM = require('./storeMemory.js');
 
 const MERCHANT_KEY = 'rs.merchantMemory.v1';
 const TAX_KEY = 'rs.taxMemory.v1';
+const STORE_KEY = 'rs.storeMemory.v1';
 
 interface TaxMemory { cities: Record<string, number>; last: number | null }
 
@@ -100,4 +103,27 @@ export async function taxMemForgetAll(): Promise<number> {
 export async function taxMemCityCount(): Promise<number> {
   const mem = await loadTax();
   return Object.keys(mem.cities || {}).length;
+}
+
+/*
+ * Which printed line holds a store's total, learned from corrections the
+ * receipt itself vouches for (D-114, step 4). The rules are in storeMemory.js;
+ * this is storage only, like the merchant memory above. Nothing but the cues
+ * is kept: a store fingerprint and the kind of line, never a figure or a photo.
+ */
+async function loadStores(): Promise<StoreEntry[]> {
+  try { return JSON.parse((await AsyncStorage.getItem(STORE_KEY)) || '[]'); } catch { return []; }
+}
+
+/** This store's cues, or null when the store is new to the app. */
+export async function storeMemCues(ocrText: string): Promise<StoreCue[] | null> {
+  return SM.cuesForStore(await loadStores(), ocrText);
+}
+
+/** Remember which line held this receipt's total. False when nothing was learnable. */
+export async function storeMemLearn(ocrText: string, total: number): Promise<boolean> {
+  const next = SM.learn(await loadStores(), ocrText, total);
+  if (!next) return false;
+  await AsyncStorage.setItem(STORE_KEY, JSON.stringify(next));
+  return true;
 }

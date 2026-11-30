@@ -10,8 +10,11 @@
  */
 var C = require('./classifier.js');
 
-/* City/ZIP-only lines are excluded: they match across every store in town. */
-var CITYISH = /^[A-Za-z .'-]{3,24}[,.]?\s+[A-Z]{2}(\s+\d{5})?\s*$/;
+/* City/ZIP-only lines are excluded: they match across every store in town.
+ * Case-insensitive, because fingerprint() lowercases before it tests: written
+ * for upper case, this never matched, and Costco and Safeway in the same ZIP
+ * code shared one memory (D-118). ZIP+4 too. */
+var CITYISH = /^[A-Za-z .'-]{3,24}[,.]?\s+[A-Z]{2}(\s+\d{5}(-?\d{4})?)?\s*$/i;
 
 /* At most 8 lines from the header, which is where a receipt names itself. */
 function fingerprint(ocrText) {
