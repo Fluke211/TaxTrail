@@ -80,7 +80,11 @@ function cuesFor(text, total) {
   am.forEach(function (a) {
     if (!a.labelled || !near(a.v, absT) || GUIDE.test(a.text)) return;
     var arg = letters(a.text);
-    if (arg.length >= 3 && !labels[arg]) { labels[arg] = true; cues.push({ kind: 'label', arg: arg }); }
+    if (arg.length < 3 || labels[arg]) return;
+    labels[arg] = true;
+    // Recall reads the FIRST line with these words; learn only what it will read.
+    var first = STRATEGIES.label(am, arg);
+    if (first !== null && near(first, absT)) cues.push({ kind: 'label', arg: arg });
   });
   ['card-max', 'repeated-max'].forEach(function (k) {
     var v = STRATEGIES[k](am);
@@ -111,12 +115,17 @@ var RANK = { 'adds-up': 2, unconfirmed: 1, check: 0 };
  * raised.
  */
 function worthLearning(text, parsedTotal, saved, opts) {
-  if (saved.total === null || saved.total === undefined || !(Math.abs(saved.total) > 0)) return false;
+  // A refund is never learned (offerTotal never touches one either).
+  if (saved.total === null || saved.total === undefined || !(saved.total > 0)) return false;
   if (parsedTotal !== null && parsedTotal !== undefined && near(Math.abs(parsedTotal), Math.abs(saved.total))) return false;
   var after = SC.selfCheck(text, saved, opts);
   if (after.tier === 'adds-up') return true;
   if (after.tier !== 'unconfirmed' || parsedTotal === null || parsedTotal === undefined) return false;
   var before = SC.selfCheck(text, { total: parsedTotal, subtotal: saved.subtotal, taxTotal: saved.taxTotal }, opts);
+  // A blank tax field is the user's edit, and the old total judged with it
+  // is disputed about the TAX ("a tax line, and no tax was read"): clearing
+  // that is not evidence the new total is right (a business share is not).
+  if (before.field !== 'total' && (saved.taxTotal === null || saved.taxTotal === undefined || saved.taxTotal === '')) return false;
   return RANK[before.tier] < RANK[after.tier];
 }
 
@@ -165,10 +174,33 @@ function offerTotal(text, parsed, cues, opts) {
     { source: 'parser', text: base.text, total: keep.total, subtotal: base.subtotal, taxTotal: base.taxTotal },
     { source: 'store', text: base.text, total: recalled.total, subtotal: base.subtotal, taxTotal: base.taxTotal },
   ], opts);
-  if (win && win.reading.source === 'store' && win.verdict.tier !== SC.CHECK) {
-    return { total: recalled.total, fromStore: true };
+  if (!win || win.reading.source !== 'store' || win.verdict.tier === SC.CHECK) return keep;
+  /*
+   * When two printed figures disagree, the larger is never contradicted (a
+   * tip could explain it), so "not check" is no evidence for it. A parser
+   * figure the receipt's own arithmetic proves (subtotal + tax, the tender
+   * lines) gives way only to a remembered figure that is proved as well.
+   */
+  if (p !== null && p !== undefined && win.verdict.tier !== SC.ADDS_UP) {
+    /*
+     * And the remembered figure must be printed on two lines at least. A
+     * one-digit misread of the remembered line ("AMOUNT $372.37" for 172.37)
+     * is printed once, and on a receipt where the parser was ALSO wrong it
+     * would replace one wrong total with another and take the warning away.
+     * Measured on 3,041 single-digit misreads: 12 such cases to none, for 12
+     * of 50 fixes; over the corpus pairs, 637 fixes of 653 kept (D-117).
+     */
+    var times = SC.amountsIn(text).filter(function (a) { return !a.negative && near(Math.abs(a.v), recalled.total); }).length;
+    if (times < 2) return keep;
+    var pv = SC.selfCheck(text, { total: p, subtotal: parsed.subtotal, taxTotal: parsed.taxTotal }, opts);
+    if (pv.proofs && pv.proofs.length) return keep;
+    // "A tax line, and no tax was read" disputes the TAX. When it depends on
+    // the total at all, it fires because the total IS subtotal plus a
+    // tax-sized figure, which is evidence for the parser's total, not against.
+    var X = parsed.taxTotal;
+    if (pv.field === 'tax' && (X === null || X === undefined || X === 0)) return keep;
   }
-  return keep;
+  return { total: recalled.total, fromStore: true };
 }
 
 module.exports = {

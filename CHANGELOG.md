@@ -22,10 +22,16 @@ Step 4 of the accuracy plan (D-114, D-117).
   where you corrected it at this store before". Saving the business share of
   a bill is not a correction and is never learned. Corrections made later on
   a saved receipt teach it too.
-- **Measured on every same-store pair of real receipts (108):** it never
-  changed a right total, fixed 684 of 897 misread totals, filled all 96
-  missing ones correctly, and never turned a wrong total into another wrong
-  one.
+- **Measured on every same-store pair of real receipts (101):** it never
+  changed a right total, fixed 637 misread totals, filled all 92 missing ones
+  correctly, and never turned a wrong total into another wrong one. Over
+  3,041 simulated one-digit misreads of the receipts themselves it fixed 38
+  and made none worse. An independent review broke the first cut five ways
+  before this; each is fixed and tested (D-117).
+- **Two stores in the same ZIP code are no longer one store.** The app was
+  meant to ignore the city line when recognising a store, and never did, so
+  a Costco receipt could be named "Safeway" after a Safeway in the same ZIP
+  code was (D-118).
 
 ---
 

@@ -885,7 +885,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
               )}
             />
             <SelfCheckLine result={verdict} />
-            {pending.totalFromStore && pending.offeredTotal != null
+            {pending.totalFromStore && pending.offeredTotal != null && !pending.refund
               && Math.abs((parseFloat(pending.total) || 0) - Math.abs(pending.offeredTotal)) < 0.005 && (
               <Text style={s.hint}>
                 ★ Total read from where you corrected it at this store before
