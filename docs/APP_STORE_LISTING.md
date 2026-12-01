@@ -980,6 +980,39 @@ has never been tried. **Do not resubmit until it has been.**
 corrected one in the notes block above. The old one pointed the reviewer at "the
 sandbox account provided", and none ever was.
 
+**It does not reproduce** on Tyler's iPhone (2026-11-28) or on a family iPad in
+compatibility mode (2026-12-01), both buying Pro Monthly through the live
+paywall in TestFlight build 7. So the resubmission is **build 8** with this
+reply, pasted into the reply box on the rejection in App Store Connect. Select
+build 8 on the version before pressing Submit for Review.
+
+```
+Thank you for the review. We could not reproduce the purchase failure, and
+we have made any recurrence visible.
+
+What we tested, in TestFlight with sandbox accounts:
+- iPhone: Pro Monthly purchased through the in-app purchase screen. The
+  purchase completed and Pro unlocked.
+- iPad, running the app in iPhone compatibility mode as on your review
+  device: Pro Monthly purchased. The purchase completed and Pro unlocked.
+
+Our subscription records show that the review session on November 27 opened
+the app once and that no purchase request reached our subscription service.
+The failure happened on the device before a purchase was started.
+
+Changes in build 8:
+- The app's built-in code is current. On a fresh install, build 7's first
+  launch ran older code.
+- If a purchase, a restore, or loading the products fails, the app now shows
+  a message ending in the store's own error code instead of closing
+  silently. If a purchase fails again, that message names the cause, and we
+  would be grateful for a screenshot of it.
+
+All three in-app purchases (Pro Monthly, Pro Annual, Pro Lifetime) are
+included in this submission. The purchase screen opens from Settings, Upgrade
+to Pro, and from the Upgrade to TaxTrail Pro button on the Summary tab.
+```
+
 ## RESUBMITTED 2026-11-11, after a metadata-only rejection (D-108)
 
 Rejected under **3.1.2 Business: Payments - Subscriptions**: "does not include a
