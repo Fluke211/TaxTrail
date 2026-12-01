@@ -6193,6 +6193,29 @@ account provided". None was ever provided, App Review brings its own sandbox
 accounts, and the app has no sign-in. Replaced in `docs/APP_STORE_LISTING.md`
 with where the paywall opens.
 
+**Step 2 passed, 2026-12-01.** Tyler bought Pro Monthly on a family iPad in
+TestFlight build 7, running in iPhone compatibility mode as the reviewer's did,
+with no problem at all (reported through the VaultVision session; the iPad's
+model and iPadOS version were not recorded). So the failure reproduces on
+neither an iPhone nor an iPad, and per step 4 the answer is a reply to App
+Review carrying the evidence, with **build 8** as the binary: it embeds current
+code where build 7's first launch runs js r34, and since r51 every failed
+purchase, restore or empty store shows the store's own error code, so a second
+failure would name its cause. The reply is drafted in
+`docs/APP_STORE_LISTING.md`.
+
+**No SDK upgrade rides in build 8.** Raised on 2026-12-01 and checked against
+RevenueCat's own changelogs: `react-native-purchases` 12.0.0 (released
+2026-11-30) drops CocoaPods and needs React Native 0.88 and Expo SDK 58, where
+the app is on 0.83 and 55. 11.x says Expo apps should stay on 10.x for now, and
+its iOS change only reports a failed offerings load as `NETWORK_ERROR` instead
+of "product not available", which renames a failure rather than preventing it.
+The iOS SDK's `confirmInScene` purchase parameter (5.86.0) is opt-in, and
+nothing shows the React Native SDK passing it on its own. With no
+reproduction, an upgrade would be the guess this entry rules out, and a major
+version swapped in days before a review is a risk of its own. The app stays on
+10.6.0.
+
 ## D-111
 
 **Settings: controls and warnings stay in view, explanations fold away** (2026-11-28)

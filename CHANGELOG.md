@@ -9,6 +9,27 @@ visible version, and it gets recorded here.
 
 ---
 
+## build 8 · v1.0.0 · dispatched 2026-12-01
+
+**Native build, for the resubmission after the 2.1(b) rejection (D-110).**
+The purchase failure reproduced on neither an iPhone nor an iPad, so the build
+carries no purchase fix and no SDK upgrade. What it changes:
+
+- **Embeds js r57.** A fresh install runs the embedded bundle on its first
+  launch, and build 7's is js r34, so the App Review session and every new
+  user's first session ran code 23 revisions old. With build 8 they start on
+  r57: every receipt fix since r35, the failed-purchase messages (r51), the
+  Ledger Settings, the self-check, the state plus county tax sum and the
+  per-store memory.
+- **The two receipt modules, switched off** (D-114): one keeps where Vision
+  found each piece of text, one asks Apple's on-device model. Nothing calls
+  them yet; proven in r55 to compile in Release with FoundationModels
+  weak-linked, so iOS 15 to 25 still launch. No new permission: the
+  preflight's Info.plist lists camera, Face ID, photo library and the local
+  network key that non-Debug builds strip, as build 7 did.
+
+---
+
 ## js r57 (2026-11-30), built, NOT yet published
 
 Step 4 of the accuracy plan (D-114, D-117).
