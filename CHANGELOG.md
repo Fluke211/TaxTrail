@@ -9,7 +9,7 @@ visible version, and it gets recorded here.
 
 ---
 
-## build 8 · v1.0.0 · dispatched 2026-12-01
+## build 8 · v1.0.0 · built and uploaded to TestFlight 2026-12-01 (EAS `950701fa`, from `8eac10d`)
 
 **Native build, for the resubmission after the 2.1(b) rejection (D-110).**
 The purchase failure reproduced on neither an iPhone nor an iPad, so the build

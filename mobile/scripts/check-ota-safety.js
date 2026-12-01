@@ -139,6 +139,26 @@ const LIVE_BUILDS = [
       'react-native-safe-area-context', 'react-native-worklets',
     ],
   },
+  {
+    build: 8,
+    commit: '8eac10d',
+    note: 'TestFlight, for the resubmission after the 2.1(b) rejection (D-110). '
+      + 'Same package set as build 7, plus the two local modules in modules/ '
+      + '(receipt-ocr, receipt-referee), which nothing calls yet and the JS '
+      + 'reaches only through requireOptionalNativeModule (D-114). Embeds js r57.',
+    modules: [
+      '@expo/vector-icons', 'expo',
+      '@react-native-async-storage/async-storage', 'expo-clipboard',
+      'expo-dev-client', 'expo-document-picker', 'expo-file-system', 'expo-haptics',
+      'expo-image-manipulator', 'expo-image-picker', 'expo-local-authentication',
+      'expo-mail-composer', 'expo-print', 'expo-sharing', 'expo-sqlite',
+      'expo-status-bar', 'expo-store-review', 'expo-text-extractor', 'expo-updates',
+      'react-native-document-scanner-plugin', 'react-native-gesture-handler',
+      'react-native-purchases', 'react-native-purchases-ui', 'react-native-reanimated',
+      'react-native-safe-area-context', 'react-native-worklets',
+      'receipt-ocr', 'receipt-referee',
+    ],
+  },
 ];
 
 /* Packages that ship no native code, so every binary can run them whatever it
