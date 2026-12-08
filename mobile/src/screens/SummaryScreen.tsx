@@ -235,7 +235,7 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
         onChange={(slug) => { const r = rangeOptions.find((o) => o.slug === slug); if (r) setRange(r); }}
       />
       <Footnote>
-        {range.label} · {scoped.receipts.length} receipt{scoped.receipts.length === 1 ? '' : 's'}
+        {range.kind === 'all' ? '' : `${range.label} · `}{scoped.receipts.length} receipt{scoped.receipts.length === 1 ? '' : 's'}
         {scoped.undated.length > 0
           ? `. ${scoped.undated.length} undated receipt${scoped.undated.length === 1 ? '' : 's'} cannot be placed in a date range and ${scoped.undated.length === 1 ? 'is' : 'are'} left out. Choose All to include ${scoped.undated.length === 1 ? 'it' : 'them'}.`
           : '.'}
