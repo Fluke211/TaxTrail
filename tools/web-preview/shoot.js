@@ -6,10 +6,12 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch();
   const errors = [];
   for (const scheme of ['dark', 'light']) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 1400 }, deviceScaleFactor: 1, colorScheme: scheme });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: Number(process.env.HEIGHT || 1400) }, deviceScaleFactor: Number(process.env.SCALE || 1), colorScheme: scheme });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    // A missing favicon is the dev server's, not the app's.
+    page.on('response', (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
     for (const s of ['capture', 'review', 'receipts', 'summary', 'settings']) {
       await page.goto(`${url}/?s=${s}`);
       await page.waitForTimeout(1200);
