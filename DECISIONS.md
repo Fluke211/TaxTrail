@@ -6607,6 +6607,72 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-119
+
+**The redesign's last three screens, Summary's totals follow the range, and a
+browser preview for layout** (2026-12-08)
+
+Tyler, on build 8, of the Ledger Settings: "It doesn't really match the other
+screens." D-113 redid two screens in r54 and left Capture, Summary and the
+receipt list for later; js r58 does those three, with the building blocks in
+`Ledger.tsx`, fixing the design review's list as each screen was touched.
+
+**What changed in substance, not only in looks:**
+
+- **Summary's totals follow the range.** The range chips sat inside Export,
+  under totals that always covered every receipt, so choosing 2025 changed the
+  exported file and not the figures above it (review item 11). The range is at
+  the top now and scopes the whole page. "All" stays the default, which is
+  what the totals always showed, so nothing changes for anyone who never taps
+  it.
+- **The receipt list is a page per month**, each headed by its total, net of
+  refunds (`receiptGroups.js`, tested). A receipt whose date cannot be read is
+  never dropped: it goes under "No date", at the end, where it can be fixed.
+- **The form after a scan is the saved-receipt editor's form** (review item
+  9): merchant as the heading, ledger lines for the amounts, Refund as a
+  switch, the category as a row. Its Save now does what the editor's has done
+  since D-113: it reads a date still being typed (`DateInput` reports only on
+  blur, and with `keyboardShouldPersistTaps` the Save tap does not blur it) and
+  applies a tax rate typed but not confirmed with Use.
+- **One button style** for the actions that end a task (Save, Discard), where
+  there were four (review item 5). Everything else is a row.
+- **One privacy line on Capture**, not two: the card repeating it at the
+  bottom is gone (review item 1).
+
+**Seen before shipping, for the first time.** Every earlier redesign shipped
+unseen, because no iOS simulator runs in a cloud session. `tools/web-preview`
+builds a throwaway copy of the app for react-native-web, with native-only
+modules stubbed and invented receipts, and screenshots each screen dark and
+light at iPhone 14 width in about 40 seconds (RUNBOOK). It is a layout check,
+not a device test: react-native-web is not iOS. It caught one thing already:
+Summary read "All receipts · 6 receipts."
+
+**An independent review before merging found six things**, all fixed in r58:
+
+- **Opening the tax-rate line just to look, then saving, learned the rate.**
+  Opening the box fills in the receipt's own rate, and Save read that back as
+  a rate "entered by you", so a derived rate, or one last used in another
+  city, was learned for this city: D-109's poisoning by another door. The
+  saved-receipt editor has had it since r54 through the same hook. Now an
+  untouched box changes nothing (`rateSource.rateAtSave`, tested).
+- **Save did nothing, silently,** when the rate box held an impossible rate:
+  the reason showed in the box, often off screen behind the keyboard. Both
+  Saves now say so.
+- **The export info buttons were unreachable with VoiceOver**, inside a
+  pressable row. They sit beside it now.
+- **Light-mode green measured 3.61:1 on the page**, where Ledger puts it at
+  body size. It is darker (5.07:1), and the contrast check now tests green on
+  the page, which it never did.
+- **Capture had grown taller than an iPhone 14**: the scan box gives back the
+  title's height, Recent names take one line, and the preview reports the
+  page's end on every run (594 pt, plus about 42 for the free-scan meter,
+  against about 658).
+- **The preview squeezed a scrolling selector** that iOS would not.
+
+**Not yet:** the modals (paywall fallback, feedback composer, category picker,
+lock screen) still use cards, so the light page colour stays its cool grey
+(D-113).
+
 ## D-118
 
 **A store's fingerprint leaves out its city line, as it was always meant to**

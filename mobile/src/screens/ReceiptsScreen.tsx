@@ -1,12 +1,12 @@
 // Receipts list + detail modal (image, fields, edit, delete, raw-text copy).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, FlatList, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View,
+  Alert, Image, Modal, Platform, Pressable, ScrollView, SectionList, Text, TextInput, View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { MONO, styled, useTheme } from '../lib/theme';
 import Icon from '../components/Icon';
-import { LedgerField, LedgerRow, LedgerSection, LedgerSwitchRow, useLedgerInputStyle } from '../components/Ledger';
+import { Footnote, LedgerField, LedgerRow, LedgerSection, LedgerSwitchRow, LedgerTitle, useLedgerInputStyle } from '../components/Ledger';
 import MoneyInput from '../components/MoneyInput';
 import DateInput from '../components/DateInput';
 import { resolveImage } from '../lib/images';
@@ -21,6 +21,7 @@ import { storeMemLearn, taxMemLearn, taxMemLookup } from '../lib/memory';
 import SelfCheckLine from '../components/SelfCheckLine';
 import { selfCheck } from '../lib/selfCheck';
 import { worthLearning } from '../lib/storeMemory';
+import { groupByMonth } from '../lib/receiptGroups';
 const RS = require('../lib/rateSource.js');
 const C = require('../lib/classifier.js');
 const DI = require('../lib/dateInput.js');
@@ -56,7 +57,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   // What Save must read that state may not hold yet: the date as typed (the
   // field reports it only on blur) and a rate typed but not confirmed.
   const dateDraft = useRef<string | null>(null);
-  const ratePending = useRef<(() => { ok: boolean; rate?: number }) | null>(null);
+  const ratePending = useRef<(() => { ok: boolean; rate?: number; error?: string }) | null>(null);
   // What the parser reads back out of the stored OCR text: the city, for the
   // rate memory, and the subtotal, for the self-check. Neither is stored.
   const reread: { city: string | null; subtotal: number | null } = useMemo(() => {
@@ -133,7 +134,13 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
      * as typed, and a tax rate typed but not yet confirmed with Use.
      */
     const pending = ratePending.current ? ratePending.current() : { ok: true };
-    if (!pending.ok) return;   // the rate box is showing why
+    // The rate box shows why, but it may be off screen behind the keyboard,
+    // and a Save that does nothing looks broken (r58 review).
+    if (!pending.ok) {
+      Alert.alert('Check the tax rate',
+        `${pending.error || 'That rate cannot be used.'} Fix it on the Tax rate line, or tap the line to close it.`);
+      return;
+    }
     const taxRate = pending.rate != null ? pending.rate : selected.taxRate;
     const rateIsUsers = rateEdited || pending.rate != null;
     const rawDate = dateDraft.current != null ? dateDraft.current : selected.date;
@@ -170,35 +177,54 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
     onChanged();
   }, [selected, onChanged, rateEdited, rateCity, receipts, reread, cityRate]);
 
+  /*
+   * A page per month, headed by the month's total (D-113, js r58): the cards
+   * this list used to be made of were the last boxes on the receipt side of
+   * the app, and "what did I spend in March" is now read off a heading.
+   */
+  const sections = useMemo(() => groupByMonth(receipts), [receipts]);
+
   return (
     <View style={{ flex: 1 }}>
-      <FlatList
-        data={receipts}
+      <SectionList
+        sections={sections}
         keyExtractor={(r) => String(r.id)}
-        contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}
+        // Headers scroll with their month. Sticky ones would sit over the rows
+        // on a page with no card behind them.
+        stickySectionHeadersEnabled={false}
+        ListHeaderComponent={<LedgerTitle>Receipts</LedgerTitle>}
         ListEmptyComponent={
-          <Text style={{ color: T.muted, textAlign: 'center', marginTop: 60 }}>
-            No receipts yet. Scan your first one on the Capture tab.
-          </Text>
+          <Footnote>No receipts yet. Scan your first one on the Capture tab.</Footnote>
         }
+        renderSectionHeader={({ section }) => (
+          <LedgerSection title={section.title} aside={money(section.total)} />
+        )}
         renderItem={({ item }) => {
           const allocs = allocationsOf(item);
+          const refund = item.total < 0;
           // Branch on the RESOLVED path, not the stored one: a row can hold a
           // path this launch cannot open, and the placeholder is the honest
           // answer to that.
           const thumb = resolveImage(item.thumbPath);
           return (
-            <Pressable style={s.card} onPress={() => setSelected({ ...item })}>
+            <Pressable
+              style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}
+              onPress={() => setSelected({ ...item })}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.merchant}, ${refund ? 'refund ' : ''}${money(item.total)}, ${item.date}`}
+            >
               {thumb
                 ? <Image source={{ uri: thumb }} style={s.thumb} />
-                : <View style={[s.thumb, { alignItems: 'center', justifyContent: 'center' }]}><Text>🧾</Text></View>}
+                : <View style={[s.thumb, s.noPhoto]}><Icon name="receipt-outline" size={18} color={T.muted2} /></View>}
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.cardM} numberOfLines={1}>{item.merchant}</Text>
-                <Text style={s.cardSub} numberOfLines={1}>
-                  {item.date} · {item.category}{allocs.length > 1 ? ` +${allocs.length - 1} splits` : ''}
+                <Text style={s.rowMerchant} numberOfLines={1}>{item.merchant}</Text>
+                <Text style={s.rowSub} numberOfLines={1}>
+                  {refund ? 'Refund · ' : ''}{item.date} · {item.category}
+                  {allocs.length > 1 ? ` +${allocs.length - 1} split${allocs.length > 2 ? 's' : ''}` : ''}
                 </Text>
               </View>
-              <Text style={s.cardAmt}>{money(item.total)}</Text>
+              <Text style={s.rowAmt}>{money(item.total)}</Text>
             </Pressable>
           );
         }}
@@ -373,15 +399,16 @@ function money(n: number | null | undefined): string {
 }
 
 const makeStyles = styled((T) => ({
-  card: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: T.card, borderColor: T.line, borderWidth: 1, borderRadius: T.radius,
-    padding: 12, marginBottom: 10,
+  // One ledger line per receipt: hairline under it, no card around it (D-113).
+  row: {
+    minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8,
+    borderBottomWidth: 1, borderBottomColor: T.line,
   },
-  thumb: { width: 46, height: 46, borderRadius: 8, backgroundColor: T.bg2 },
-  cardM: { color: T.text, fontSize: T.fs.body, fontWeight: '600' },
-  cardSub: { color: T.muted2, fontSize: T.fs.sm, marginTop: 2 },
-  cardAmt: { color: T.text, fontSize: T.fs.body, fontWeight: '700' },
+  // Receipt-shaped (taller than wide) and framed in ink, like the editor's.
+  thumb: { width: 38, height: 50, borderWidth: 1, borderColor: T.line, backgroundColor: T.bg2 },
+  rowMerchant: { color: T.text, fontSize: T.fs.body, fontWeight: '600' },
+  rowSub: { color: T.muted2, fontSize: T.fs.sm, marginTop: 2 },
+  rowAmt: { color: T.text, fontFamily: MONO, fontSize: T.fs.md },
   detail: { flex: 1, backgroundColor: T.bg },
   // Pinned above the scroll area: close, a mono label, Save (D-113). The top
   // padding clears the notch, which the scroll content used to do itself.

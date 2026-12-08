@@ -12,6 +12,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as StoreReview from 'expo-store-review';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styled, useTheme } from '../lib/theme';
+import { Footnote, LedgerButton, LedgerField, LedgerRow, LedgerSection, LedgerTitle, LedgerSwitchRow, useLedgerInputStyle } from '../components/Ledger';
 import { addReceipt, updateReceipt, countAll, countThisMonth, type Allocation, type Receipt } from '../lib/db';
 import { processReceiptPages } from '../lib/ocr';
 import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn, storeMemCues, storeMemLearn } from '../lib/memory';
@@ -139,6 +140,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
 }) {
   const T = useTheme();
   const s = makeStyles(T);
+  const ledgerInput = useLedgerInputStyle();
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [notes, setNotes] = useState('');
@@ -158,6 +160,16 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
   const scrollRef = useRef<ScrollView>(null);
   const reviewY = useRef(0);
   const notesY = useRef(0);
+  /*
+   * What Save must read that state may not hold yet (D-113, as on a saved
+   * receipt): the date as typed, since DateInput reports only on blur and Save
+   * can be tapped with the keyboard up, and a tax rate typed but not confirmed
+   * with Use. `typedRate` keeps a rate applied by Save itself, so the
+   * "Save anyway" re-run after the duplicate question still has it.
+   */
+  const dateDraft = useRef<string | null>(null);
+  const ratePending = useRef<(() => { ok: boolean; rate?: number; error?: string }) | null>(null);
+  const typedRate = useRef<number | null>(null);
   const revealNotes = useCallback(() => {
     // After the keyboard's own inset animation, or the scroll is computed
     // against the pre-keyboard content size and lands short.
@@ -287,6 +299,8 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
       // has no minus key.
       const refund = (parsed.total != null && parsed.total < 0)
         || (parsed.taxTotal != null && parsed.taxTotal < 0);
+      dateDraft.current = null;
+      typedRate.current = null;
       setPending({
         imagePath, thumbPath, ocrText: text,
         merchant,
@@ -342,7 +356,9 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
    * the very next call and must not wait for a render. */
   const dupOkRef = useRef(false);
 
-  const discard = useCallback(() => { setPending(null); dupOkRef.current = false; }, []);
+  const discard = useCallback(() => {
+    setPending(null); dupOkRef.current = false; dateDraft.current = null; typedRate.current = null;
+  }, []);
 
   /*
    * Drop a remembered name and fall back to what the receipt actually says.
@@ -407,6 +423,8 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
   // A typed tax rate replaces whatever the receipt arrived with (D-112). The
   // editor itself is TaxRateLine, shared with a saved receipt's edit screen.
   const setEnteredRate = useCallback((rate: number) => {
+    // A rate confirmed with Use supersedes one Save applied earlier.
+    typedRate.current = null;
     setPending((p) => (p ? { ...p, taxRate: rate, rateSource: RS.ENTERED } : p));
   }, []);
 
@@ -471,6 +489,18 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
 
   const save = useCallback(async () => {
     if (!pending) return;
+    const typed = ratePending.current ? ratePending.current() : { ok: true };
+    // The rate box shows why, but it may be off screen behind the keyboard,
+    // and a Save that does nothing looks broken (r58 review).
+    if (!typed.ok) {
+      Alert.alert('Check the tax rate',
+        `${typed.error || 'That rate cannot be used.'} Fix it on the Tax rate line, or tap the line to close it.`);
+      return;
+    }
+    if (typed.rate != null) typedRate.current = typed.rate;
+    const taxRate = typedRate.current != null ? typedRate.current : pending.taxRate;
+    const rateSource = typedRate.current != null ? RS.ENTERED : pending.rateSource;
+    const rawDate = dateDraft.current != null ? dateDraft.current : pending.date;
     const sign = pending.refund ? -1 : 1;
     const total = (parseFloat(pending.total) || 0) * sign;
     const salesTax = Math.abs(parseFloat(pending.salesTax)) * sign;
@@ -483,11 +513,11 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
      * symptom anywhere (D-100). Checked BEFORE the duplicate test below,
      * which compares dates and would otherwise compare a date to a non-date.
      */
-    const isoDate = DI.normalizeDateInput(pending.date);
+    const isoDate = DI.normalizeDateInput(rawDate);
     if (!isoDate) {
       Alert.alert(
         'That date cannot be read',
-        `"${pending.date}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
+        `"${rawDate}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
       );
       return;
     }
@@ -531,7 +561,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
       // Not `> 0`: a refund's sales tax comes back out too, and the old test
       // silently dropped it, so a return recorded the money but not the tax.
       salesTax: Number.isFinite(salesTax) && salesTax !== 0 ? Math.round(salesTax * 100) / 100 : null,
-      taxRate: pending.taxRate,
+      taxRate,
       allocations: fullAllocs,
       confidence: pending.confidence,
       ocrText: pending.ocrText,
@@ -558,7 +588,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     const learned = edited ? await memLearn(pending.ocrText, merchant) : false;
     // Printed rates only. A derived rate is a floor, not a rate, and a stored
     // one outranks every later receipt's own evidence (D-109).
-    if (RS.shouldLearn(pending.rateSource, pending.taxRate)) await taxMemLearn(pending.city, pending.taxRate);
+    if (RS.shouldLearn(rateSource, taxRate)) await taxMemLearn(pending.city, taxRate);
     /*
      * Which line held the total, learned ONLY from a correction the receipt
      * vouches for: the new total adds up, or clears a contradiction the old
@@ -567,13 +597,15 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
      * receipt is already saved, so a failure here must not stop the screen.
      */
     try {
-      const independent = pending.rateSource === RS.REMEMBERED || pending.rateSource === RS.ENTERED;
+      const independent = rateSource === RS.REMEMBERED || rateSource === RS.ENTERED;
       if (total > 0 && worthLearning(pending.ocrText, pending.offeredTotal,
         { total, subtotal: pending.subtotal, taxTotal: row.salesTax },
-        { rate: independent ? pending.taxRate : null })) {
+        { rate: independent ? taxRate : null })) {
         await storeMemLearn(pending.ocrText, total);
       }
     } catch (e) { console.warn('store memory', e); }
+    dateDraft.current = null;
+    typedRate.current = null;
     setPending(null);
     onSaved();
     /*
@@ -702,11 +734,19 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     return `$${amt.toFixed(2)} + $${tax.toFixed(2)} tax = $${(amt + tax).toFixed(2)}`;
   }, [pending, splitAmt, splitTax]);
 
+  const confidenceLine = pending == null ? '' : pending.category === 'Uncategorized'
+    ? 'No category could be chosen. Pick one.'
+    : pending.confidence === RC.CHOSEN
+    ? 'The category you chose'
+    : pending.confidence === RC.REMEMBERED
+    ? 'From a merchant name you saved'
+    : `Chosen automatically, ${pending.confidence} confidence`;
+
   return (
     <ScrollView
       ref={scrollRef}
       style={s.wrap}
-      contentContainerStyle={{ paddingBottom: 120 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}
       keyboardShouldPersistTaps="handled"
       /*
        * Replaces a KeyboardAvoidingView with behavior="padding", which does not
@@ -723,16 +763,19 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     >
       {!pending && !busy && (
         <>
-          {/* Concept A: the rectangle IS the button. There is no second
-              "Scan Receipt" control below it any more — two buttons doing the
-              same thing made the big one look decorative. */}
+          <LedgerTitle>Capture</LedgerTitle>
+          {/* The rectangle IS the button; there is no second "Scan" control.
+              Ruled in ink rather than dashed in a rounded card (D-113), and it
+              carries the one privacy line this screen keeps: the badge says it
+              too, and the card that repeated it at the bottom is gone
+              (DESIGN_REVIEW_2026-11, item 1). */}
           <Pressable
-            style={({ pressed }) => [s.hero, pressed && s.heroPressed]}
+            style={({ pressed }) => [s.hero, pressed && { opacity: 0.6 }]}
             onPress={() => startScan(false)}
             accessibilityRole="button"
             accessibilityLabel="Scan a receipt with the camera"
           >
-            <Icon name="scan-outline" size={56} color={T.accent} />
+            <Icon name="scan-outline" size={48} color={T.accent} />
             <Text style={s.heroTitle}>Tap to scan</Text>
             <Text style={s.heroSub}>Read and categorized entirely on your phone. Nothing is uploaded.</Text>
           </Pressable>
@@ -742,6 +785,9 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
               exhausted state than the screen actually showed. */}
           {meter && (
             <View style={s.meter}>
+              <Text style={[s.meterText, meter.exhausted && { color: T.danger, fontWeight: '700' }]}>
+                {meter.exhausted ? 'No free scans left this month. Pro is unlimited.' : meter.label}
+              </Text>
               <View style={s.meterTrack}>
                 <View
                   style={[
@@ -751,96 +797,61 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
                   ]}
                 />
               </View>
-              <Text style={[s.meterText, meter.exhausted && { color: T.danger }]}>
-                {meter.exhausted ? 'No free scans left this month. Pro is unlimited.' : meter.label}
-              </Text>
             </View>
           )}
 
-          {/* Secondary, but still a button. As plain text under a big dashed
-              rectangle it did not read as tappable at all. Filled inset +
-              hairline border, so it is obviously pressable while staying
-              clearly below the hero. */}
-          <Pressable
-            style={({ pressed }) => [s.uploadBtn, pressed && s.uploadBtnPressed]}
-            onPress={() => startScan(true)}
-            accessibilityRole="button"
-            // Exactly the visible text, not a nicer sentence: Voice Control
-            // matches on the label, so "Tap Choose from photo library" has to
-            // hit. It is here at all only to keep the icon glyph out of it.
-            accessibilityLabel="Choose from photo library"
-          >
-            <Icon name="images-outline" size={20} color={T.accent} />
-            <Text style={s.uploadBtnText}>Choose from photo library</Text>
-          </Pressable>
+          {/* Exactly the visible text as the label: Voice Control matches on it,
+              so "Tap Choose from photo library" has to hit. */}
+          <View style={{ marginTop: 6 }}>
+            <LedgerRow label="Choose from photo library" tone="accent" chevron
+              onPress={() => startScan(true)} accessibilityLabel="Choose from photo library" />
+          </View>
 
           {recents.length > 0 && (
-            <View style={s.recents}>
-              <View style={s.recentsHead}>
-                <Text style={s.recentsTitle}>Recent</Text>
-                <Pressable onPress={() => onSeeAll()} hitSlop={8}>
-                  <Text style={s.recentsAll}>See all</Text>
-                </Pressable>
-              </View>
+            <LedgerSection title="Recent">
               {recents.map((r) => (
-                <Pressable key={r.id} style={s.recentRow} onPress={() => onSeeAll(r.id)}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.recentMerchant} numberOfLines={1}>
-                      {r.merchant || 'Unnamed receipt'}
-                    </Text>
-                    <Text style={s.recentMeta} numberOfLines={1}>
-                      {r.date} · {r.category}
-                    </Text>
-                  </View>
-                  <Text style={s.recentAmt}>${r.total.toFixed(2)}</Text>
-                </Pressable>
+                <LedgerRow key={r.id} labelLines={1}
+                  label={r.merchant || 'Unnamed receipt'}
+                  sub={`${r.total < 0 ? 'Refund · ' : ''}${r.date} · ${r.category}`}
+                  value={money(r.total)} valueTone="normal"
+                  onPress={() => onSeeAll(r.id)}
+                  accessibilityLabel={`${r.merchant || 'Unnamed receipt'}, ${money(r.total)}, ${r.date}`} />
               ))}
-            </View>
+              <LedgerRow label="All receipts" chevron onPress={() => onSeeAll()} />
+            </LedgerSection>
           )}
-          {/* One line on an iPhone 14, and it has to stay one. This sits at the
-              bottom of the screen, so every line it takes is a line the page
-              scrolls by. "No account, no ads, no tracking" used to follow it
-              and moved into the ON-DEVICE badge, which is tappable now
-              (D-084). */}
-          <View style={s.privacy}>
-            <Text style={s.privacyText}>Your data never leaves this device.</Text>
-          </View>
         </>
       )}
 
       {busy && (
         <View style={s.progress}>
           <ActivityIndicator color={T.accent} size="large" />
-          <Text style={s.progressLabel}>Reading receipt (on-device OCR)…</Text>
+          <Text style={s.progressLabel}>Reading the receipt…</Text>
         </View>
       )}
 
       {pending && !busy && (
         <>
-          {/* Snapped photo stays pinned at top until Save or Discard */}
+          {/* The photo stays at the top until Save or Discard, to check the
+              figures against. */}
           {pinnedUri && <ZoomableImage uri={pinnedUri} style={s.pinned} />}
-          <View style={s.review} onLayout={(e) => { reviewY.current = e.nativeEvent.layout.y; }}>
-            <Text style={s.h3}>Check the details</Text>
-            <Text style={[s.conf, pending.merchantRemembered && { color: T.good }]}>
-              {pending.merchantRemembered
-                ? `★ Merchant remembered from a previous visit`
-                : pending.category === 'Uncategorized'
-                ? '⚠️ Couldn’t auto-categorize. Please pick a category.'
-                : pending.confidence === RC.CHOSEN
-                ? `“${pending.category}”, the category you chose`
-                : pending.confidence === RC.REMEMBERED
-                ? `“${pending.category}”, from a merchant name you saved`
-                : `Auto-categorized as “${pending.category}” (${pending.confidence} confidence)`}
-            </Text>
-
-            <Text style={s.label}>MERCHANT</Text>
-            <TextInput style={s.input} value={pending.merchant}
-              onChangeText={(v) => setPending({ ...pending, merchant: v })} placeholder="Merchant name" placeholderTextColor={T.muted2} />
+          {/* Laid out like a saved receipt's editor (D-113), so the form you
+              fill in on a scan and the one you correct later are the same
+              form (DESIGN_REVIEW_2026-11, item 9). */}
+          <View onLayout={(e) => { reviewY.current = e.nativeEvent.layout.y; }}>
+            <Text style={[s.overline, { marginTop: 18 }]}>MERCHANT</Text>
+            <TextInput style={s.merchant} value={pending.merchant}
+              onChangeText={(v) => setPending({ ...pending, merchant: v })}
+              placeholder="Merchant name" placeholderTextColor={T.muted2}
+              accessibilityLabel="Merchant" />
+            {pending.merchantRemembered && (
+              <Text style={[s.note, { color: T.good }]}>Remembered from a previous visit</Text>
+            )}
             {/* The way out of a wrong remembered name. Memory beats the parser
                 by design, so without this a store named wrongly once stays
                 wrong forever, however much the parser improves (D-091). */}
             {pending.merchantRemembered && (
-              <Pressable onPress={forgetRemembered} hitSlop={8}>
+              <Pressable onPress={forgetRemembered} hitSlop={8} accessibilityRole="button">
                 <Text style={s.fixLink} numberOfLines={2}>
                   {pending.parsedMerchant && pending.parsedMerchant !== pending.merchant
                     ? `Not this store? Use the scanned name “${pending.parsedMerchant}”`
@@ -849,145 +860,146 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
               </Pressable>
             )}
 
-            <View style={s.row3}>
-              <View style={{ flex: 1.2 }}>
-                <Text style={s.label}>DATE</Text>
+            <LedgerSection title="Amounts">
+              <LedgerField label="Date">
                 <DateInput
-                  style={[s.input, !DI.isIsoDay(pending.date) && s.inputBad]}
+                  style={[ledgerInput, !DI.isIsoDay(pending.date) && { color: T.danger }]}
                   placeholderTextColor={T.muted2}
                   value={pending.date}
+                  onDraft={(raw) => { dateDraft.current = raw; }}
                   onChangeText={(v) => setPending({ ...pending, date: v })} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.label}>{pending.refund ? 'REFUND ($)' : 'TOTAL ($)'}</Text>
-                <TextInput style={s.input} value={pending.total} keyboardType="decimal-pad"
-                  onChangeText={(v) => setPending({ ...pending, total: v })} placeholder="0.00" placeholderTextColor={T.muted2} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.label}>SALES TAX ($)</Text>
-                <TextInput style={s.input} value={pending.salesTax} keyboardType="decimal-pad"
-                  onChangeText={(v) => setPending({ ...pending, salesTax: v })} placeholder="0.00" placeholderTextColor={T.muted2} />
-              </View>
-            </View>
-            <TaxRateLine
-              rate={pending.taxRate}
-              source={pending.rateSource}
-              city={pending.city}
-              onChange={setEnteredRate}
-              resetKey={pending.imagePath}
-              trailing={(
-                /* The only way to enter a credit: decimal-pad has no minus key. */
-                <Pressable onPress={toggleRefund} hitSlop={10} style={s.refundToggle}>
-                  <Text style={[s.refundLabel, pending.refund && { color: T.danger, fontWeight: '700' }]}>
-                    {pending.refund ? '☑' : '☐'} Refund
-                  </Text>
-                </Pressable>
+              </LedgerField>
+              {!DI.isIsoDay(pending.date) && (
+                <Text style={s.badHint}>That date cannot be read. Type it as 7/25/2026 or 2026-07-25.</Text>
               )}
-            />
-            <SelfCheckLine result={verdict} />
-            {pending.totalFromStore && pending.offeredTotal != null && !pending.refund
-              && Math.abs((parseFloat(pending.total) || 0) - Math.abs(pending.offeredTotal)) < 0.005 && (
-              <Text style={s.hint}>
-                ★ Total read from where you corrected it at this store before
-              </Text>
-            )}
+              <LedgerField label={pending.refund ? 'Refund' : 'Total'}>
+                <TextInput style={ledgerInput} value={pending.total} keyboardType="decimal-pad"
+                  onChangeText={(v) => setPending({ ...pending, total: v })}
+                  placeholder="0.00" placeholderTextColor={T.muted2}
+                  accessibilityLabel={pending.refund ? 'Refund amount' : 'Total'} />
+              </LedgerField>
+              <LedgerField label="Sales tax">
+                <TextInput style={ledgerInput} value={pending.salesTax} keyboardType="decimal-pad"
+                  onChangeText={(v) => setPending({ ...pending, salesTax: v })}
+                  placeholder="0.00" placeholderTextColor={T.muted2}
+                  accessibilityLabel="Sales tax" />
+              </LedgerField>
+              <TaxRateLine
+                layout="row"
+                rate={pending.taxRate}
+                source={pending.rateSource}
+                city={pending.city}
+                onChange={setEnteredRate}
+                resetKey={pending.imagePath}
+                pendingRef={ratePending}
+              />
+              {/* The only way to enter a credit: decimal-pad has no minus key.
+                  It carries the sales tax back out with the total. */}
+              <LedgerSwitchRow
+                label="Refund"
+                sub="Money back, recorded as a negative amount"
+                value={pending.refund}
+                onValueChange={toggleRefund}
+              />
+              <SelfCheckLine result={verdict} />
+              {pending.totalFromStore && pending.offeredTotal != null && !pending.refund
+                && Math.abs((parseFloat(pending.total) || 0) - Math.abs(pending.offeredTotal)) < 0.005 && (
+                <Footnote>Total read from where you corrected it at this store before.</Footnote>
+              )}
+            </LedgerSection>
 
-            <Text style={s.label}>MAIN TAX CATEGORY</Text>
-            <Pressable style={s.input} onPress={() => setShowCats(!showCats)}>
-              <Text style={{ color: T.text }}>{pending.category} ▾</Text>
-            </Pressable>
-            <CategoryPicker
-              visible={showCats}
-              categories={CATEGORY_NAMES}
-              lineFor={SC_BY_NAME}
-              selected={pending.category}
-              title="Main tax category"
-              // The confidence goes with it. Picking a category and leaving
-              // `confidence` behind made the banner call the user's own choice
-              // "auto-categorized", at the parser's confidence (D-104).
-              onSelect={(name) => setPending({ ...pending, category: name, confidence: RC.CHOSEN })}
-              onClose={() => setShowCats(false)}
-            />
-            <Text style={s.hint}>{SC_BY_NAME[pending.category] || ''}</Text>
-
-            {/* Splits */}
-            <Pressable onPress={() => setShowSplits(!showSplits)}>
-              <Text style={[s.label, { color: T.accent, marginTop: 14 }]}>
-                {showSplits ? 'HIDE SPLITS ▴' : `SPLIT THIS RECEIPT ▾${allocs.length ? ` (${allocs.length})` : ''}`}
+            <LedgerSection title="Tax category">
+              <LedgerRow label={pending.category} sub={SC_BY_NAME[pending.category] || undefined}
+                chevron onPress={() => setShowCats(true)}
+                accessibilityLabel={`Tax category, ${pending.category}. Change it`} />
+              <Text style={[s.note, pending.category === 'Uncategorized' && { color: T.text, fontWeight: '700' }]}>
+                {confidenceLine}
               </Text>
-            </Pressable>
-            {showSplits && (
-              <View style={s.splitBox}>
-                {allocs.map((a, i) => (
-                  <View key={i} style={s.allocRow}>
-                    <Text style={{ color: T.text, flex: 1, fontSize: T.fs.md }} numberOfLines={1}>{a.category}</Text>
-                    <Text style={{ color: T.muted, fontSize: T.fs.md }}>
-                      ${a.amount.toFixed(2)}{a.tax ? ` ($${a.base?.toFixed(2)} + $${a.tax.toFixed(2)} tax)` : ''}
-                    </Text>
-                    <Pressable onPress={() => setAllocs(allocs.filter((_, j) => j !== i))}>
-                      <Text style={{ color: T.danger, paddingLeft: 10 }}>✕</Text>
-                    </Pressable>
-                  </View>
-                ))}
-                <Pressable style={s.input} onPress={() => setShowSplitCats(!showSplitCats)}>
-                  <Text style={{ color: T.text, fontSize: T.fs.md }}>{splitCat} ▾</Text>
-                </Pressable>
-                <CategoryPicker
-                  visible={showSplitCats}
-                  categories={CATEGORY_NAMES}
-                  lineFor={SC_BY_NAME}
-                  selected={splitCat}
-                  title="Split category"
-                  onSelect={setSplitCat}
-                  onClose={() => setShowSplitCats(false)}
-                />
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <TextInput style={[s.input, { flex: 1 }]} value={splitAmt} keyboardType="decimal-pad"
-                    onChangeText={setSplitAmt} placeholder="Amount $" placeholderTextColor={T.muted2} />
-                  <Pressable onPress={() => setSplitTax(!splitTax)} style={s.taxToggle}>
-                    <Text style={{ color: splitTax ? T.accent : T.muted2, fontSize: T.fs.md }}>{splitTax ? '☑' : '☐'} + tax</Text>
-                  </Pressable>
+              <CategoryPicker
+                visible={showCats}
+                categories={CATEGORY_NAMES}
+                lineFor={SC_BY_NAME}
+                selected={pending.category}
+                title="Tax category"
+                // The confidence goes with it. Picking a category and leaving
+                // `confidence` behind made the banner call the user's own choice
+                // "auto-categorized", at the parser's confidence (D-104).
+                onSelect={(name) => setPending({ ...pending, category: name, confidence: RC.CHOSEN })}
+                onClose={() => setShowCats(false)}
+              />
+
+              <LedgerRow
+                label={showSplits ? 'Hide splits' : 'Split this receipt'}
+                value={allocs.length ? String(allocs.length) : undefined}
+                chevron={!showSplits}
+                onPress={() => setShowSplits(!showSplits)}
+              />
+              {showSplits && (
+                <View>
+                  {allocs.map((a, i) => (
+                    <LedgerRow key={i} label={a.category}
+                      sub={a.tax ? `${money(a.base ?? 0)} + ${money(a.tax)} tax` : undefined}
+                      value={money(a.amount)} valueTone="normal" group={false}
+                      right={(
+                        <Pressable onPress={() => setAllocs(allocs.filter((_, j) => j !== i))} hitSlop={10}
+                          accessibilityRole="button" accessibilityLabel={`Remove the ${a.category} split`}>
+                          <Icon name="close-circle-outline" size={20} color={T.danger} />
+                        </Pressable>
+                      )} />
+                  ))}
+                  <LedgerRow label={splitCat} sub="Category for the next split" chevron
+                    onPress={() => setShowSplitCats(true)}
+                    accessibilityLabel={`Split category, ${splitCat}. Change it`} />
+                  <CategoryPicker
+                    visible={showSplitCats}
+                    categories={CATEGORY_NAMES}
+                    lineFor={SC_BY_NAME}
+                    selected={splitCat}
+                    title="Split category"
+                    onSelect={setSplitCat}
+                    onClose={() => setShowSplitCats(false)}
+                  />
+                  <LedgerField label="Amount">
+                    <TextInput style={ledgerInput} value={splitAmt} keyboardType="decimal-pad"
+                      onChangeText={setSplitAmt} placeholder="0.00" placeholderTextColor={T.muted2}
+                      accessibilityLabel="Split amount" />
+                  </LedgerField>
+                  <LedgerSwitchRow label="Add sales tax" sub="At this receipt's tax rate"
+                    value={splitTax} onValueChange={setSplitTax} />
+                  {splitPreview && <Footnote>{splitPreview}</Footnote>}
+                  <LedgerRow label="Add split" tone="accent" onPress={addSplit} />
+                  {allocs.length > 0 && (
+                    <Footnote>
+                      The remaining {money(Math.round((totalNum - allocated) * 100) / 100)} stays under “{pending.category}”.
+                    </Footnote>
+                  )}
                 </View>
-                {splitPreview && <Text style={s.hint}>{splitPreview}</Text>}
-                <Pressable style={s.ghostBtn} onPress={addSplit}>
-                  <Text style={{ color: T.text, fontWeight: '600' }}>+ Add split</Text>
-                </Pressable>
-                {allocs.length > 0 && (
-                  <Text style={s.hint}>
-                    Remainder ${(Math.round((totalNum - allocated) * 100) / 100).toFixed(2)} stays
-                    under “{pending.category}”.
-                  </Text>
-                )}
-              </View>
-            )}
+              )}
+            </LedgerSection>
 
             <View onLayout={(e) => { notesY.current = e.nativeEvent.layout.y; }}>
-              <Text style={s.label}>NOTES</Text>
-              <TextInput style={[s.input, { minHeight: 60 }]} value={notes} onChangeText={setNotes} multiline
+              <Text style={[s.overline, { marginTop: 24 }]}>NOTES</Text>
+              <TextInput style={s.notes} value={notes} onChangeText={setNotes} multiline
                 onFocus={revealNotes}
-                placeholder="e.g. Materials for the Nakamura job" placeholderTextColor={T.muted2} />
+                placeholder="e.g. Materials for the Nakamura job" placeholderTextColor={T.muted2}
+                accessibilityLabel="Notes" />
             </View>
 
-            <Pressable onPress={() => setShowRaw(!showRaw)}>
-              <Text style={[s.label, { color: T.accent, marginTop: 12 }]}>{showRaw ? 'HIDE RAW TEXT ▴' : 'SHOW RAW SCANNED TEXT ▾'}</Text>
-            </Pressable>
-            {showRaw && (
-              <View style={s.rawBox}>
-                <Pressable style={s.copyBtn}
-                  onPress={async () => { await Clipboard.setStringAsync(pending.ocrText); Alert.alert('Copied'); }}>
-                  <Text style={{ color: T.accent, fontSize: T.fs.sm }}>Copy</Text>
-                </Pressable>
-                <Text style={s.rawText}>{pending.ocrText || '(no text found)'}</Text>
-              </View>
-            )}
+            <View style={{ marginTop: 24, borderTopWidth: 1, borderTopColor: T.text }}>
+              <LedgerRow label={showRaw ? 'Hide the scanned text' : 'Show the scanned text'}
+                chevron={!showRaw} onPress={() => setShowRaw(!showRaw)} />
+              {showRaw && (
+                <>
+                  <Text style={s.rawText} selectable>{pending.ocrText || '(no text found)'}</Text>
+                  <LedgerRow label="Copy the scanned text"
+                    onPress={async () => { await Clipboard.setStringAsync(pending.ocrText); Alert.alert('Scanned text copied'); }} />
+                </>
+              )}
+            </View>
 
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-              <Pressable style={[s.ghostBtn, { flex: 1 }]} onPress={discard}>
-                <Text style={{ color: T.text, fontWeight: '600' }}>Discard</Text>
-              </Pressable>
-              <Pressable style={[s.primaryBtn, { flex: 1, marginTop: 0 }]} onPress={save}>
-                <Text style={s.primaryBtnText}>Save Receipt</Text>
-              </Pressable>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 24 }}>
+              <LedgerButton label="Discard" kind="secondary" onPress={discard} style={{ flex: 1 }} />
+              <LedgerButton label="Save receipt" onPress={save} style={{ flex: 1 }} />
             </View>
           </View>
         </>
@@ -997,112 +1009,42 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
 }
 
 const makeStyles = styled((T) => ({
-  wrap: { flex: 1, paddingHorizontal: 16 },
-  // The dashed border is doing real work: it reads as "put something here"
-  // rather than as a card that happens to be tappable.
+  wrap: { flex: 1 },
   hero: {
-    marginTop: 14, backgroundColor: T.card, borderColor: T.accent, borderWidth: 2,
-    borderStyle: 'dashed', borderRadius: T.radiusLg, alignItems: 'center',
-    // 56 -> 40 to pay for the type raise (D-082). This page has to fit an
-    // iPhone 14 without scrolling and the bigger text costs it roughly 20
-    // points; the hero is where the comment below always said to find them.
-    paddingVertical: 40, paddingHorizontal: 24, gap: 10,
+    marginTop: 18, borderWidth: 1, borderColor: T.text, alignItems: 'center',
+    // 34 -> 24: the page title (r58) has to come from somewhere, and this
+    // page must fit an iPhone 14 without scrolling (D-082, D-084).
+    paddingVertical: 24, paddingHorizontal: 24, gap: 10,
   },
-  heroPressed: { opacity: 0.7 },
   heroTitle: { color: T.text, fontSize: 24, fontWeight: '700' },
   heroSub: { color: T.muted, fontSize: T.fs.md, textAlign: 'center', maxWidth: 260, lineHeight: T.lh.md },
 
-  meter: { marginTop: 12, gap: 6 },
-  meterTrack: { height: 4, borderRadius: 2, backgroundColor: T.line, overflow: 'hidden' },
-  meterFill: { height: 4, borderRadius: 2, backgroundColor: T.accent },
-  meterText: { color: T.muted, fontSize: T.fs.sm, textAlign: 'center' },
+  meter: { marginTop: 14, gap: 6 },
+  meterTrack: { height: 2, backgroundColor: T.line, overflow: 'hidden' },
+  meterFill: { height: 2, backgroundColor: T.accent },
+  meterText: { color: T.muted, fontSize: T.fs.sm },
 
-  recents: {
-    marginTop: 16, backgroundColor: T.card, borderColor: T.line, borderWidth: 1,
-    borderRadius: T.radius, paddingHorizontal: 14, paddingVertical: 4,
-  },
-  recentsHead: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 10, paddingBottom: 6,
-  },
-  recentsTitle: { color: T.muted, fontSize: T.fs.xs, fontWeight: '700', letterSpacing: 0.8 },
-  recentsAll: { color: T.accent, fontSize: T.fs.md, fontWeight: '600' },
-  recentRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingVertical: 9, borderTopColor: T.line, borderTopWidth: 1,
-  },
-  recentMerchant: { color: T.text, fontSize: T.fs.body, fontWeight: '600' },
-  recentMeta: { color: T.muted, fontSize: T.fs.sm, marginTop: 2 },
-  recentAmt: { color: T.text, fontSize: T.fs.body, fontWeight: '700', fontVariant: ['tabular-nums'] },
-
-  // Still used by "Save Receipt" in the review form. The capture hero no
-  // longer uses it — there the rectangle is the button.
-  primaryBtn: {
-    marginTop: 14, backgroundColor: T.accent, borderRadius: 12, paddingVertical: 16,
-    alignItems: 'center', shadowColor: T.accent, shadowOpacity: 0.4, shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  primaryBtnText: { color: '#fff', fontSize: T.fs.lg, fontWeight: '600' },
-  uploadBtn: {
-    marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, backgroundColor: T.card2, borderColor: T.line, borderWidth: 1,
-    borderRadius: 12, paddingVertical: 14,
-  },
-  uploadBtnPressed: { opacity: 0.7 },
-  uploadBtnText: { color: T.text, fontSize: T.fs.body, fontWeight: '600' },
-  /*
-   * One line since D-084, and that is where the last of the height came from.
-   *
-   * The type raise (D-082) cost this page about 20 points, the hero's padding
-   * gave back 16, and Tyler reported the result as fitting "but barely", with
-   * this card's bottom edge under the tab bar. Dropping the second sentence
-   * takes the wrap with it: 21 points of line, plus 3 of margin and padding.
-   *
-   * The first sentence stays. It is the product's claim, and someone opening
-   * the app for the first time reads this screen and may never tap a badge.
-   */
-  privacy: {
-    marginTop: 12, backgroundColor: T.card, borderColor: T.line, borderWidth: 1,
-    borderRadius: T.radius, padding: 12,
-  },
-  privacyText: { color: T.text, fontSize: T.fs.md, lineHeight: T.lh.md, fontWeight: '600' },
-  progress: { marginTop: 40, alignItems: 'center', gap: 14 },
+  progress: { marginTop: 60, alignItems: 'center', gap: 14 },
   progressLabel: { color: T.muted, fontSize: T.fs.md },
   pinned: {
-    marginTop: 10, width: '100%', height: 170, borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    marginTop: 14, width: '100%', height: 170,
+    borderWidth: 1, borderColor: T.line, backgroundColor: T.bg2,
   },
-  review: {
-    marginTop: 12, backgroundColor: T.card, borderColor: T.line, borderWidth: 1,
-    borderRadius: T.radius, padding: 16, marginBottom: 20,
+  overline: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.8, fontWeight: '700' },
+  merchant: {
+    color: T.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.3,
+    paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: T.line,
   },
-  h3: { color: T.text, fontSize: T.fs.lg, fontWeight: '700', marginBottom: 4 },
-  conf: { color: T.muted, fontSize: T.fs.md, marginBottom: 12 },
-  label: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.6, marginTop: 12, marginBottom: 5, fontWeight: '600' },
-  input: {
-    backgroundColor: T.bg2, borderColor: T.line, borderWidth: 1, borderRadius: 10,
-    color: T.text, paddingHorizontal: 12, paddingVertical: 11, fontSize: T.fs.body,
-  },
-  // A date the app cannot read is shown as wrong rather than looking like
-  // any other filled-in field. Same treatment as the receipt edit screen.
-  inputBad: { borderColor: T.dangerLine },
-  /* flex-end, because "SALES TAX ($)" wraps to two lines in a third of the
-     screen and stretch then pushed its box a line below the other two. Bottom
-     alignment keeps the three inputs on one line whatever the labels do. */
-  row3: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
-  hint: { color: T.muted2, fontSize: T.fs.sm, marginTop: 6 },
-  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  refundToggle: { paddingVertical: 4, marginTop: 6 },
-  refundLabel: { color: T.muted2, fontSize: T.fs.sm, fontWeight: '600' },
+  note: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 6 },
   fixLink: { color: T.accent, fontSize: T.fs.sm, marginTop: 6, fontWeight: '600' },
-  splitBox: { backgroundColor: T.bg2, borderRadius: 10, padding: 10, gap: 8, borderColor: T.line, borderWidth: 1 },
-  allocRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
-  taxToggle: { paddingHorizontal: 10, paddingVertical: 10 },
-  ghostBtn: {
-    backgroundColor: T.card2, borderColor: T.line, borderWidth: 1, borderRadius: 12,
-    paddingVertical: 13, alignItems: 'center',
+  // A date the app cannot read is shown as wrong, in red, as on a saved receipt.
+  badHint: { color: T.danger, fontSize: T.fs.sm, marginTop: 6, fontWeight: '600' },
+  notes: {
+    color: T.text, fontSize: T.fs.body, minHeight: 72, marginTop: 6, padding: 10,
+    borderWidth: 1, borderColor: T.line, backgroundColor: T.bg2, textAlignVertical: 'top',
   },
-  rawBox: { backgroundColor: T.bg2, borderRadius: 10, padding: 10, borderColor: T.line, borderWidth: 1 },
-  copyBtn: { alignSelf: 'flex-end', padding: 4 },
-  rawText: { color: T.muted, fontSize: T.fs.xs, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+  rawText: {
+    color: T.muted, fontSize: T.fs.xs, lineHeight: T.lh.xs, paddingVertical: 10,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
 }));

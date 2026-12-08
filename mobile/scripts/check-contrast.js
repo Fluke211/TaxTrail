@@ -127,6 +127,9 @@ const PAIRS = [
   ['accent', 'card2', 4.5, 'links on an inset control'],
   ['danger', 'card', 4.5, 'the Delete label in the danger zone'],
   ['good', 'card', 3.0, 'the business total'],
+  // Ledger (D-113, D-119) sets green figures and notes on the page itself, at
+  // body size: Summary's business total, Settings' "Active", a remembered name.
+  ['good', 'bg', 4.5, 'green figures and notes on the page'],
   ['warn', 'card', 3.0, 'warnings'],
   /*
    * Hint text, at AA rather than the 3:1 tier it used to sit in.

@@ -6,9 +6,11 @@
 // "Full JSON backup" and a note about QuickBooks date formats meant nobody
 // could find it.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Icon from '../components/Icon';
-import { styled, useTheme } from '../lib/theme';
+import { Footnote, LedgerRow, LedgerSection, LedgerSegment, LedgerTitle } from '../components/Ledger';
+import { MONO, styled, useTheme } from '../lib/theme';
+import { money } from '../lib/receiptGroups';
 import type { Receipt } from '../lib/db';
 import { isBusiness, allocationsOf } from '../lib/rows';
 const P = require('../lib/prorate.js');
@@ -29,20 +31,18 @@ const C = require('../lib/classifier.js');
  * each one; these are the answers.
  */
 /*
- * One icon per export format, in the accent colour.
- *
- * Five identical grey rectangles was the shape of this card, and in light mode
- * that is five near-white rectangles on a white card (D-083). The icons are the
- * cheapest place to put brand colour that also earns its keep: the row you want
- * is findable by shape before you have read a word of it.
+ * Each format's row says what it is for in one line, so the list is readable
+ * without opening anything; the info button keeps the longer answer Tyler
+ * asked for, because the wrong guess here is expensive (a JSON "backup" that
+ * leaves the photos behind).
  */
-const EXPORT_ICON: Record<string, string> = {
-  csv: 'document-text-outline',
-  xlsx: 'grid-outline',
-  txf: 'calculator-outline',
-  qbo: 'cloud-outline',
-  archive: 'archive-outline',
-};
+const EXPORTS: { key: string; label: string; sub: string; pro: boolean }[] = [
+  { key: 'csv', label: 'CPA spreadsheet (CSV)', sub: 'Grouped by IRS form, to send an accountant', pro: false },
+  { key: 'xlsx', label: 'Excel workbook', sub: 'Totals by form, with sheets to sort and filter', pro: true },
+  { key: 'txf', label: 'Tax software (TXF)', sub: 'TurboTax, H&R Block and TaxAct import it', pro: true },
+  { key: 'qbo', label: 'QuickBooks Online', sub: 'A bank-transaction CSV for its importer', pro: true },
+  { key: 'archive', label: 'Receipt archive (.zip)', sub: 'Every photo and the data, the copy you keep', pro: false },
+];
 
 const EXPORT_HELP: Record<string, { title: string; body: string }> = {
   csv: {
@@ -136,10 +136,17 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
   const scoped = useMemo(() => filterByRange(receipts, range), [receipts, range]);
 
 
+  /*
+   * Over the chosen range, not every receipt. The range used to sit inside
+   * Export, under totals that ignored it, so choosing 2025 changed the file
+   * and not the figures above it (DESIGN_REVIEW_2026-11, item 11). It is at
+   * the top now and applies to the whole page; "All" is the default, which is
+   * what the totals always showed.
+   */
   const stats = useMemo(() => {
     const byForm = new Map<string, Map<string, number>>();
     let bizTotal = 0, personalTotal = 0, taxBiz = 0, taxPersonal = 0;
-    for (const r of receipts) {
+    for (const r of scoped.receipts) {
       const allocs = allocationsOf(r);
       const tot = r.total || allocs.reduce((s, a) => s + a.amount, 0) || 1;
       // Same split the exports use, so summing the CSV's "Sales Tax Portion"
@@ -170,7 +177,7 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
     return { forms, bizTotal, personalTotal, taxBiz, taxPersonal };
-  }, [receipts]);
+  }, [scoped]);
 
   const gated = async (name: string, fn: () => Promise<void>, needsPro: boolean) => {
     if (needsPro && !pro) {
@@ -189,129 +196,111 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
     if (h) Alert.alert(h.title, h.body);
   }, []);
 
-  return (
-    <ScrollView style={{ flex: 1, paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 120 }}>
-      <View style={s.statRow}>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>BUSINESS</Text>
-          <Text style={[s.statVal, { color: T.good }]}>${stats.bizTotal.toFixed(2)}</Text>
-        </View>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>PERSONAL</Text>
-          <Text style={s.statVal}>${stats.personalTotal.toFixed(2)}</Text>
-        </View>
-      </View>
+  const rangeLabel = (r: ExportRange) => (r.kind === 'all' ? 'All' : r.kind === 'ytd' ? 'This year' : String(r.slug));
+  const hasTax = stats.taxBiz > 0 || stats.taxPersonal > 0;
+  // Numbered in the order they appear; Sales tax only shows when there is some.
+  let nth = 0;
+  const num = () => String(++nth).padStart(2, '0');
 
-      {stats.forms.map(([form, cats]) => (
-        <View key={form} style={s.card}>
-          <Text style={s.formTitle}>{form.toUpperCase()}</Text>
-          {[...cats.entries()].sort((a, b) => b[1] - a[1]).map(([cat, amt]) => (
-            <View key={cat} style={s.catLine}>
-              <Text style={{ color: T.text, fontSize: T.fs.body, flex: 1 }} numberOfLines={1}>{cat}</Text>
-              <Text style={{ color: T.muted, fontSize: T.fs.body }}>${amt.toFixed(2)}</Text>
+  // The archive nudge, next to the button that answers it (D-097). Silence is
+  // correct when every receipt is already in an archive.
+  const nudge = (() => {
+    if (archiveMark === undefined) return null;
+    const advice = BS.backupAdvice({
+      createdAts: receipts.map((r) => r.createdAt).filter(Boolean),
+      lastExportAt: archiveMark ? archiveMark.at : null,
+      lastExportNewest: archiveMark ? archiveMark.newest : null,
+    });
+    if (advice.level !== 'never' && advice.level !== 'behind') return null;
+    return BS.backupSummary(advice) || null;
+  })();
+
+  const exportFns: Record<string, (r: ExportRange) => Promise<void>> = {
+    csv: (r) => exportCSV(receipts, r),
+    xlsx: (r) => exportXLSX(receipts, r),
+    txf: (r) => exportTXF(receipts, r),
+    qbo: (r) => exportQBO(receipts, r),
+    archive: (r) => exportArchive(receipts, r),
+  };
+
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}>
+      <LedgerTitle>Summary</LedgerTitle>
+
+      {/* Which receipts everything below covers: the totals and every export. */}
+      <LedgerSegment
+        label="Which receipts"
+        options={rangeOptions.map((r) => [r.slug, rangeLabel(r)] as [string, string])}
+        value={range.slug}
+        onChange={(slug) => { const r = rangeOptions.find((o) => o.slug === slug); if (r) setRange(r); }}
+      />
+      <Footnote>
+        {range.kind === 'all' ? '' : `${range.label} · `}{scoped.receipts.length} receipt{scoped.receipts.length === 1 ? '' : 's'}
+        {scoped.undated.length > 0
+          ? `. ${scoped.undated.length} undated receipt${scoped.undated.length === 1 ? '' : 's'} cannot be placed in a date range and ${scoped.undated.length === 1 ? 'is' : 'are'} left out. Choose All to include ${scoped.undated.length === 1 ? 'it' : 'them'}.`
+          : '.'}
+      </Footnote>
+
+      <LedgerSection n={num()} title="Totals">
+        <LedgerRow label="Business" value={money(stats.bizTotal)} valueTone="good" />
+        <LedgerRow label="Personal" value={money(stats.personalTotal)} valueTone="normal" />
+      </LedgerSection>
+
+      {stats.forms.length > 0 && (
+        <LedgerSection n={num()} title="By tax form">
+          {stats.forms.map(([form, cats]) => (
+            <View key={form}>
+              <Text style={s.formName}>{form.toUpperCase()}</Text>
+              {[...cats.entries()].sort((a, b) => b[1] - a[1]).map(([cat, amt]) => (
+                <LedgerRow key={cat} label={cat} value={money(amt)} valueTone="normal" />
+              ))}
             </View>
           ))}
-        </View>
-      ))}
-
-      {(stats.taxBiz > 0 || stats.taxPersonal > 0) && (
-        <View style={s.card}>
-          <Text style={s.formTitle}>SALES TAX PAID</Text>
-          {/* The amounts carry the size explicitly. Without it they fall back to
-              RN's default 14 and end up a point smaller than the label beside
-              them, and than every other amount on the page. */}
-          <View style={s.catLine}>
-            <Text style={s.taxLabel}>On business purchases</Text>
-            <Text style={s.taxAmount}>${stats.taxBiz.toFixed(2)}</Text>
-          </View>
-          <View style={s.catLine}>
-            <Text style={s.taxLabel}>On personal (Schedule A line 5a)</Text>
-            <Text style={s.taxAmount}>${stats.taxPersonal.toFixed(2)}</Text>
-          </View>
-        </View>
+        </LedgerSection>
       )}
 
-      <View style={s.card}>
-        <Text style={s.formTitle}>EXPORT</Text>
+      {hasTax && (
+        <LedgerSection n={num()} title="Sales tax paid">
+          <LedgerRow label="On business purchases" value={money(stats.taxBiz)} valueTone="normal" />
+          <LedgerRow label="On personal purchases" sub="Schedule A, line 5a"
+            value={money(stats.taxPersonal)} valueTone="normal" />
+        </LedgerSection>
+      )}
 
-        {/* Which receipts go in the file. Stated before the buttons, because it
-            changes what every one of them produces. */}
-        <View style={s.rangeRow}>
-          {rangeOptions.map((r) => {
-            const on = r.slug === range.slug;
-            return (
-              <Pressable key={r.slug} onPress={() => setRange(r)}
-                style={[s.chip, on && s.chipOn]}>
-                <Text style={[s.chipText, on && { color: T.accent, fontWeight: '700' }]}>
-                  {r.kind === 'all' ? 'All' : r.kind === 'ytd' ? 'This year' : String(r.slug)}
-                </Text>
+      <LedgerSection n={num()} title="Export">
+        {nudge && <Text style={s.nudge}>{nudge} The archive below is the copy you keep.</Text>}
+        {EXPORTS.map((x) => {
+          const locked = x.pro && !pro;
+          /*
+           * The info button sits BESIDE the row, not inside it: a pressable row
+           * is one element to VoiceOver, and a button inside it could not be
+           * reached at all (r58 review). The pair shares one hairline.
+           */
+          return (
+            <View key={x.key} style={s.exportLine}>
+              <LedgerRow
+                style={{ flex: 1, borderBottomWidth: 0 }}
+                label={x.label}
+                sub={x.sub}
+                value={locked ? 'PRO' : undefined}
+                busy={busyExport === x.key}
+                disabled={busyExport != null && busyExport !== x.key}
+                onPress={() => gated(x.key, () => exportFns[x.key](range), x.pro)}
+                accessibilityLabel={`Export ${x.label}. ${x.sub}${locked ? '. Pro' : ''}`}
+              />
+              <Pressable onPress={() => showHelp(x.key)} hitSlop={10} style={s.infoBtn}
+                accessibilityRole="button" accessibilityLabel={`What is ${x.label}?`}>
+                <Icon name="information-circle-outline" size={20} color={T.muted} />
               </Pressable>
-            );
-          })}
-        </View>
-        <Text style={s.rangeNote}>
-          {range.label} · {scoped.receipts.length} receipt{scoped.receipts.length === 1 ? '' : 's'}
-          {scoped.undated.length > 0
-            ? `. ${scoped.undated.length} undated receipt${scoped.undated.length === 1 ? '' : 's'} cannot be placed in a date range and ${scoped.undated.length === 1 ? 'is' : 'are'} left out. Choose All to include ${scoped.undated.length === 1 ? 'it' : 'them'}.`
-            : '.'}
-        </Text>
-
-        {/* The nudge, next to the button that answers it. Only when there is
-            something to say: silence is correct when every receipt is already
-            in an archive. */}
-        {(() => {
-          if (archiveMark === undefined) return null;
-          const advice = BS.backupAdvice({
-            createdAts: receipts.map((r) => r.createdAt).filter(Boolean),
-            lastExportAt: archiveMark ? archiveMark.at : null,
-            lastExportNewest: archiveMark ? archiveMark.newest : null,
-          });
-          if (advice.level !== 'never' && advice.level !== 'behind') return null;
-          const line = BS.backupSummary(advice);
-          return line ? (
-            <Text style={s.archiveNudge}>
-              {line} The archive below is the copy you keep.
-            </Text>
-          ) : null;
-        })()}
-
-        {([
-          ['csv', 'CPA CSV (organized by IRS form)', false, (r: ExportRange) => exportCSV(receipts, r)],
-          ['xlsx', 'Excel workbook (.xlsx)' + (pro ? '' : '  ·  PRO'), true, (r: ExportRange) => exportXLSX(receipts, r)],
-          ['txf', 'TXF for tax software' + (pro ? '' : '  ·  PRO'), true, (r: ExportRange) => exportTXF(receipts, r)],
-          ['qbo', 'QuickBooks Online (3-column CSV)' + (pro ? '' : '  ·  PRO'), true, (r: ExportRange) => exportQBO(receipts, r)],
-          ['archive', 'Receipt archive (.zip: images and data)', false, (r: ExportRange) => exportArchive(receipts, r)],
-        ] as [string, string, boolean, (r: ExportRange) => Promise<void>][]).map(([key, label, needsPro, fn]) => (
-          <View key={key} style={s.exportLine}>
-            <Pressable style={[s.exportBtn, { flex: 1, marginBottom: 0 }]} disabled={busyExport != null}
-              onPress={() => gated(key, () => fn(range), needsPro)}>
-              {busyExport === key
-                ? <ActivityIndicator color={T.accent} />
-                : (
-                  <View style={s.exportRow}>
-                    <Icon name={EXPORT_ICON[key] ?? 'document-text-outline'} size={20} color={T.accent} />
-                    <Text style={{ color: T.text, fontSize: T.fs.body, flex: 1 }}>{label}</Text>
-                  </View>
-                )}
-            </Pressable>
-            {/* Seven buttons with no explanation is a guessing game, and the
-                wrong guess loses images. Tyler asked for these. */}
-            <Pressable onPress={() => showHelp(key)} hitSlop={8} style={s.infoBtn}
-              accessibilityLabel={`What is ${label}?`}>
-              <Icon name="information-circle-outline" size={20} color={T.muted} />
-            </Pressable>
-          </View>
-        ))}
-      </View>
-
-      {!pro && (
-        <Pressable style={s.proBtn} onPress={async () => { if (await presentPaywall()) onChanged(); }}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: T.fs.body }}>Upgrade to TaxTrail Pro</Text>
-          <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: T.fs.sm, marginTop: 3 }}>
-            Unlimited scans · every export format · $39.99/yr
-          </Text>
-        </Pressable>
-      )}
+            </View>
+          );
+        })}
+        {!pro && (
+          <LedgerRow label="Upgrade to TaxTrail Pro" tone="accent" chevron
+            sub="Unlimited scans and every export, $39.99 a year"
+            onPress={async () => { if (await presentPaywall()) onChanged(); }} />
+        )}
+      </LedgerSection>
 
       {/*
         The version stamp stays in the Summary footer. It is one of Tyler's
@@ -325,50 +314,19 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
       */}
       <Text style={s.version}>{versionStamp()}</Text>
       <Text style={[s.version, { marginTop: 2 }]}>
-        {pro ? '★ Pro' : 'Free plan'} · {receipts.length} receipt{receipts.length === 1 ? '' : 's'} · 100% on-device
+        {pro ? 'Pro' : 'Free plan'} · {receipts.length} receipt{receipts.length === 1 ? '' : 's'}
       </Text>
     </ScrollView>
   );
 }
 
 const makeStyles = styled((T) => ({
-  statRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  stat: {
-    flex: 1, backgroundColor: T.card, borderColor: T.line, borderWidth: 1,
-    borderRadius: T.radius, padding: 14,
-  },
-  statLabel: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.6, fontWeight: '600' },
-  statVal: { color: T.text, fontSize: 24, fontWeight: '700', marginTop: 4 },
-  card: {
-    backgroundColor: T.card, borderColor: T.line, borderWidth: 1, borderRadius: T.radius,
-    padding: 14, marginTop: 12,
-  },
-  formTitle: { color: T.accent, fontSize: T.fs.xs, letterSpacing: 0.8, fontWeight: '700', marginBottom: 8 },
-  catLine: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 },
-  taxLabel: { color: T.text, fontSize: T.fs.body, flex: 1 },
-  taxAmount: { color: T.muted, fontSize: T.fs.body },
-  exportBtn: {
-    backgroundColor: T.card2, borderColor: T.line, borderWidth: 1, borderRadius: 10,
-    paddingVertical: 12, paddingHorizontal: 12, marginBottom: 8,
-  },
-  exportRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  exportLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  infoBtn: { padding: 6 },
-  rangeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
-  chip: {
-    borderColor: T.line, borderWidth: 1, borderRadius: 999,
-    paddingHorizontal: 12, paddingVertical: 6, backgroundColor: T.card2,
-  },
-  chipOn: { borderColor: T.accentLine, backgroundColor: T.accentSoft },
-  chipText: { color: T.muted, fontSize: T.fs.md, fontWeight: '600' },
+  // A form's name over its categories, inside "By tax form".
+  formName: { color: T.muted, fontSize: T.fs.xs, fontWeight: '700', letterSpacing: 0.8, marginTop: 16, marginBottom: 2 },
   /* Accent, not danger: this is information. An alarm every time somebody
      opens Summary would train them to ignore it. */
-  archiveNudge: { color: T.accent, fontSize: T.fs.sm, fontWeight: '600', marginTop: 10 },
-  rangeNote: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginBottom: 10 },
-  proBtn: {
-    backgroundColor: T.accent, borderRadius: T.radius, padding: 16, alignItems: 'center', marginTop: 14,
-  },
-  version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 18, letterSpacing: 0.3 },
-  updateLink: { color: T.accent, marginTop: 4 },
-  restoreNote: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 8 },
+  nudge: { color: T.accent, fontSize: T.fs.sm, lineHeight: T.lh.sm, fontWeight: '600', marginTop: 10, marginBottom: 2 },
+  exportLine: { flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: T.line },
+  infoBtn: { padding: 8 },
+  version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 24, letterSpacing: 0.3, fontFamily: MONO },
 }));
