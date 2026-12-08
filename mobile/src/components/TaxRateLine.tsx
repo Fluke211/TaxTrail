@@ -9,7 +9,7 @@
  * The rules (what a typed rate means, what is refused, what will be
  * remembered) are in rateSource.js and unit-tested; this file is only the UI.
  */
-import React, { useCallback, useEffect, useState, type MutableRefObject } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { MONO, styled, useTheme } from '../lib/theme';
 import Icon from './Icon';
@@ -37,13 +37,15 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
    * { ok: false } (showing the reason) when the text cannot be a rate. Without
    * it a Save tapped with the box still open dropped the typed rate (D-113).
    */
-  pendingRef?: MutableRefObject<(() => { ok: boolean; rate?: number }) | null>;
+  pendingRef?: MutableRefObject<(() => { ok: boolean; rate?: number; error?: string }) | null>;
 }) {
   const T = useTheme();
   const s = makeStyles(T);
   // `null` means the editor is closed.
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // What open() filled in. Save leaves an untouched box alone (rateAtSave).
+  const openedWith = useRef<string | null>(null);
 
   useEffect(() => { setText(null); setErr(null); }, [resetKey]);
 
@@ -51,7 +53,9 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
 
   const open = useCallback(() => {
     setErr(null);
-    setText(rate != null ? RS.formatRate(rate).replace(/%$/, '') : '');
+    const filled = rate != null ? RS.formatRate(rate).replace(/%$/, '') : '';
+    openedWith.current = filled;
+    setText(filled);
   }, [rate]);
   const close = useCallback(() => { setText(null); setErr(null); }, []);
   const apply = useCallback(() => {
@@ -64,10 +68,9 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
 
   if (pendingRef) {
     pendingRef.current = () => {
-      if (text == null) return { ok: true };
-      const r = RS.parseRateInput(text);
-      if (r.error) { setErr(r.error); return { ok: false }; }
-      if (r.rate === null) { close(); return { ok: true }; }
+      const r = RS.rateAtSave(text, openedWith.current);
+      if (r.error) { setErr(r.error); return { ok: false, error: r.error }; }
+      if (!r.apply) { if (text != null) close(); return { ok: true }; }
       onChange(r.rate);
       close();
       return { ok: true, rate: r.rate };

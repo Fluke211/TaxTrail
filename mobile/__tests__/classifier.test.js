@@ -2256,6 +2256,23 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
   check(name, got != null && Math.abs(got - want) < 0.005, got);
 });
 
+// ---------------------------------------------------------------- rateAtSave (r58 review)
+// Save with the rate box still open. Opening it fills in the receipt's own
+// rate; untouched, that must not become a rate "entered by you" and be learned
+// for the city (D-109).
+{
+  const ras = RS.rateAtSave;
+  check('rate box: opened and untouched, Save changes nothing',
+    ras('1.668', '1.668').apply === false);
+  check('rate box: untouched with stray spaces is still untouched', ras(' 9.1 ', '9.1').apply === false);
+  const typed = ras('4.712', '1.668');
+  check('rate box: a changed rate is applied as entered', typed.apply === true && Math.abs(typed.rate - 0.04712) < 1e-9, JSON.stringify(typed));
+  check('rate box: a rate typed into an empty box is applied', ras('4.5', '').apply === true);
+  check('rate box: closed, nothing to do', ras(null, null).apply === false);
+  check('rate box: cleared, nothing to do', ras('', '4.712').apply === false);
+  check('rate box: an impossible rate refuses the save, with a reason', typeof ras('25', '4.712').error === 'string');
+}
+
 // ---------------------------------------------------------------- receiptGroups.js
 // The receipt list, grouped by month (D-113, js r58).
 {

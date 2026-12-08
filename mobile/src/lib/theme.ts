@@ -195,7 +195,9 @@ export const LIGHT: Palette = {
   danger: '#d13b3b',
   dangerLine: 'rgba(209,59,59,0.35)',
   warn: '#a86a00',
-  good: '#1c8c5e',
+  // Darker since r58: Ledger puts green straight on the page, where #1c8c5e
+  // measured 3.61:1 at 15 points (Summary's business total, Settings' Active).
+  good: '#147249',
   radius: 14,
   radiusLg: 20,
   fs: TYPE,

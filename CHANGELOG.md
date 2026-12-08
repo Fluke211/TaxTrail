@@ -27,6 +27,12 @@ same Ledger look, so the whole app now reads as one.
   whenever you do it. Refund is a switch.
 - **Save on a fresh scan** now keeps a date still being typed and a tax rate
   typed but not yet confirmed, as the saved-receipt editor has since r54.
+- **Fixed: looking at a tax rate could teach it to the app.** Tapping the tax
+  rate line opens it filled in; saving with it open recorded that rate as one
+  you typed, and remembered it for the city. On both the scan form and a saved
+  receipt. Now a rate you did not change is left as it was. Save also says
+  when the rate box holds something it cannot use, instead of doing nothing.
+- Green figures are darker in light mode, to read clearly on the page.
 
 ---
 

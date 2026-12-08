@@ -59,7 +59,7 @@ type ValueTone = 'normal' | 'muted' | 'good' | 'warn';
  */
 export function LedgerRow({
   label, sub, value, valueTone = 'muted', tone = 'normal', onPress, chevron, external,
-  busy, right, disabled, accessibilityLabel, ruleColor, group = true,
+  busy, right, disabled, accessibilityLabel, ruleColor, group = true, style, labelLines,
 }: {
   label: string;
   sub?: string;
@@ -81,6 +81,10 @@ export function LedgerRow({
    * unreachable, because the row has no tap action of its own (D-113 review).
    */
   group?: boolean;
+  /** For a row laid beside something else, such as Summary's info buttons. */
+  style?: StyleProp<ViewStyle>;
+  /** Cap the label at this many lines (Capture's Recent: one, to fit the page). */
+  labelLines?: number;
 }) {
   const T = useTheme();
   const s = makeStyles(T);
@@ -93,7 +97,7 @@ export function LedgerRow({
     <>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.label, { color: disabled ? T.muted2 : labelColor },
-          tone !== 'normal' && { fontWeight: '600' }]}>{label}</Text>
+          tone !== 'normal' && { fontWeight: '600' }]} numberOfLines={labelLines}>{label}</Text>
         {sub ? <Text style={s.sub}>{sub}</Text> : null}
       </View>
       {busy ? <ActivityIndicator color={T.accent} /> : null}
@@ -105,7 +109,7 @@ export function LedgerRow({
       {!busy && external ? <Icon name="open-outline" size={16} color={T.muted2} /> : null}
     </>
   );
-  const rowStyle = [s.row, ruleColor ? { borderBottomColor: ruleColor } : null];
+  const rowStyle = [s.row, ruleColor ? { borderBottomColor: ruleColor } : null, style];
   if (!onPress) {
     return <View style={rowStyle} accessible={group} accessibilityLabel={group ? accessibilityLabel : undefined}>{body}</View>;
   }
@@ -256,7 +260,9 @@ const makeStyles = styled((T) => ({
     flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center',
     borderBottomWidth: 3, borderBottomColor: 'transparent',
   },
-  segBtnScroll: { flex: 0, paddingHorizontal: 18 },
+  // flexGrow/flexShrink, not flex: 0, which the web preview reads as "may
+  // shrink to nothing" and iOS as "natural width" (r58 review).
+  segBtnScroll: { flexGrow: 0, flexShrink: 0, paddingHorizontal: 18 },
   segDivider: { borderLeftWidth: 1, borderLeftColor: T.line },
   button: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonPrimary: { backgroundColor: T.accent },

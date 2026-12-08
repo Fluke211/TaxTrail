@@ -168,7 +168,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
    * "Save anyway" re-run after the duplicate question still has it.
    */
   const dateDraft = useRef<string | null>(null);
-  const ratePending = useRef<(() => { ok: boolean; rate?: number }) | null>(null);
+  const ratePending = useRef<(() => { ok: boolean; rate?: number; error?: string }) | null>(null);
   const typedRate = useRef<number | null>(null);
   const revealNotes = useCallback(() => {
     // After the keyboard's own inset animation, or the scroll is computed
@@ -490,7 +490,13 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
   const save = useCallback(async () => {
     if (!pending) return;
     const typed = ratePending.current ? ratePending.current() : { ok: true };
-    if (!typed.ok) return;   // the rate box is showing why
+    // The rate box shows why, but it may be off screen behind the keyboard,
+    // and a Save that does nothing looks broken (r58 review).
+    if (!typed.ok) {
+      Alert.alert('Check the tax rate',
+        `${typed.error || 'That rate cannot be used.'} Fix it on the Tax rate line, or tap the line to close it.`);
+      return;
+    }
     if (typed.rate != null) typedRate.current = typed.rate;
     const taxRate = typedRate.current != null ? typedRate.current : pending.taxRate;
     const rateSource = typedRate.current != null ? RS.ENTERED : pending.rateSource;
@@ -804,7 +810,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
           {recents.length > 0 && (
             <LedgerSection title="Recent">
               {recents.map((r) => (
-                <LedgerRow key={r.id}
+                <LedgerRow key={r.id} labelLines={1}
                   label={r.merchant || 'Unnamed receipt'}
                   sub={`${r.total < 0 ? 'Refund · ' : ''}${r.date} · ${r.category}`}
                   value={money(r.total)} valueTone="normal"
@@ -1006,7 +1012,9 @@ const makeStyles = styled((T) => ({
   wrap: { flex: 1 },
   hero: {
     marginTop: 18, borderWidth: 1, borderColor: T.text, alignItems: 'center',
-    paddingVertical: 34, paddingHorizontal: 24, gap: 10,
+    // 34 -> 24: the page title (r58) has to come from somewhere, and this
+    // page must fit an iPhone 14 without scrolling (D-082, D-084).
+    paddingVertical: 24, paddingHorizontal: 24, gap: 10,
   },
   heroTitle: { color: T.text, fontSize: 24, fontWeight: '700' },
   heroSub: { color: T.muted, fontSize: T.fs.md, textAlign: 'center', maxWidth: 260, lineHeight: T.lh.md },

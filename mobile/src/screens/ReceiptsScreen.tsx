@@ -57,7 +57,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   // What Save must read that state may not hold yet: the date as typed (the
   // field reports it only on blur) and a rate typed but not confirmed.
   const dateDraft = useRef<string | null>(null);
-  const ratePending = useRef<(() => { ok: boolean; rate?: number }) | null>(null);
+  const ratePending = useRef<(() => { ok: boolean; rate?: number; error?: string }) | null>(null);
   // What the parser reads back out of the stored OCR text: the city, for the
   // rate memory, and the subtotal, for the self-check. Neither is stored.
   const reread: { city: string | null; subtotal: number | null } = useMemo(() => {
@@ -134,7 +134,13 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
      * as typed, and a tax rate typed but not yet confirmed with Use.
      */
     const pending = ratePending.current ? ratePending.current() : { ok: true };
-    if (!pending.ok) return;   // the rate box is showing why
+    // The rate box shows why, but it may be off screen behind the keyboard,
+    // and a Save that does nothing looks broken (r58 review).
+    if (!pending.ok) {
+      Alert.alert('Check the tax rate',
+        `${pending.error || 'That rate cannot be used.'} Fix it on the Tax rate line, or tap the line to close it.`);
+      return;
+    }
     const taxRate = pending.rate != null ? pending.rate : selected.taxRate;
     const rateIsUsers = rateEdited || pending.rate != null;
     const rawDate = dateDraft.current != null ? dateDraft.current : selected.date;

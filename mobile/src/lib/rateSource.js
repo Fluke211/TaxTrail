@@ -127,7 +127,30 @@ function learnNote(rate, city, maxLearnable) {
   return 'Used for this receipt, and remembered for ' + titleCity(city) + ' from now on.';
 }
 
+/*
+ * What Save does with a rate box that is still open (D-113; the r58 review).
+ *
+ * Opening the box fills in the rate already there, so a box that was opened
+ * and never edited holds the receipt's own rate. Reading that back as a rate
+ * the user ENTERED made a derived or last-used rate one the app learns for
+ * the city, which is D-109's poisoning by another door. Untouched, it changes
+ * nothing.
+ *
+ *   { apply: false }          close the box, nothing to use
+ *   { apply: true, rate }     a typed rate, used as entered
+ *   { error }                 refuse the save; the box shows why
+ */
+function rateAtSave(text, openedWith) {
+  if (text == null) return { apply: false };
+  if (openedWith != null && String(text).trim() === String(openedWith).trim()) return { apply: false };
+  var r = parseRateInput(text);
+  if (r.error) return { error: r.error };
+  if (r.rate === null) return { apply: false };
+  return { apply: true, rate: r.rate };
+}
+
 module.exports = {
+  rateAtSave: rateAtSave,
   pickRate: pickRate,
   shouldLearn: shouldLearn,
   parseRateInput: parseRateInput,

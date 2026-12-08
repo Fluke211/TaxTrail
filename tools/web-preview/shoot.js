@@ -16,6 +16,15 @@ const { chromium } = require('playwright');
       await page.goto(`${url}/?s=${s}`);
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `${out}/${s}-${scheme}.png` });
+      if (s === 'capture' && scheme === 'dark') {
+        // Capture has to fit an iPhone 14 without scrolling (D-082, D-084):
+        // about 658 pt between the app header and the tab bar.
+        const end = await page.evaluate(() => {
+          const rows = [...document.querySelectorAll('div')].filter((d) => d.textContent === 'All receipts');
+          return rows.length ? Math.round(rows[rows.length - 1].getBoundingClientRect().bottom) : null;
+        });
+        console.log(`Capture ends at ${end} pt; an iPhone 14 shows about 658 between header and tab bar.`);
+      }
     }
     await ctx.close();
   }

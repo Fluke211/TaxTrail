@@ -271,26 +271,28 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
         {nudge && <Text style={s.nudge}>{nudge} The archive below is the copy you keep.</Text>}
         {EXPORTS.map((x) => {
           const locked = x.pro && !pro;
+          /*
+           * The info button sits BESIDE the row, not inside it: a pressable row
+           * is one element to VoiceOver, and a button inside it could not be
+           * reached at all (r58 review). The pair shares one hairline.
+           */
           return (
-            <LedgerRow
-              key={x.key}
-              label={x.label}
-              sub={x.sub}
-              busy={busyExport === x.key}
-              disabled={busyExport != null && busyExport !== x.key}
-              onPress={() => gated(x.key, () => exportFns[x.key](range), x.pro)}
-              accessibilityLabel={`Export ${x.label}${locked ? ', Pro' : ''}`}
-              right={(
-                <View style={s.exportRight}>
-                  {locked && <Text style={s.proTag}>PRO</Text>}
-                  {/* The longer answer, which Tyler asked for on each format. */}
-                  <Pressable onPress={() => showHelp(x.key)} hitSlop={10} style={s.infoBtn}
-                    accessibilityRole="button" accessibilityLabel={`What is ${x.label}?`}>
-                    <Icon name="information-circle-outline" size={20} color={T.muted} />
-                  </Pressable>
-                </View>
-              )}
-            />
+            <View key={x.key} style={s.exportLine}>
+              <LedgerRow
+                style={{ flex: 1, borderBottomWidth: 0 }}
+                label={x.label}
+                sub={x.sub}
+                value={locked ? 'PRO' : undefined}
+                busy={busyExport === x.key}
+                disabled={busyExport != null && busyExport !== x.key}
+                onPress={() => gated(x.key, () => exportFns[x.key](range), x.pro)}
+                accessibilityLabel={`Export ${x.label}. ${x.sub}${locked ? '. Pro' : ''}`}
+              />
+              <Pressable onPress={() => showHelp(x.key)} hitSlop={10} style={s.infoBtn}
+                accessibilityRole="button" accessibilityLabel={`What is ${x.label}?`}>
+                <Icon name="information-circle-outline" size={20} color={T.muted} />
+              </Pressable>
+            </View>
           );
         })}
         {!pro && (
@@ -324,8 +326,7 @@ const makeStyles = styled((T) => ({
   /* Accent, not danger: this is information. An alarm every time somebody
      opens Summary would train them to ignore it. */
   nudge: { color: T.accent, fontSize: T.fs.sm, lineHeight: T.lh.sm, fontWeight: '600', marginTop: 10, marginBottom: 2 },
-  exportRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  proTag: { color: T.muted, fontFamily: MONO, fontSize: T.fs.xs, letterSpacing: 0.8 },
-  infoBtn: { padding: 4 },
+  exportLine: { flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: T.line },
+  infoBtn: { padding: 8 },
   version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 24, letterSpacing: 0.3, fontFamily: MONO },
 }));

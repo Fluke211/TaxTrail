@@ -6647,6 +6647,28 @@ light at iPhone 14 width in about 40 seconds (RUNBOOK). It is a layout check,
 not a device test: react-native-web is not iOS. It caught one thing already:
 Summary read "All receipts · 6 receipts."
 
+**An independent review before merging found six things**, all fixed in r58:
+
+- **Opening the tax-rate line just to look, then saving, learned the rate.**
+  Opening the box fills in the receipt's own rate, and Save read that back as
+  a rate "entered by you", so a derived rate, or one last used in another
+  city, was learned for this city: D-109's poisoning by another door. The
+  saved-receipt editor has had it since r54 through the same hook. Now an
+  untouched box changes nothing (`rateSource.rateAtSave`, tested).
+- **Save did nothing, silently,** when the rate box held an impossible rate:
+  the reason showed in the box, often off screen behind the keyboard. Both
+  Saves now say so.
+- **The export info buttons were unreachable with VoiceOver**, inside a
+  pressable row. They sit beside it now.
+- **Light-mode green measured 3.61:1 on the page**, where Ledger puts it at
+  body size. It is darker (5.07:1), and the contrast check now tests green on
+  the page, which it never did.
+- **Capture had grown taller than an iPhone 14**: the scan box gives back the
+  title's height, Recent names take one line, and the preview reports the
+  page's end on every run (594 pt, plus about 42 for the free-scan meter,
+  against about 658).
+- **The preview squeezed a scrolling selector** that iOS would not.
+
 **Not yet:** the modals (paywall fallback, feedback composer, category picker,
 lock screen) still use cards, so the light page colour stays its cool grey
 (D-113).
