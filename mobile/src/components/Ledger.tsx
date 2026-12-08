@@ -12,7 +12,7 @@
  * Every row is at least 52 points tall, over the 44 Apple asks for.
  */
 import React from 'react';
-import { ActivityIndicator, Pressable, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { MONO, styled, useTheme } from '../lib/theme';
 import Icon from './Icon';
 
@@ -22,9 +22,12 @@ export function LedgerTitle({ children }: { children: React.ReactNode }) {
   return <Text style={s.title} accessibilityRole="header">{children}</Text>;
 }
 
-/** A numbered section: "01  PLAN" over a double rule. */
-export function LedgerSection({ n, title, children, style }: {
-  n?: string; title?: string; children?: React.ReactNode; style?: StyleProp<ViewStyle>;
+/**
+ * A numbered section: "01  PLAN" over a double rule. `aside` is a figure at
+ * the right end of the heading, such as a month's total on the receipt list.
+ */
+export function LedgerSection({ n, title, aside, children, style }: {
+  n?: string; title?: string; aside?: string; children?: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const T = useTheme();
   const s = makeStyles(T);
@@ -34,7 +37,8 @@ export function LedgerSection({ n, title, children, style }: {
         <>
           <View style={s.heading}>
             {n != null && <Text style={s.num}>{n}</Text>}
-            <Text style={s.headText} accessibilityRole="header">{title.toUpperCase()}</Text>
+            <Text style={[s.headText, { flex: 1 }]} accessibilityRole="header">{title.toUpperCase()}</Text>
+            {aside != null && <Text style={s.aside}>{aside}</Text>}
           </View>
           {/* Two hairlines two points apart: a ledger's double rule. */}
           <View style={s.double} />
@@ -158,30 +162,70 @@ export function LedgerSwitchRow({ label, sub, value, onValueChange, disabled }: 
   );
 }
 
-/** Three or so options, divided by rules, the chosen one underlined. */
+/*
+ * Three or so options, divided by rules, the chosen one underlined. Past four
+ * the options keep their natural width and the row scrolls sideways, rather
+ * than squeezing "This year" and five years into one line (Summary's range).
+ */
 export function LedgerSegment<V extends string>({ options, value, onChange, label }: {
   options: [V, string][]; value: V; onChange: (v: V) => void; label: string;
 }) {
   const T = useTheme();
   const s = makeStyles(T);
+  const scrolls = options.length > 4;
+  const buttons = options.map(([v, text], i) => {
+    const on = v === value;
+    return (
+      <Pressable
+        key={v}
+        onPress={() => onChange(v)}
+        style={[s.segBtn, scrolls && s.segBtnScroll, i > 0 && s.segDivider, on && { borderBottomColor: T.accent }]}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={text}
+      >
+        <Text style={[s.segText, on && { color: T.text, fontWeight: '700' }]}>{text}</Text>
+      </Pressable>
+    );
+  });
+  if (!scrolls) {
+    return (
+      <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel={label}>
+        {buttons}
+      </View>
+    );
+  }
   return (
-    <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {options.map(([v, text], i) => {
-        const on = v === value;
-        return (
-          <Pressable
-            key={v}
-            onPress={() => onChange(v)}
-            style={[s.segBtn, i > 0 && s.segDivider, on && { borderBottomColor: T.accent }]}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={text}
-          >
-            <Text style={[s.segText, on && { color: T.text, fontWeight: '700' }]}>{text}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.segment}
+      accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {buttons}
+    </ScrollView>
+  );
+}
+
+/*
+ * The one button style (DESIGN_REVIEW_2026-11, item 5: primary buttons came in
+ * four radii, with and without a glow). Primary is filled in the accent,
+ * secondary is ruled in ink; both square-cornered, like the rest of the page.
+ * Only for the actions that end a task (Save, Discard); anything else is a row.
+ */
+export function LedgerButton({ label, onPress, kind = 'primary', disabled, style }: {
+  label: string; onPress: () => void; kind?: 'primary' | 'secondary'; disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  const primary = kind === 'primary';
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [s.button, primary ? s.buttonPrimary : s.buttonSecondary,
+        (pressed || disabled) && { opacity: 0.6 }, style]}
+    >
+      <Text style={[s.buttonText, { color: primary ? '#fff' : T.text }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -198,6 +242,7 @@ const makeStyles = styled((T) => ({
   heading: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingBottom: 6 },
   num: { color: T.muted2, fontFamily: MONO, fontSize: T.fs.xs },
   headText: { color: T.text, fontSize: T.fs.xs, fontWeight: '700', letterSpacing: 0.8 },
+  aside: { color: T.muted, fontFamily: MONO, fontSize: T.fs.sm },
   double: { height: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: T.text },
   row: {
     minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8,
@@ -211,7 +256,12 @@ const makeStyles = styled((T) => ({
     flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center',
     borderBottomWidth: 3, borderBottomColor: 'transparent',
   },
+  segBtnScroll: { flex: 0, paddingHorizontal: 18 },
   segDivider: { borderLeftWidth: 1, borderLeftColor: T.line },
+  button: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  buttonPrimary: { backgroundColor: T.accent },
+  buttonSecondary: { borderWidth: 1, borderColor: T.text },
+  buttonText: { fontSize: T.fs.lg, fontWeight: '700' },
   segText: { color: T.muted, fontSize: T.fs.md },
   foot: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 8 },
   fieldInput: {
