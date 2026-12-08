@@ -35,11 +35,11 @@ node -e '
   fs.writeFileSync(p, s);'
 node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json"));p.main="harness.tsx";fs.writeFileSync("package.json",JSON.stringify(p,null,2))'
 npx expo export --platform web --output-dir dist >/dev/null
-# A free port, and `exec` so that $! is the server itself: killing a wrapper
-# shell left the server running on the port, serving a deleted folder to the
-# next run (found the second time this ran).
+# A free port, and the server started directly (no wrapper shell) so that $!
+# is the server itself: killing a wrapper left it running on the port,
+# serving a deleted folder to the next run (found the second time this ran).
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
-(cd dist && exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1) & SERVER=$!
+python3 -m http.server "$PORT" --bind 127.0.0.1 --directory dist >/dev/null 2>&1 & SERVER=$!
 sleep 1
 node "$HERE/shoot.js" "http://127.0.0.1:$PORT" "$OUT"
 echo "Screenshots in $OUT"
