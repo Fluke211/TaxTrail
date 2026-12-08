@@ -535,6 +535,29 @@ regresses to an older update: `LauncherSelectionPolicyFilterAware` picks the
 matching-runtime update with the newest `commitTime`, and a fresh build's
 embedded bundle is newer than anything published before it.
 
+## See a layout change before it ships
+
+There is no iOS simulator in a cloud session. To look at a screen anyway:
+
+```bash
+tools/web-preview/run.sh /path/to/outdir
+```
+
+It copies `mobile/` to a temporary folder, installs react-native-web there,
+replaces native-only modules (database, camera scanner, purchases, OCR, file
+system) with stubs, and renders each screen with invented receipts:
+`capture`, `review` (the form after a scan), `receipts`, `summary` and
+`settings`, dark and light, 390 points wide. **About 40 seconds, free**, and the
+app itself is never touched. Add a screen by adding a case to
+`tools/web-preview/harness.tsx`.
+
+What it is not: a device test. Fonts, switches and the keyboard are
+react-native-web's, not iOS's, and nothing that needs a native module works. It
+answers "does this layout hold together", which until D-119 nobody could ask
+before Tyler's phone did.
+
+---
+
 ## Iterate on the device
 
 **Default: publish an update, don't run a dev server.** Dispatch `step: update`,

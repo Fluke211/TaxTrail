@@ -78,7 +78,8 @@ screenshotted (Bell St. Landing, $28.88).
 ## Decided
 
 **Tyler picked A, Ledger, with native-style switches** (2026-11-29, D-113).
-Settings and the saved-receipt editor are done in r54.
+Settings and the saved-receipt editor are done in r54; Capture, Summary and
+Receipts in r58 (D-119), after Tyler said Settings no longer matched the rest.
 
 ## Next
 

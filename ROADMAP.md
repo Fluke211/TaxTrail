@@ -517,10 +517,11 @@ r51** (D-111), riding in build 8 after the 2.1(b) rejection (D-110). Tyler
 called it cluttered and badly organized on 2026-11-07 and asked for each
 section's text and detail to collapse.
 
-**Redesign, in the direction Tyler picks** (`docs/DESIGN_REVIEW_2026-11.md`).
-Settings and the receipt editor first, then Capture, Summary and Receipts,
-fixing the inventory's list as each screen is touched. JS only; land it before
-build 8 is cut.
+~~**Redesign, in the direction Tyler picks**~~ (`docs/DESIGN_REVIEW_2026-11.md`).
+**Screens done**: Settings and the receipt editor in r54 (D-113), Capture,
+Summary and Receipts in r58 (D-119). Left: the modals (paywall fallback,
+feedback composer, category picker, lock screen), and then the light page
+colour, which waits on the last card.
 
 ~~**Per-receipt tax-rate override.**~~ **Done in r52** (D-112). The review
 screen's tax rate has a Change link; a typed rate is used for the receipt and

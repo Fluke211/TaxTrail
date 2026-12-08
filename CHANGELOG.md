@@ -9,6 +9,27 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r58 (2026-12-08), built, NOT yet published
+
+**The redesign's last three screens: Capture, Receipts and Summary** (D-113,
+D-119). Tyler, on build 8: Settings "doesn't really match the other screens".
+It was one of the two screens redone in r54; these are the other three, in the
+same Ledger look, so the whole app now reads as one.
+
+- **Receipts** is a page per month, each headed by its total, with the
+  receipts as ruled lines. A refund says so and prints "-$28.88". The emoji
+  that stood in for a missing photo is gone.
+- **Summary** puts the year choice at the top, and it now changes the totals
+  as well as the exports. Before, choosing 2025 changed the exported file but
+  not the figures above it. Each export says what it is for in one line.
+- **Capture**: the scan page without cards, and the form after a scan laid out
+  like the one for a saved receipt, so correcting a receipt looks the same
+  whenever you do it. Refund is a switch.
+- **Save on a fresh scan** now keeps a date still being typed and a tax rate
+  typed but not yet confirmed, as the saved-receipt editor has since r54.
+
+---
+
 ## build 8 · v1.0.0 · built and uploaded to TestFlight 2026-12-01 (EAS `950701fa`, from `8eac10d`)
 
 **Native build, for the resubmission after the 2.1(b) rejection (D-110).**
