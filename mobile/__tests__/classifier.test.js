@@ -2256,6 +2256,33 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
   check(name, got != null && Math.abs(got - want) < 0.005, got);
 });
 
+// ---------------------------------------------------------------- receiptGroups.js
+// The receipt list, grouped by month (D-113, js r58).
+{
+  const RG = require('../src/lib/receiptGroups.js');
+  const rows = [
+    { id: 5, date: '2026-12-03', total: 20 },
+    { id: 4, date: '2026-12-01', total: -5.5 },
+    { id: 3, date: '2026-11-30', total: 10.1 },
+    { id: 2, date: '2026-11-02', total: 0.2 },
+    { id: 1, date: '7-25-2026', total: 9.99 },
+    { id: 0, date: '2025-13-01', total: 1 },
+  ];
+  const g = RG.groupByMonth(rows);
+  check('groups: one section per month, newest first, then No date',
+    g.map((x) => x.title).join('|') === 'December 2026|November 2026|No date', g.map((x) => x.title).join('|'));
+  check('groups: a month total subtracts its refunds', g[0].total === 14.5, g[0].total);
+  check('groups: totals are rounded to the cent, not float sums', g[1].total === 10.3, g[1].total);
+  check('groups: an unreadable date, or month 13, is kept under No date, never dropped',
+    g[2].data.map((r) => r.id).join(',') === '1,0', g[2].data.map((r) => r.id).join(','));
+  check('groups: order inside a month is the list\'s own', g[0].data.map((r) => r.id).join(',') === '5,4');
+  const shuffled = RG.groupByMonth([{ date: '2025-01-09', total: 1 }, { date: '2026-02-01', total: 1 }, { date: '2025-01-02', total: 1 }]);
+  check('groups: months sort newest first whatever order rows arrive in',
+    shuffled.map((x) => x.key).join(',') === '2026-02,2025-01', shuffled.map((x) => x.key).join(','));
+  check('groups: no receipts, no sections', RG.groupByMonth([]).length === 0);
+  check('groups: a refund prints -$28.88, never $-28.88', RG.money(-28.88) === '-$28.88' && RG.money(5) === '$5.00');
+}
+
 // The self-check (D-114, D-115) has its own suite: __tests__/selfcheck.test.js.
 
 console.log(`\n${pass} passed, ${fail} failed`);
