@@ -6630,6 +6630,36 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-120
+
+**A column of tax lines is summed when it proves itself, and a refund keeps its
+sign** (2026-12-10)
+
+The ROADMAP item "AutoZone refunds lose their sales tax", found by the
+self-check (D-115). Three AutoZone returns print SUBTOTAL, three GET lines
+(state 3.71% and two 0.5% surcharges) and TOTAL as a column of labels, then the
+figures, and no tax total. The column reader looks for one tax value that
+closes `subtotal + tax = total`, so it found nothing, and every return recorded
+no tax. The figures were never the obstacle: they arrive without their trailing
+minus, as magnitudes.
+
+- **The sum, in column form** (D-116 did it for lines printed one by one).
+  With two or more tax labels between SUBTOTAL and TOTAL and no tax-total
+  label, the tax is the sum of the values at those positions, taken only when
+  subtotal plus that sum is exactly the total. Equal amounts on two GET lines
+  count twice here, because they are two rows, not a slip printed twice. A line
+  that is only a rate ("@0.500", OCR's "00.500") is an annotation, not a row,
+  and is left out of the alignment.
+- **A refund keeps its minus.** Because the column reads magnitudes, its
+  "raise the total" override compared $107.25 with -$107.25 and replaced the
+  refund with a purchase. It was hidden on AutoZone only because their column
+  never resolved. On a refund the override now works on the size of the
+  figure and keeps the sign.
+
+Corpus pins: the three returns now expect $1.88 and $5.88, red on the old
+parser. Six unit tests hold the shapes around it. Synthetic suite: no
+regressions.
+
 ## D-119
 
 **The redesign's last three screens, Summary's totals follow the range, and a

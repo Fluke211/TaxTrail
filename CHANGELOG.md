@@ -9,6 +9,19 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r60 (2026-12-10), built, NOT yet published
+
+- **AutoZone refunds keep their sales tax** (D-120). A return printed as a
+  column, with three GET lines and no tax total, recorded no tax at all, so
+  the money given back carried none of the tax it reversed: $1.88 and $5.88
+  on the three in the corpus. The tax lines are now added up, but only when
+  subtotal plus their sum is exactly the total printed.
+- **Fixed: a refund laid out as a column could be saved as a purchase.** The
+  column's figures arrive without their minus, and a -$107.25 return came back
+  as a $107.25 purchase. A refund keeps its minus now.
+
+---
+
 ## js r59 (2026-12-10), built, NOT yet published
 
 **The redesign reaches the pop-ups** (D-119). After r58 the screens matched

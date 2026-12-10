@@ -1435,6 +1435,51 @@
       if (values.length < 2) continue;
 
       /*
+       * Several tax lines and no TAX TOTAL (D-116 in column form). AutoZone's
+       * refunds print SUBTOTAL, then three GET lines (state 3.71%, two 0.5%
+       * surcharges), then TOTAL, and the figures in a column after. The tests
+       * below look for ONE tax value that closes `subtotal + tax = total`, so
+       * they found nothing and every return recorded no sales tax.
+       *
+       * The tax is the sum of the tax rows, taken position for position, and
+       * only when subtotal plus that sum is exactly the total: the same proof
+       * as every other branch here. A line that is only a rate ("@0.500", or
+       * OCR's "00.500") annotates the row above it and is not a row of its own,
+       * so it is left out of the alignment. Equal amounts on two GET lines are
+       * two charges here, not one printed twice: they sit in different rows.
+       */
+      if (sub !== null) {
+        var ANNOT = /^\s*@\s*\d{0,3}(?:[.,]\d{1,4})?\s*%?\s*$|^\s*\d{1,3}[.,]\d{3,4}\s*%?\s*$/;
+        var mLabels = [];
+        for (var mq = sub; mq < j && mq < lines.length; mq++) {
+          if (mq < 0 || ANNOT.test(lines[mq])) continue;
+          mLabels.push(lines[mq]);
+        }
+        var mSub = -1, mTot = -1, mTaxes = [], mTotalTax = false;
+        for (var ma = 0; ma < mLabels.length; ma++) {
+          if (mSub < 0 && SUB.test(mLabels[ma])) { mSub = ma; continue; }
+          if (mSub < 0) continue;
+          if (/total\s*tax|tax\s*total/i.test(mLabels[ma])) { mTotalTax = true; break; }
+          if (TAX.test(mLabels[ma])) { mTaxes.push(ma); continue; }
+          if (mTaxes.length && TOT.test(mLabels[ma]) && !SUB.test(mLabels[ma])) { mTot = ma; break; }
+          if (mTaxes.length) break;   // anything else between the taxes and TOTAL: not this layout
+        }
+        if (!mTotalTax && mSub >= 0 && mTot > 0 && mTaxes.length >= 2) {
+          for (var mx = values.length - 1 - mTot; mx >= 0; mx--) {
+            var mS = values[mx + mSub], mG = values[mx + mTot], mSum = 0, mOk = mS > 0 && mG > 0;
+            for (var mt = 0; mOk && mt < mTaxes.length; mt++) {
+              var part = values[mx + mTaxes[mt]];
+              if (!(part > 0)) mOk = false; else mSum += part;
+            }
+            if (!mOk) continue;
+            mSum = Math.round(mSum * 100) / 100;
+            if (mSum > mG * 0.13) continue;
+            if (Math.abs(mS + mSum - mG) < 0.005) return { subtotal: mS, tax: mSum, total: mG };
+          }
+        }
+      }
+
+      /*
        * The anchor is the grand total, which is known independently and
        * reliably. Whatever sits immediately before it in the value column is
        * the tax, because that is the row order every receipt prints.
@@ -2149,7 +2194,15 @@
      * price. A total already larger than subtotal plus tax includes something
      * the block cannot see, and a tip is exactly that.
      */
-    if (taxInfo.columnTotal != null && (total === null || taxInfo.columnTotal > total)) {
+    /*
+     * On a refund, by magnitude, keeping the minus. The column reads magnitudes
+     * (its figures arrive without the trailing minus), so comparing them with a
+     * negative total "raised" -$107.25 to a $107.25 purchase, money flowing the
+     * wrong way (r59). The same rule as a purchase, on the size of the figure.
+     */
+    if (taxInfo.columnTotal != null && total !== null && total < 0) {
+      if (taxInfo.columnTotal > -total) total = -taxInfo.columnTotal;
+    } else if (taxInfo.columnTotal != null && (total === null || taxInfo.columnTotal > total)) {
       total = taxInfo.columnTotal;
     }
     total = repairColumnTotal(lines, total, taxInfo.subtotal, taxInfo.tax);

@@ -220,9 +220,9 @@ what blocks what, not by size.
 - [x] **Cash sale in a column layout reads the cash tendered as the total**
       ($60.00 for $55.87). Registers printing "CASH TEND" never reached the cash
       proof. Fixed in js r55 with the bench's own Vision text as the fixture
-- [ ] **AutoZone refunds lose their sales tax.** Three GET lines print
-      (-4.64, -0.62, -0.62) and the parser reads none, so the corpus never
-      pinned refund tax. Found by the self-check (D-115). Pin it, then fix
+- [x] **AutoZone refunds lose their sales tax** (D-120, js r60): the column of
+      GET lines is summed when it proves itself, and a column refund keeps its
+      minus. Pinned: $1.88 and $5.88 on the three returns
 - [ ] **Keep Vision's positions** (D-114): `mobile/modules/receipt-ocr`, built
       and compiling (r55, not yet called). Our own module in `mobile/modules/`,
       shipped switched off in a build, switched on over the air after a phone

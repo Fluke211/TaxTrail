@@ -2256,6 +2256,31 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
   check(name, got != null && Math.abs(got - want) < 0.005, got);
 });
 
+// ---------------------------------------------------------------- column refunds and several tax lines (r59)
+// AutoZone's refunds print SUBTOTAL, three GET lines and TOTAL as a column, with
+// the figures after and no TAX TOTAL; the parser recorded no sales tax on any
+// of them (ROADMAP, found by the self-check). The three corpus receipts pin it;
+// these pin the shapes around it.
+{
+  const col = (rows) => C.parseReceipt(rows.join('\n'));
+  const a = col(['STORE', 'RETURN A', 'SUBTOTAL', 'TAX', 'TOTAL', '100.00-', '7.25-', '107.25-']);
+  check('a column refund stays a refund (it used to come back as a $107.25 purchase)',
+    a.total === -107.25 && a.taxTotal === 7.25, `${a.total} ${a.taxTotal}`);
+  const b = col(['AUTOZONE', 'ALTERNATOR', 'SUBTOTAL', 'GET @3.710', 'GET @0.500', 'GET @0.500', 'TOTAL', 'PayPal',
+    '124.99', '124.99', '4.64', '0.62', '0.62', '130.87', '130.87']);
+  check('three tax lines in a column, no TAX TOTAL: the tax is their sum, both 0.62s counted',
+    b.taxTotal === 5.88 && b.total === 130.87 && b.subtotal === 124.99, `${b.total} ${b.subtotal} ${b.taxTotal}`);
+  const c = col(['AUTOZONE', 'CORE', 'SUBTOTAL', 'GET @3.710', 'GET', '@0.500', 'GET', '@0.500', 'TOTAL', 'PayPal',
+    '40.00', '1.48', '0.20', '0.20', '41.88', '41.88']);
+  check('a rate printed on its own line is not a row', c.taxTotal === 1.88, c.taxTotal);
+  const d = col(['STORE', 'ITEM', 'SUBTOTAL', 'STATE TAX', 'COUNTY TAX', 'TOTAL TAX', 'TOTAL', '100.00', '6.00', '1.25', '7.25', '107.25']);
+  check('a printed TOTAL TAX in the column still wins', d.taxTotal === 7.25, d.taxTotal);
+  const e = col(['STORE', 'ITEM', 'SUBTOTAL', 'STATE TAX', 'COUNTY TAX', 'TOTAL', '100.00', '6.00', '1.25', '110.00']);
+  check('several tax lines that do not add up to the total are not summed', e.taxTotal !== 7.25, e.taxTotal);
+  const f = col(['STORE', 'A 100.00', 'SUBTOTAL 100.00', 'SALES TAX 7.25', 'TOTAL 107.25', 'VISA 107.25']);
+  check('a purchase on one line each is untouched', f.total === 107.25 && f.taxTotal === 7.25);
+}
+
 // ---------------------------------------------------------------- rateAtSave (r58 review)
 // Save with the rate box still open. Opening it fills in the receipt's own
 // rate; untouched, that must not become a rate "entered by you" and be learned
