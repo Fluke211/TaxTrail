@@ -6692,9 +6692,17 @@ Summary read "All receipts · 6 receipts."
   against about 658).
 - **The preview squeezed a scrolling selector** that iOS would not.
 
-**Not yet:** the modals (paywall fallback, feedback composer, category picker,
-lock screen) still use cards, so the light page colour stays its cool grey
-(D-113).
+**r59, the pop-ups, 2026-12-10**, at Tyler's "styles first": the category
+picker (grouped by the classifier's own seven groups), the feedback composer,
+the fallback paywall (its 3.1.2 disclosure and links unchanged), the lock
+screen, the tax-rate box and the header badge, plus one sheet header that reads
+the notch from the safe area where five sheets guessed it (review item 13).
+The browser preview renders all four sheets.
+
+**Left open on purpose: the light page colour.** D-113 planned to move it to
+the canvas's warm off-white once the last card was gone, and the cards are
+gone. But it is a change of look for every light-mode screen, not a fix, and
+Tyler uses dark mode; it waits for him to see it.
 
 ## D-118
 

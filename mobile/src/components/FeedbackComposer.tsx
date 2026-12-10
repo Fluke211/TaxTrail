@@ -17,6 +17,7 @@ import Icon from './Icon';
 import * as FileSystem from 'expo-file-system/legacy';
 import { resolveImage } from '../lib/images';
 import { styled, useTheme, type Palette } from '../lib/theme';
+import { Footnote, LedgerButton, LedgerSection, LedgerSheetHeader, LedgerSwitchRow } from './Ledger';
 import type { Receipt } from '../lib/db';
 import { writeDiagnosticsFile } from '../lib/exportShare';
 import { versionStamp } from '../lib/version';
@@ -61,23 +62,12 @@ export function isFeedbackAvailable(): boolean {
  * keystroke, so both checkbox rows were being torn down and rebuilt per
  * character typed.
  */
-function Check({ on, onToggle, label, detail, T, s }: {
+/* An attachment: the system switch, as everywhere else in the app (D-113). */
+function Check({ on, onToggle, label, detail }: {
   on: boolean; onToggle: () => void; label: string; detail: string;
-  T: Palette; s: ReturnType<typeof makeStyles>;
+  T?: Palette; s?: unknown;
 }) {
-  return (
-    <Pressable style={s.check} onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-      <Icon
-        name={on ? 'checkbox' : 'square-outline'}
-        size={22}
-        color={on ? T.accent : T.muted2}
-      />
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: T.text, fontSize: T.fs.body }}>{label}</Text>
-        <Text style={s.detail}>{detail}</Text>
-      </View>
-    </Pressable>
-  );
+  return <LedgerSwitchRow label={label} sub={detail} value={on} onValueChange={onToggle} />;
 }
 
 export default function FeedbackComposer({ visible, receipts, kind, onClose }: {
@@ -195,86 +185,68 @@ export default function FeedbackComposer({ visible, receipts, kind, onClose }: {
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <ScrollView style={s.sheet} contentContainerStyle={{ padding: 16, paddingTop: 60, paddingBottom: 60 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={s.title}>
-            {kind === 'scan' ? 'Report a scanning problem' : 'Send feedback'}
-          </Text>
-          <Pressable onPress={onClose} style={{ padding: 8 }}>
-            <Text style={{ color: T.muted, fontSize: 24 }}>✕</Text>
-          </Pressable>
-        </View>
+      <View style={s.sheet}>
+        <LedgerSheetHeader
+          title={kind === 'scan' ? 'Report a scanning problem' : 'Send feedback'}
+          actionLabel="Cancel" onAction={onClose} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }}
+          keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <Text style={s.label}>MESSAGE</Text>
+          <TextInput
+            style={s.input}
+            multiline
+            value={message}
+            onChangeText={setMessage}
+            placeholder={kind === 'scan'
+              ? 'What did it get wrong, and what should it have been?'
+              : 'What would you like to tell us?'}
+            placeholderTextColor={T.muted2}
+            accessibilityLabel="Message"
+          />
 
-        <Text style={s.label}>MESSAGE</Text>
-        <TextInput
-          style={s.input}
-          multiline
-          value={message}
-          onChangeText={setMessage}
-          placeholder={kind === 'scan'
-            ? 'What did it get wrong, and what should it have been?'
-            : 'What would you like to tell us?'}
-          placeholderTextColor={T.muted2}
-        />
+          <LedgerSection title="Attach (optional)">
+            <Check
+              on={withDiagnostics}
+              onToggle={() => setWithDiagnostics(!withDiagnostics)}
+              label={F.ATTACHMENT_LABELS.diagnostics}
+              detail={`The text the scanner read from your ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}, and what it made of it. This is what makes a parsing bug fixable. It includes merchant names and amounts.`}
+            />
+            <Check
+              on={withImages}
+              onToggle={() => setWithImages(!withImages)}
+              label={F.ATTACHMENT_LABELS.images}
+              detail={`${imageCount} photo${imageCount === 1 ? '' : 's'}. Only useful for a scanning problem. The picture usually shows why a receipt read badly when the text alone does not.`}
+            />
+          </LedgerSection>
 
-        <Text style={s.label}>ATTACH (OPTIONAL)</Text>
-        <Check
-          T={T} s={s}
-          on={withDiagnostics}
-          onToggle={() => setWithDiagnostics(!withDiagnostics)}
-          label={F.ATTACHMENT_LABELS.diagnostics}
-          detail={`The text the scanner read from your ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}, and what it made of it. This is what makes a parsing bug fixable. It includes merchant names and amounts.`}
-        />
-        <Check
-          T={T} s={s}
-          on={withImages}
-          onToggle={() => setWithImages(!withImages)}
-          label={F.ATTACHMENT_LABELS.images}
-          detail={`${imageCount} photo${imageCount === 1 ? '' : 's'}. Only useful for a scanning problem. The picture usually shows why a receipt read badly when the text alone does not.`}
-        />
+          {/*
+            Stated plainly, because the label depends on it being true. See D-059
+            and Apple's optional-disclosure criteria.
+          */}
+          <Footnote>
+            Nothing is attached unless you switch it on, and nothing is sent until you
+            tap Send in the Mail app, where you will see your own address, the
+            message, and every attachment. TaxTrail has no servers and uploads
+            nothing on its own.
+          </Footnote>
 
-        {/*
-          Stated plainly, because the label depends on it being true. See D-059
-          and Apple's optional-disclosure criteria.
-        */}
-        <Text style={s.privacy}>
-          Nothing is attached unless you tick it, and nothing is sent until you
-          tap Send in the Mail app, where you will see your own address, the
-          message, and every attachment. TaxTrail has no servers and uploads
-          nothing on its own.
-        </Text>
-
-        <Pressable
-          style={[s.primary, (sending || !message.trim()) && { opacity: 0.5 }]}
-          disabled={sending || !message.trim()}
-          onPress={send}
-        >
-          {sending
-            ? <ActivityIndicator color="#fff" />
-            : <Text style={{ color: '#fff', fontWeight: '700', fontSize: T.fs.body }}>Continue to Mail</Text>}
-        </Pressable>
-      </ScrollView>
+          <LedgerButton
+            label={sending ? 'Opening Mail…' : 'Continue to Mail'}
+            disabled={sending || !message.trim()}
+            onPress={send}
+            style={{ marginTop: 22 }}
+          />
+        </ScrollView>
+      </View>
     </Modal>
   );
 }
 
 const makeStyles = styled((T) => ({
   sheet: { flex: 1, backgroundColor: T.bg },
-  title: { color: T.text, fontSize: 20, fontWeight: '700', flex: 1 },
-  label: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.6, marginTop: 18, marginBottom: 6, fontWeight: '600' },
+  label: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.8, marginTop: 22, marginBottom: 6, fontWeight: '700' },
   input: {
-    backgroundColor: T.card, borderColor: T.line, borderWidth: 1, borderRadius: 10,
+    backgroundColor: T.bg2, borderColor: T.line, borderWidth: 1,
     color: T.text, padding: 12, fontSize: T.fs.body, minHeight: 110, textAlignVertical: 'top',
-  },
-  check: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: T.card, borderColor: T.line, borderWidth: 1, borderRadius: 10,
-    padding: 12, marginBottom: 8,
-  },
-  detail: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 3 },
-  privacy: { color: T.muted, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 8 },
-  primary: {
-    backgroundColor: T.accent, borderRadius: T.radius, padding: 15,
-    alignItems: 'center', marginTop: 20,
   },
 }));

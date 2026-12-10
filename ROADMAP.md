@@ -519,9 +519,8 @@ section's text and detail to collapse.
 
 ~~**Redesign, in the direction Tyler picks**~~ (`docs/DESIGN_REVIEW_2026-11.md`).
 **Screens done**: Settings and the receipt editor in r54 (D-113), Capture,
-Summary and Receipts in r58 (D-119). Left: the modals (paywall fallback,
-feedback composer, category picker, lock screen), and then the light page
-colour, which waits on the last card.
+Summary and Receipts in r58, the pop-ups in r59 (D-119). Left: the light
+page colour, warm off-white on the canvas, which is Tyler's call to see first.
 
 ~~**Per-receipt tax-rate override.**~~ **Done in r52** (D-112). The review
 screen's tax rate has a Change link; a typed rate is used for the receipt and
