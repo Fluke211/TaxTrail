@@ -864,6 +864,27 @@ nothing and promises nothing.
 
 ---
 
+## Resubmit after a rejection
+
+`step: asc-resubmit`, in two runs. **Free.**
+
+1. Empty `confirm_resubmit`: a read-only plan. It prints the version's state
+   and attached build, whether the wanted build is valid and unexpired, the
+   notes' length now and to set, and the submission's items with the rejected
+   one counted.
+2. `confirm_resubmit` = `RESUBMIT`: attaches the build, sets the review notes
+   from `docs/app-review-notes.txt`, marks the rejected item resolved and
+   resubmits the same submission. It stops at the first refusal and prints
+   Apple's own error.
+
+The build and version are `WANT_BUILD` and `WANT_VERSION` in the step. Edit
+the notes file first: App Review messages cannot be answered through the API,
+so anything Apple must read goes in the notes, 4,000 characters at most. The
+step never cancels a submission, because first-time in-app purchases ride in
+it (D-110). Afterwards, `step: asc-review` confirms the state.
+
+---
+
 ## Add an outside tester to TestFlight (family and friends)
 
 **Cost: nothing**, one Beta App Review per new build version (usually under a

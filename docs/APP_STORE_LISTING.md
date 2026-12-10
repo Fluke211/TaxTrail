@@ -965,6 +965,15 @@ Submission" without a separate pass.
 
 ---
 
+## RESUBMITTED 2026-12-10 with build 8 (D-110)
+
+Done through the API at Tyler's request (`step: asc-resubmit`, RUNBOOK): build
+8 attached, the review notes replaced with `docs/app-review-notes.txt`, which
+is the notes block below plus the reply to the 2.1(b) rejection, and the same
+submission resubmitted with all three Pro products. WAITING_FOR_REVIEW from
+07:53 UTC. Release is still MANUAL. **`docs/app-review-notes.txt` is now the
+source of the notes**: edit it, not the block below, before any resubmission.
+
 ## REJECTED 2026-11-27 under 2.1(b): the reviewer could not buy (D-110)
 
 Rejected on **2.1(b) Performance: App Completeness**: "we were unable to make

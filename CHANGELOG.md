@@ -9,7 +9,9 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r58 (2026-12-08), built, NOT yet published
+## js r58 (2026-12-08), published 2026-12-10 (group `ffd8f572`)
+
+Published at Tyler's yes.
 
 **The redesign's last three screens: Capture, Receipts and Summary** (D-113,
 D-119). Tyler, on build 8: Settings "doesn't really match the other screens".
