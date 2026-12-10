@@ -429,8 +429,30 @@
    * as labelled candidates. Only the parenthesised form, with a figure inside,
    * so "TOTAL (TIP INCLUDED)" is still a total. Vision reads the "%" in these
    * lines as an "8" often enough ("258") that a test on "%" would miss them.
+   * It reads the T of "Total" as I, l or 1 too ("$6.18 (Iotal $40.50)",
+   * pos-toast-0020), so those spellings count.
    */
-  var TIP_GUIDE = /\(\s*(tip|total)\s*:?\s*\$?\s*\d/i;
+  var TIP_GUIDE = /\(\s*(t[il1]p|[t7il1|]otal)\s*:?\s*\$?\s*\d/i;
+  // ...unless the line is itself a TOTAL line: "TOTAL 43.40 (TIP 0.00)" prints
+  // the bill outside the parentheses, which a suggested tip never does.
+  function isTipGuide(line) {
+    return TIP_GUIDE.test(line) && !/\btotal\b/i.test(line.replace(/\([^)]*\)?/g, ' '));
+  }
+
+  /** The first line that prints a figure, preferring a charge to a credit; -1 if none. */
+  function firstPrinted(lines, value) {
+    var credit = -1;
+    for (var i = 0; i < lines.length; i++) {
+      var found = scanMoney(lines[i]);
+      for (var j = 0; j < found.length; j++) {
+        var v = normalizeAmount(found[j][1]);
+        if (v === null || Math.abs(v - value) >= 0.005) continue;
+        if (!isCredit(lines[i], found[j])) return i;
+        if (credit < 0) credit = i;
+      }
+    }
+    return credit;
+  }
 
   /** How many times a figure is printed anywhere on the receipt. */
   function timesPrinted(lines, value) {
@@ -459,13 +481,13 @@
     var credits = [];
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
-      if (TIP_GUIDE.test(line)) continue;
+      if (isTipGuide(line)) continue;
       var m = matchMoney(line);
       for (var h = 0; h < TOTAL_HINTS.length; h++) {
         if (TOTAL_HINTS[h].test(line) && !NOT_TOTAL.test(line) && !savingsLabelAbove(lines, i, !!m)) {
           // amount may be on this line or the next
           var amtLine = m ? line : (lines[i + 1] || '');
-          if (TIP_GUIDE.test(amtLine)) break;
+          if (isTipGuide(amtLine)) break;
           var m2 = matchMoney(amtLine);
           // Credits and discounts print as "6.30-" or "6.30-A". On an ordinary
           // receipt those are savings lines and must never win. On a refund
@@ -514,7 +536,7 @@
     var max = null;
     var creditMax = null;
     lines.forEach(function (line) {
-      if (TIP_GUIDE.test(line)) return;
+      if (isTipGuide(line)) return;
       scanMoney(line).forEach(function (m) {
         var v = normalizeAmount(m[1]);
         if (v === null || v <= 0 || v >= 1000000) return;
@@ -1770,6 +1792,13 @@
        */
       if (!grandTotal) continue;
       /*
+       * Not when the tax line prints its own figure ("Sales Tax $3.26", read as
+       * a label only because its words are long). That figure is the tax; the
+       * one before the total in the column is a gratuity or a discount, and the
+       * line loop below reads the right one (r61 review).
+       */
+      if (matchMoney(lines[i])) continue;
+      /*
        * The capped run first, unchanged, so any receipt this answered before
        * still gets the same answer. Only when that finds nothing does the
        * search widen to the amounts past the cap.
@@ -2268,7 +2297,15 @@
       total = colTip;
     } else if (taxInfo.columnTotal != null && totalDetail.from === 'max' && total === totalDetail.value
                && total > taxInfo.columnTotal
-               && timesPrinted(lines, taxInfo.columnTotal) >= 2 && timesPrinted(lines, total) < 2) {
+               && timesPrinted(lines, taxInfo.columnTotal) >= 2 && timesPrinted(lines, total) < 2
+               && (firstPrinted(lines, total) < firstPrinted(lines, taxInfo.columnTotal)
+                   || (/cash\s*(back|bk|out)|cashback/i.test(text)
+                       && timesPrinted(lines, Math.round((total - taxInfo.columnTotal) * 100) / 100) > 0))) {
+      /*
+       * And only when the guess is printed ABOVE the proof, where item prices
+       * are. A larger figure below the proven total is something added to it:
+       * a tip written in, a card surcharge, a deposit, cash back (r61 review).
+       */
       /*
        * LOWER as well, but only over the weakest guess. When no line labels the
        * total, the parser takes the largest figure on the receipt, and on a

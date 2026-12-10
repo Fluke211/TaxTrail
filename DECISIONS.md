@@ -6669,6 +6669,42 @@ from 289 to 292 totals and from 71 to 68 silent errors, with no false alarm.
 Tests: the three receipts exactly as Vision read them (red on r60), and guards
 for "TOTAL (TIP INCLUDED)" and tipped column slips.
 
+**The independent review broke the lowering, and three smaller things**, all
+fixed before merge:
+
+- **It removed a real charge printed below the total**: a tip and total
+  written in by hand, a card surcharge, a bottle deposit. The rule checked how
+  often each figure was printed and never where. Item prices, the case it was
+  for, sit ABOVE the totals block; what is added to a bill sits BELOW it. On
+  the reviewer's generator, correct totals with a written-in tip fell from
+  3,433 to 614 of 4,007, and with a surcharge from 2,038 to 10. Three of the
+  four shapes then read "adds up", so nothing warned. **The guess is lowered
+  now only when it is printed above the proven total's first charge print.**
+  Cash back is the one exception, when the excess is printed: there the
+  lowering was right, since cash handed over is not an expense.
+- **With the guides gone, a gratuity or a coupon became the tax** on Toast
+  slips whose tax line prints its own figure ("Sales Tax $3.26"): the column
+  step took the figure before the total. It now stands down when the tax line
+  carries its own amount.
+- **The self-check warned on right Toast totals**, reading "$2.97 (Total
+  $19.49)" as a larger total printed, on 1,435 generated slips and on r61's
+  own Vision fixture. It knows that guide form now.
+- **"TOTAL 43.40 (TIP 0.00)" was hidden as a guide.** A line that says total
+  outside its parentheses is a total line.
+
+**Checking the fix against the Vision bench found one more**, which the
+reviewer could not run: Vision read "(Total $40.50)" as "(Iotal $40.50)" on
+pos-toast-0020, so the guide was missed, and the old lowering had been
+correcting it by accident. The guide test, here and in the self-check, now
+accepts I, l and 1 for the T of "Total" and the i of "Tip". With that, the
+Vision bench scores exactly what r61 did before the review, and the two
+versions of the fix agree on all 128,000 generated receipts. Ten unit tests
+hold the review's inputs and that Vision reading, each red on 8fa3f79.
+
+**Still wrong, before and after:** a ticked Square box or circled Toast option
+is the bill, and only its parentheses print it. That needs a ticked box
+recognised, which is new work (ROADMAP).
+
 ## D-120
 
 **A column of tax lines is summed when it proves itself, and a refund keeps its

@@ -26,6 +26,13 @@ On Vision's reading: Square totals 17 to 29 of 30, Toast 18 to 30 of 30, the
 standard 300 from 289 to 292, and wrong figures saved with no warning from 71
 to 68, with no false alarm.
 
+**Reviewed before merge, and four faults fixed** (D-121): a tip or total written
+in below the slip, a card surcharge or a bottle deposit is no longer dropped; a
+Toast gratuity or coupon is no longer read as the sales tax; the check no
+longer warns on a right Toast total because of its suggested-tip lines; and
+"TOTAL 43.40 (TIP 0.00)" is read as the total. A tip guide that OCR misreads
+as "(Iotal $40.50)" is still recognised.
+
 ---
 
 ## js r60 (2026-12-10), built, NOT yet published

@@ -240,6 +240,10 @@ what blocks what, not by size.
       in `test:pos` and drawn by Vision; their two misreads fixed in js r61
 - [ ] **Grow the bench further**: curl and shadow, and the 192 CC0 receipts from Humans in
       the Loop
+- [ ] **A ticked tip option is the bill** (D-121): when the customer ticks a
+      Square box or circles a Toast option, the amount paid is printed only
+      inside that line's parentheses, so the pre-tip total is saved. Needs a
+      ticked box (`[X]`, a circled line) recognised first
 - [ ] **Parity test**: one receipt with nothing personal on it, phone text
       against the runner's reading of the same photo
 - [x] **Learn from corrections, per store** (D-117, js r57): remembers which

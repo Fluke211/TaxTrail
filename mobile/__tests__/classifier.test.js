@@ -2438,6 +2438,65 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
   const squarePaid = C.parseReceipt(['KONA COFFEE', 'Latte', 'Subtotal', 'Tax', 'Tip', 'Total', 'Visa 4242 (Chip)',
     '$10.00', '$10.00', '$0.47', '$2.00', '$12.47', '$12.47'].join('\n'));
   check('a tipped Square slip in column form keeps its after-tip total', squarePaid.total === 12.47, squarePaid.total);
+  // r61 review, finding 3: the self-check knew "(Tip: ...)" as a guide but not
+  // Toast's "$2.97 (Total $19.49)", so it warned on this right total.
+  const SCk = require('../src/lib/selfCheck.js');
+  const v6 = SCk.selfCheck(VISION['pos-toast-0006'].join('\n'),
+    { total: t6.total, subtotal: t6.subtotal, taxTotal: t6.taxTotal }, { rate: null });
+  check('Toast: no "larger total" warning from a suggested-tip guide on a right total',
+    !(v6.tier === 'check' && /larger total/i.test(v6.message || '')), `${v6.tier} ${v6.message}`);
+}
+
+// ---------------------------------------------------------------- r61 review
+// The review of r61's own changes. Each input is the review's, verbatim; each
+// failed on r61 as first committed (8fa3f79).
+{
+  const col = (rows) => C.parseReceipt(rows.join('\n'));
+  // 1. The lowering may only replace a guess printed ABOVE the proven total
+  //    (item prices). A larger figure below it was added to the bill.
+  const a1 = col(['THE GRILL', 'Server: Ann', 'BURGER', 'FRIES', 'Subtotal', 'Tax', 'Total', 'VISA ****1234',
+    '25.00', '1.18', '26.18', '26.18', 'Tip:', 'Total:', 'X Signature', '4.00', '30.18']);
+  check('r61 review 1: a tip and total written in below the slip are kept', a1.total === 30.18, a1.total);
+  const a2 = col(['THE GRILL', 'Server: Ann', 'Subtotal', 'Tax', 'Total', 'VISA ****1234',
+    '25.00', '1.18', '26.18', '26.18', 'CUSTOMER COPY', '30.18']);
+  check('r61 review 1: a total written in on its own is kept', a2.total === 30.18, a2.total);
+  const a3 = col(['HARBOR TAVERN', 'ITEM 1 28.62', 'ITEM 2 35.07', 'Subtotal', 'Tax', 'Total', 'Sale Amount',
+    'Surcharge 3%', 'Amount Charged', 'Amex ************2099', '63.69', '5.65', '69.34', '69.34', '2.08', '71.42']);
+  check('r61 review 1: a card surcharge after the total is kept', a3.total === 71.42 && a3.taxTotal === 5.65,
+    `${a3.total} ${a3.taxTotal}`);
+  const a4 = col(['ALOHA HARDWARE', 'ITEM 1 44.77', 'ITEM 2 27.09', 'ITEM 3 39.75', 'Subtotal', 'Tax', 'Total',
+    'Sale Amount', 'HI-5 Deposit', 'Balance Due', 'Amex ************2099', '111.61', '8.09', '119.70', '119.70',
+    '0.51', '120.21']);
+  check('r61 review 1: a bottle deposit after the total is kept', a4.total === 120.21, a4.total);
+  const a5 = col(['CITY MILL', 'ITEM 1 10.27', 'ITEM 2 42.21', 'Subtotal', 'Tax', 'Total', 'Cash Back', 'Debit',
+    'Purchase', '52.48', '2.47', '54.95', '20.00', '74.95', '54.95']);
+  check('r61 review 1: cash back is still taken off (the one larger figure below that is not the bill)',
+    a5.total === 54.95, a5.total);
+  // 2. A tax line that prints its own figure is the tax; the figure before the
+  //    total in the column is a gratuity or a coupon.
+  const c1 = col(['HARBOR TAVERN', '928 Kamehameha Hwy', 'Honolulu, HI 96736', 'Server: Sam', 'Table 7', '2 Mai Tai',
+    '1 Burger', 'Subtotal', 'Sales Tax                          $3.26', 'Gratuity 18%', 'Total',
+    'Amex ************2099', 'Auth code: 575910', 'Suggested Additional Tip', '3%', '5%', '7%', 'Powered by Toast',
+    'Check #132', '$20.08', '$24.91', '$44.99', '$8.10', '$56.35', '$56.35', '$1.69 (Total $58.04)',
+    '$2.82 (Total $59.17)', '$3.94 (Total $60.29)']);
+  check('r61 review 2: a Toast gratuity is not the sales tax', c1.total === 56.35 && c1.taxTotal === 3.26,
+    `${c1.total} ${c1.taxTotal}`);
+  const c2 = col(['THE PIG AND THE LADY', 'Server: Ana', '1 Garlic Shrimp', '1 Iced Tea', '1 Poke Bowl', '1 Mai Tai',
+    'Coupon', 'Subtotal                          $66.57', 'Sales Tax                          $5.91', 'Total',
+    'Amex ************9413', 'Suggested Tip', '18%', '20%', '22%', 'Powered by Toast', '$13.12', '$13.74', '$11.37',
+    '$20.55', '-$1.04', '$72.48', '$72.48', '$13.05 (Total $85.53)', '$14.50 (Total $86.98)', '$15.95 (Total $88.43)']);
+  check('r61 review 2: a Toast coupon is not the sales tax', c2.total === 72.48 && c2.taxTotal === 5.91,
+    `${c2.total} ${c2.taxTotal}`);
+  // 4. A line that is itself a TOTAL line is not a tip guide.
+  const b1 = col(['CAFE', 'LUNCH 40.00', 'TAX 3.40', 'TOTAL 43.40 (TIP 0.00)', 'THANK YOU']);
+  check('r61 review 4: "TOTAL 43.40 (TIP 0.00)" is the total', b1.total === 43.4, b1.total);
+  // Found by the Vision bench while checking the review's fix: Vision read
+  // "(Total $40.50)" as "(Iotal $40.50)", and with the lowering now limited to
+  // guesses above the proof, the guide became the bill. Exactly as Vision read
+  // the drawn pos-toast-0020 (synthetic, nothing personal).
+  const t20 = C.parseReceipt(["HARBOR TAVERN", "1846 Kapahulu Ave", "Kailua, HI 96818", "(808) 916-2195", "Server: Ana", "Table 4", "Ordered: 9/5/26 12:59", "AM", "1 Loco MOcO", "1 Garlic Shrimp", "Subtotal", "Tax", "(4.7128)", "Total", "Discover", "***", "Auth code: 225722", "Suggested Tip", "18%", "20%", "22%", "Powered by Toast", "****6204", "Check #272", "Guests 3", "$9.93", "$22.85", "$32.78", "$1.54", "$34.32", "$34.32", "$6.18 (Iotal $40.50)", "$6.86 (Total $41.18)", "$7.55 (Total $41.87)"].join('\n'));
+  check('r61 review: an OCR-garbled "(Iotal $40.50)" is still a tip guide, not the bill',
+    t20.total === 34.32 && t20.taxTotal === 1.54, `${t20.total} ${t20.taxTotal}`);
 }
 
 // ---------------------------------------------------------------- rateAtSave (r58 review)
