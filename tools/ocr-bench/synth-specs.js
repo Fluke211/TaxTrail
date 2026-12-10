@@ -9,7 +9,10 @@
  * So the noise is Vision's own, which is what D-041 said a text generator
  * could not supply, and the ground truth is still exact.
  *
- *   node tools/ocr-bench/synth-specs.js <count> <seed> > out/specs.json
+ *   node tools/ocr-bench/synth-specs.js <count> <seed> [posEach] > out/specs.json
+ *
+ * posEach adds that many receipts of each card-reader family (Square, Toast,
+ * Clover, mobile/scripts/synth-pos.js), drawn the same way.
  */
 'use strict';
 const path = require('path');
@@ -29,5 +32,16 @@ for (let i = 0; receipts.length < count; i++) {
     return m ? [m[1], m[2]] : [line, ''];
   });
   receipts.push({ name: rec.name, rows, expected: rec.expected, axes: rec.axes });
+}
+const posEach = parseInt(process.argv[4] || '0', 10);
+if (posEach > 0) {
+  const P = require(path.join(__dirname, '..', '..', 'mobile', 'scripts', 'synth-pos.js'));
+  for (const rec of P.generatePos(seed + 1, posEach)) {
+    const rows = rec.text.split('\n').map((line) => {
+      const m = line.match(/^(.*?\S)\s{2,}(\S.*)$/);
+      return m ? [m[1], m[2]] : [line, ''];
+    });
+    receipts.push({ name: rec.name, rows, expected: rec.expected, axes: rec.axes });
+  }
 }
 process.stdout.write(JSON.stringify({ seed, receipts }));

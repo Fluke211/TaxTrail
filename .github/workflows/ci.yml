@@ -85,6 +85,10 @@ jobs:
       - name: Synthetic corpus (no regressions)
         run: npm run test:synth
 
+      - name: Card-reader receipt shapes (Square, Toast, Clover) against their baseline
+        working-directory: mobile
+        run: npm run test:pos
+
       # A light theme is where colour choices stop being taste and become a
       # bug: '#fff' title text on a near-white background is invisible, which
       # is what the fallback paywall shipped with until this ran. Ratcheted

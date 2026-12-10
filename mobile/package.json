@@ -11,6 +11,7 @@
     "test:score": "node scripts/score-classifier.js",
     "test:pins": "node scripts/check-expo-pins.js",
     "test:synth": "node scripts/score-synthetic.js",
+    "test:pos": "node scripts/score-pos.js",
     "test:contrast": "node scripts/check-contrast.js",
     "test:ota": "node scripts/check-ota-safety.js",
     "test:perms": "node scripts/check-permissions.js",
@@ -19,7 +20,7 @@
     "test:type": "node scripts/check-type-scale.js",
     "test:publishable": "node scripts/check-publishable.js",
     "test:cats": "node scripts/check-category-count.js",
-  "test:corpus": "node scripts/check-corpus.js"
+    "test:corpus": "node scripts/check-corpus.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

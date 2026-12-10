@@ -40,8 +40,7 @@ const corpus = fs.readdirSync(DIR).filter((f) => f.endsWith('.txt'))
   });
 
 // The one corpus receipt with no total at all. (Three AutoZone refunds whose
-// GET the parser misses used to be here too; that miss is in ROADMAP, and the
-// self-check no longer guesses at a column of credits.)
+// GET the parser missed used to be here too; r59 reads it.)
 const KNOWN_LOUD = ['autozone-2026-09-13-20.txt'];
 
 // Rates a phone could plausibly hold for a receipt: none, Honolulu's, a

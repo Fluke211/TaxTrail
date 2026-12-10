@@ -535,6 +535,17 @@ regresses to an older update: `LauncherSelectionPolicyFilterAware` picks the
 matching-runtime update with the newest `commitTime`, and a fresh build's
 embedded bundle is newer than anything published before it.
 
+## Card-reader receipt shapes (Square, Toast, Clover)
+
+`npm run test:pos` (free, a second) scores the parser on clean text in those
+shapes, per family and per trap, and fails only below `pos-baseline.json`. If a
+change improves it on purpose, run `node scripts/score-pos.js --update-baseline`
+and commit the new baseline with the change. The OCR bench draws 30 of each
+with Vision on every parser change and reports them apart from the standard
+300 (`synth-specs.js <count> <seed> <posEach>`).
+
+---
+
 ## See a layout change before it ships
 
 There is no iOS simulator in a cloud session. To look at a screen anyway:

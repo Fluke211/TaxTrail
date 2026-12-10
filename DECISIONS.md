@@ -6630,6 +6630,141 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-121
+
+**Square, Toast and Clover shapes in the bench, and what they found**
+(2026-12-10)
+
+The ROADMAP's "grow the bench further", the card-reader part. A generator of
+its own (`mobile/scripts/synth-pos.js`), so the synthetic corpus and its
+baseline do not shift. Square's suggested-tip line is its published format,
+"18% (Tip: $8.82, Total: $62.17)"; Toast's "Suggested Tip" block, and "Suggested
+Additional Tip" at 3/5/7% after a gratuity, follow its support docs; Clover's
+layout is the common one, as no published sample was found. The traps are
+those tip guides, dollar signs, a rate in the tax label, a gratuity charge,
+discounts, and paid slips where the bill is the after-tip figure.
+
+- **Clean text: 100%** on 1,200 receipts, every field. `npm run test:pos`
+  ratchets it per family and per trap, in CI.
+- **Read by Vision** (30 of each, the OCR bench): Clover 30 of 30 on every
+  field. Square and Toast totals only 17 and 18 of 30 on today's text, 27 of
+  the misses silent, and 29 and 30 of 30 on lines rebuilt from positions.
+
+Two causes, both fixed in js r61:
+
+- **Suggested-tip lines were totals.** The "largest figure" fallback read
+  Square's 25% line, and Toast's "(Total $20.15)" lines were labelled
+  candidates. A line with a parenthesised "(Tip: $" or "(Total $" is never a
+  total now. Not a test on "%": Vision reads "25%" as "258".
+- **The largest-figure guess beat a proof.** With no line labelling the total,
+  the parser takes the largest figure, which on a discounted check is an item
+  price, and the column block's proven total was only ever allowed to raise
+  it. Now the proven total also LOWERS that guess, but only that one, and only
+  when the receipt prints the proven total twice (total and card charge) and
+  the guess once. A labelled total, a cash balance and a tip already added are
+  never lowered, which keeps the pre-tip restaurant case D-096 guards.
+
+After: Square 29 and Toast 30 of 30 totals on today's text; the standard 300
+from 289 to 292 totals and from 71 to 68 silent errors, with no false alarm.
+Tests: the three receipts exactly as Vision read them (red on r60), and guards
+for "TOTAL (TIP INCLUDED)" and tipped column slips.
+
+**The independent review broke the lowering, and three smaller things**, all
+fixed before merge:
+
+- **It removed a real charge printed below the total**: a tip and total
+  written in by hand, a card surcharge, a bottle deposit. The rule checked how
+  often each figure was printed and never where. Item prices, the case it was
+  for, sit ABOVE the totals block; what is added to a bill sits BELOW it. On
+  the reviewer's generator, correct totals with a written-in tip fell from
+  3,433 to 614 of 4,007, and with a surcharge from 2,038 to 10. Three of the
+  four shapes then read "adds up", so nothing warned. **The guess is lowered
+  now only when it is printed above the proven total's first charge print.**
+  Cash back is the one exception, when the excess is printed: there the
+  lowering was right, since cash handed over is not an expense.
+- **With the guides gone, a gratuity or a coupon became the tax** on Toast
+  slips whose tax line prints its own figure ("Sales Tax $3.26"): the column
+  step took the figure before the total. It now stands down when the tax line
+  carries its own amount.
+- **The self-check warned on right Toast totals**, reading "$2.97 (Total
+  $19.49)" as a larger total printed, on 1,435 generated slips and on r61's
+  own Vision fixture. It knows that guide form now.
+- **"TOTAL 43.40 (TIP 0.00)" was hidden as a guide.** A line that says total
+  outside its parentheses is a total line.
+
+**Checking the fix against the Vision bench found one more**, which the
+reviewer could not run: Vision read "(Total $40.50)" as "(Iotal $40.50)" on
+pos-toast-0020, so the guide was missed, and the old lowering had been
+correcting it by accident. The guide test, here and in the self-check, now
+accepts I, l and 1 for the T of "Total" and the i of "Tip". With that, the
+Vision bench scores exactly what r61 did before the review, and the two
+versions of the fix agree on all 128,000 generated receipts. Ten unit tests
+hold the review's inputs and that Vision reading, each red on 8fa3f79.
+
+**Still wrong, before and after:** a ticked Square box or circled Toast option
+is the bill, and only its parentheses print it. That needs a ticked box
+recognised, which is new work (ROADMAP).
+
+## D-120
+
+**A column of tax lines is summed when it proves itself, and a refund keeps its
+sign** (2026-12-10)
+
+The ROADMAP item "AutoZone refunds lose their sales tax", found by the
+self-check (D-115). Three AutoZone returns print SUBTOTAL, three GET lines
+(state 3.71% and two 0.5% surcharges) and TOTAL as a column of labels, then the
+figures, and no tax total. The column reader looks for one tax value that
+closes `subtotal + tax = total`, so it found nothing, and every return recorded
+no tax. The figures were never the obstacle: they arrive without their trailing
+minus, as magnitudes.
+
+- **The sum, in column form** (D-116 did it for lines printed one by one).
+  With two or more tax labels between SUBTOTAL and TOTAL and no tax-total
+  label, the tax is the sum of the values at those positions, taken only when
+  subtotal plus that sum is exactly the total. Equal amounts on two GET lines
+  count twice here, because they are two rows, not a slip printed twice. A line
+  that is only a rate ("@0.500", OCR's "00.500") is an annotation, not a row,
+  and is left out of the alignment.
+- **A refund keeps its minus.** Because the column reads magnitudes, its
+  "raise the total" override compared $107.25 with -$107.25 and replaced the
+  refund with a purchase. It was hidden on AutoZone only because their column
+  never resolved. On a refund the override now works on the size of the
+  figure and keeps the sign.
+
+Corpus pins: the three returns now expect $1.88 and $5.88, red on the old
+parser. Six unit tests hold the shapes around it. Synthetic suite: no
+regressions.
+
+**An independent review before the merge broke four parts of it** (D-094's
+rule, again earning its keep). The synthetic suite had said "no regressions",
+but it prints no labels-then-figures layouts, so it never reached the new code.
+The reviewer's own column generators did. Fixed in the same PR, before r60 or
+r61 was published:
+
+- **Purchases were saved as refunds.** `extractTotal` returns a negative figure
+  whenever a credit ("TOTAL COUPONS 2.00-", Costco's "3.00-" instant savings,
+  an exchange's returned item) sits near the total label, and the new branch
+  read any negative as a refund. About 3,000 of 20,000 generated purchases and
+  net-positive exchanges flipped. The self-check flagged them, but the saved
+  figure was wrong. **The minus is kept now only when the receipt prints the
+  column's own total or subtotal with a minus**; otherwise the old rule stands.
+- **The item prices could be read as the totals block.** When one tax figure
+  is garbled, the true window fails and the backward scan reached the items,
+  where "the items sum to the subtotal" closes the equation (D-096's trap). A
+  window is now refused when a later figure could be its own total (no more
+  than 13% above it), except where a tip row follows TOTAL.
+- **Labels that only mention tax were summed as tax**: a checkout bag tax, a
+  "Svc Fee (Non-Tax)", a "Tip (pre-tax)". In Chicago the bag tax also vetoed
+  the printed 10.25%, so the city's rate stopped being learned. The walk now
+  applies D-116's `TAX_QUALIFIER` and the taxable/FSA skip.
+- **The tip dropped off two-tax column restaurant slips**, because the column
+  total replaced the paid total before the tip was added to it. The column
+  total is tip-adjusted first now.
+
+All eight of the review's inputs are unit tests, each red on r60 and r61. The
+fix changes nothing else: synthetic, card-reader, corpus, and the last Vision
+bench run all score identically before and after it.
+
 ## D-119
 
 **The redesign's last three screens, Summary's totals follow the range, and a

@@ -31,6 +31,10 @@ const tally = {
   addsUpWrong: 0, addsUpRight: 0,
 };
 const silent = [], falseAlarms = [], addsUpLeaks = [];
+// Card-reader shapes (synth-pos.js), kept out of the tallies above so those stay
+// comparable with every earlier run (D-116), and reported per family below.
+const posTally = {};
+const posSilent = [];
 
 function score(text, want, t, split) {
   const p = C.parseReceipt(text);
@@ -46,6 +50,28 @@ function score(text, want, t, split) {
 for (const r of read) {
   const spec = byName.get(r.name);
   if (!spec) continue;
+  if (r.name.startsWith('pos-')) {
+    const fam = spec.axes.family;
+    const t = posTally[fam] = posTally[fam] || { n: 0, today: { total: 0, tax: 0, subtotal: 0 }, rows: { total: 0, tax: 0, subtotal: 0 }, warned: 0, silent: 0 };
+    t.n++;
+    const want = spec.expected;
+    const tText = r.fragments.map((f) => f.text).join('\n');
+    const rText = rebuildLines(r.fragments, r.width, r.height).lines.join('\n');
+    for (const [txt, bag] of [[tText, t.today], [rText, t.rows]]) {
+      const p = C.parseReceipt(txt);
+      if (near(p.total, want.total)) bag.total++;
+      if (near(p.taxTotal, want.taxTotal)) bag.tax++;
+      if (near(p.subtotal, want.subtotal)) bag.subtotal++;
+    }
+    const p = C.parseReceipt(tText);
+    const wrong = !near(p.total, want.total) || !near(p.taxTotal, want.taxTotal);
+    if (wrong) {
+      const v = SC.selfCheck(tText, { total: p.total, subtotal: p.subtotal, taxTotal: p.taxTotal });
+      if (v.tier === 'check') t.warned++;
+      else { t.silent++; posSilent.push(`${r.name}: read ${p.total}/${p.taxTotal}, true ${want.total}/${want.taxTotal}`); }
+    }
+    continue;
+  }
   tally.n++;
   const want = { ...spec.expected };
   /*
@@ -94,5 +120,18 @@ console.log(`  right figure, quiet           ${tally.shown.rightQuiet}`);
 console.log(`\nInternal "adds up" (not shown): ${tally.addsUpRight} right, ${tally.addsUpWrong} WRONG`);
 const show = (title, list) => { if (list.length) { console.log(`\n${title} (${list.length}, first 15):`); list.slice(0, 15).forEach((l) => console.log('  ' + l)); } };
 show('Wrong with no warning', silent);
+const fams = Object.keys(posTally);
+if (fams.length) {
+  console.log('\nCard-reader shapes (Square, Toast, Clover), read by Vision');
+  console.log('  family     field      today\'s text           rebuilt lines');
+  for (const f of fams) {
+    const t = posTally[f];
+    for (const k of ['total', 'tax', 'subtotal']) {
+      console.log(`  ${f.padEnd(9)}  ${k.padEnd(9)}  ${pct(t.today[k], t.n).padEnd(22)} ${pct(t.rows[k], t.n)}`);
+    }
+    console.log(`  ${f.padEnd(9)}  wrong on today's text: ${t.warned} warned, ${t.silent} with no warning`);
+  }
+  show('Card-reader receipts wrong with no warning', posSilent);
+}
 show('False alarms', falseAlarms);
 show('"Adds up" on a wrong figure', addsUpLeaks);

@@ -9,6 +9,51 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r61 (2026-12-10), built, NOT yet published
+
+**Square and Toast receipts read right** (D-121). The OCR bench now draws
+receipts in the shapes Square, Toast and Clover print, and Apple Vision's
+reading of them showed two ways the total went wrong:
+
+- **A suggested tip was taken as the bill.** Square prints "18% (Tip: $8.82,
+  Total: $62.17)" and Toast "$3.63 (Total $20.15)"; the parser took the
+  biggest of those. Now they are never the total.
+- **An item price was taken as the bill on a discounted check**, when no line
+  labelled the total. Now the total the receipt proves (subtotal plus tax),
+  printed again as the card charge, wins over that guess.
+
+On Vision's reading: Square totals 17 to 29 of 30, Toast 18 to 30 of 30, the
+standard 300 from 289 to 292, and wrong figures saved with no warning from 71
+to 68, with no false alarm.
+
+**Reviewed before merge, and four faults fixed** (D-121): a tip or total written
+in below the slip, a card surcharge or a bottle deposit is no longer dropped; a
+Toast gratuity or coupon is no longer read as the sales tax; the check no
+longer warns on a right Toast total because of its suggested-tip lines; and
+"TOTAL 43.40 (TIP 0.00)" is read as the total. A tip guide that OCR misreads
+as "(Iotal $40.50)" is still recognised.
+
+---
+
+## js r60 (2026-12-10), built, NOT yet published
+
+- **AutoZone refunds keep their sales tax** (D-120). A return printed as a
+  column, with three GET lines and no tax total, recorded no tax at all, so
+  the money given back carried none of the tax it reversed: $1.88 and $5.88
+  on the three in the corpus. The tax lines are now added up, but only when
+  subtotal plus their sum is exactly the total printed.
+- **Fixed: a refund laid out as a column could be saved as a purchase.** The
+  column's figures arrive without their minus, and a -$107.25 return came back
+  as a $107.25 purchase. A refund keeps its minus now, when the receipt prints
+  its total with one.
+- **Reviewed before merge, and four faults fixed** (D-120): a coupon or
+  instant-savings line near TOTAL no longer turns a purchase into a refund; a
+  garbled tax figure no longer lets item prices pass for the totals block; a
+  bag tax, a non-tax fee or a pre-tax tip is no longer added into sales tax;
+  and a two-tax restaurant slip keeps its tip.
+
+---
+
 ## js r59 (2026-12-10), built, NOT yet published
 
 **The redesign reaches the pop-ups** (D-119). After r58 the screens matched

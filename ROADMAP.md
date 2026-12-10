@@ -220,9 +220,9 @@ what blocks what, not by size.
 - [x] **Cash sale in a column layout reads the cash tendered as the total**
       ($60.00 for $55.87). Registers printing "CASH TEND" never reached the cash
       proof. Fixed in js r55 with the bench's own Vision text as the fixture
-- [ ] **AutoZone refunds lose their sales tax.** Three GET lines print
-      (-4.64, -0.62, -0.62) and the parser reads none, so the corpus never
-      pinned refund tax. Found by the self-check (D-115). Pin it, then fix
+- [x] **AutoZone refunds lose their sales tax** (D-120, js r60): the column of
+      GET lines is summed when it proves itself, and a column refund keeps its
+      minus. Pinned: $1.88 and $5.88 on the three returns
 - [ ] **Keep Vision's positions** (D-114): `mobile/modules/receipt-ocr`, built
       and compiling (r55, not yet called). Our own module in `mobile/modules/`,
       shipped switched off in a build, switched on over the air after a phone
@@ -236,9 +236,14 @@ what blocks what, not by size.
       prints and the receipt prints subtotal plus the sum. Bench: 0 to 47 of 55
       on rebuilt lines; on today's text the labels print apart from their
       figures, which the positions path fixes
-- [ ] **Grow the bench further**: point-of-sale template families (Toast,
-      Clover, Square), curl and shadow, and the 192 CC0 receipts from Humans in
+- [x] **Card-reader shapes in the bench** (D-121): Square, Toast and Clover,
+      in `test:pos` and drawn by Vision; their two misreads fixed in js r61
+- [ ] **Grow the bench further**: curl and shadow, and the 192 CC0 receipts from Humans in
       the Loop
+- [ ] **A ticked tip option is the bill** (D-121): when the customer ticks a
+      Square box or circles a Toast option, the amount paid is printed only
+      inside that line's parentheses, so the pre-tip total is saved. Needs a
+      ticked box (`[X]`, a circled line) recognised first
 - [ ] **Parity test**: one receipt with nothing personal on it, phone text
       against the runner's reading of the same photo
 - [x] **Learn from corrections, per store** (D-117, js r57): remembers which
