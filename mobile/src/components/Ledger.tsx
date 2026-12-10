@@ -13,6 +13,7 @@
  */
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, styled, useTheme } from '../lib/theme';
 import Icon from './Icon';
 
@@ -233,6 +234,30 @@ export function LedgerButton({ label, onPress, kind = 'primary', disabled, style
   );
 }
 
+/*
+ * The top of a full-screen sheet (category picker, feedback, the receipt
+ * editor): a title and its one way out, over a rule in ink. The notch is read
+ * from the safe area, not guessed: five sheets used to pad it by hand, 54 to
+ * 64 points, and none of them was right on every phone
+ * (DESIGN_REVIEW_2026-11, item 13).
+ */
+export function LedgerSheetHeader({ title, actionLabel, onAction, left }: {
+  title: string; actionLabel: string; onAction: () => void; left?: React.ReactNode;
+}) {
+  const T = useTheme();
+  const s = makeStyles(T);
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[s.sheetHeader, { paddingTop: insets.top + 8 }]}>
+      {left}
+      <Text style={s.sheetTitle} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+      <Pressable onPress={onAction} hitSlop={12} style={s.sheetAction} accessibilityRole="button">
+        <Text style={s.sheetActionText}>{actionLabel}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 /** One or two lines under a section. Anything longer belongs behind a link. */
 export function Footnote({ children }: { children: React.ReactNode }) {
   const T = useTheme();
@@ -270,6 +295,13 @@ const makeStyles = styled((T) => ({
   buttonText: { fontSize: T.fs.lg, fontWeight: '700' },
   segText: { color: T.muted, fontSize: T.fs.md },
   foot: { color: T.muted2, fontSize: T.fs.sm, lineHeight: T.lh.sm, marginTop: 8 },
+  sheetHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 10,
+    borderBottomWidth: 1, borderBottomColor: T.text, backgroundColor: T.bg,
+  },
+  sheetTitle: { flex: 1, color: T.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+  sheetAction: { minHeight: 44, justifyContent: 'center' },
+  sheetActionText: { color: T.accent, fontSize: T.fs.lg, fontWeight: '600' },
   fieldInput: {
     fontFamily: MONO, fontSize: T.fs.body, color: T.text, textAlign: 'right',
     minWidth: 140, paddingVertical: 8, paddingHorizontal: 0,

@@ -9,9 +9,10 @@
  * them.
  */
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Icon from './Icon';
 import { styled, useTheme } from '../lib/theme';
+import { LedgerButton } from './Ledger';
 
 export function LockScreen({ onUnlock, busy }: { onUnlock: () => void; busy: boolean }) {
   const T = useTheme();
@@ -23,16 +24,8 @@ export function LockScreen({ onUnlock, busy }: { onUnlock: () => void; busy: boo
         Tax<Text style={{ color: T.accent }}>Trail</Text>
       </Text>
       <Text style={s.sub}>Your receipts are locked on this device.</Text>
-      <Pressable
-        style={({ pressed }) => [s.btn, pressed && { opacity: 0.7 }]}
-        onPress={onUnlock}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel="Unlock TaxTrail"
-        accessibilityState={{ disabled: busy }}
-      >
-        <Text style={s.btnText}>{busy ? 'Unlocking…' : 'Unlock'}</Text>
-      </Pressable>
+      <LedgerButton label={busy ? 'Unlocking…' : 'Unlock'} onPress={onUnlock} disabled={busy}
+        style={{ marginTop: 18, alignSelf: 'stretch' }} />
       <Text style={s.note}>Face ID, Touch ID, or your passcode.</Text>
     </View>
   );
@@ -42,10 +35,5 @@ const makeStyles = styled((T) => ({
   wrap: { flex: 1, backgroundColor: T.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
   brand: { color: T.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   sub: { color: T.muted, fontSize: T.fs.body, textAlign: 'center' },
-  btn: {
-    marginTop: 18, backgroundColor: T.accent, borderRadius: 12,
-    paddingVertical: 14, paddingHorizontal: 40,
-  },
-  btnText: { color: '#fff', fontSize: T.fs.lg, fontWeight: '600' },
   note: { color: T.muted2, fontSize: T.fs.md, marginTop: 4 },
 }));

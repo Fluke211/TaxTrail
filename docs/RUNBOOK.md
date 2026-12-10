@@ -546,8 +546,11 @@ tools/web-preview/run.sh /path/to/outdir
 It copies `mobile/` to a temporary folder, installs react-native-web there,
 replaces native-only modules (database, camera scanner, purchases, OCR, file
 system) with stubs, and renders each screen with invented receipts:
-`capture`, `review` (the form after a scan), `receipts`, `summary` and
-`settings`, dark and light, 390 points wide. **About 40 seconds, free**, and the
+`capture`, `review` (the form after a scan), `receipts`, `summary`,
+`settings`, and the sheets `picker`, `feedback`, `paywall` and `lock`, dark and
+light, 390 points wide. `SCREENS=picker,lock` renders only those; `SCALE=2
+HEIGHT=844` makes screenshots a person will look at. It also prints where
+Capture ends, against the iPhone 14's room for it. **About 40 seconds, free**, and the
 app itself is never touched. Add a screen by adding a case to
 `tools/web-preview/harness.tsx`.
 

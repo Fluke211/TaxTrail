@@ -1,7 +1,8 @@
 /*
  * The screen harness for tools/web-preview/run.sh: one screen per ?s= query,
  * with sample receipts (invented, nothing personal: the repo is public).
- * s = capture | review | receipts | summary | settings, and pro=1 for Pro.
+ * s = capture | review | receipts | summary | settings | picker | feedback |
+ * paywall | lock, and pro=1 for Pro.
  */
 import { registerRootComponent } from 'expo';
 import React from 'react';
@@ -11,6 +12,13 @@ import ReceiptsScreen from './src/screens/ReceiptsScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
 import CaptureScreen from './src/screens/CaptureScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { CategoryPicker } from './src/components/CategoryPicker';
+import FeedbackComposer from './src/components/FeedbackComposer';
+import { FallbackPaywall } from './src/components/FallbackPaywall';
+import { LockScreen } from './src/components/LockScreen';
+import { SC_BY_NAME } from './src/lib/rows';
+const C = require('./src/lib/classifier.js');
 
 const r = (id: number, merchant: string, date: string, total: number, category: string, salesTax: number | null, createdAt: string) => ({
   id, createdAt, merchant, date, total, category, scheduleC: '', notes: '', salesTax, taxRate: 0.04712,
@@ -44,6 +52,15 @@ function Harness() {
   if (sc === 'capture') body = <CaptureScreen receipts={receipts} pro={pro} onSaved={noop} onSeeAll={noop} onProChanged={noop} />;
   if (sc === 'review') body = <CaptureScreen receipts={receipts} pro={pro} onSaved={noop} onSeeAll={noop} onProChanged={noop} initialPending={pending} />;
   if (sc === 'settings') body = <SettingsScreen receipts={receipts} pro={pro} onChanged={noop} />;
-  return <View style={{ flex: 1, backgroundColor: T.bg, height: '100%' as any }}>{body}</View>;
+  if (sc === 'picker') body = <CategoryPicker visible categories={C.CATEGORIES.map((c: any) => c.name)}
+    lineFor={SC_BY_NAME} selected="Supplies & Materials" onSelect={noop} onClose={noop} />;
+  if (sc === 'feedback') body = <FeedbackComposer visible receipts={receipts} kind="scan" onClose={noop} />;
+  if (sc === 'paywall') body = <FallbackPaywall visible onPurchase={noop} onRestore={noop} onClose={noop} packages={[
+    { id: 'annual', title: 'Pro Annual', priceString: '$39.99', periodLabel: 'per year', introLabel: '7-day free trial, then', autoRenewing: true },
+    { id: 'monthly', title: 'Pro Monthly', priceString: '$6.99', periodLabel: 'per month', autoRenewing: true },
+    { id: 'lifetime', title: 'Pro Lifetime', priceString: '$99.99', periodLabel: 'one-time', autoRenewing: false },
+  ]} />;
+  if (sc === 'lock') body = <LockScreen onUnlock={noop} busy={false} />;
+  return <SafeAreaProvider><View style={{ flex: 1, backgroundColor: T.bg, height: '100%' as any }}>{body}</View></SafeAreaProvider>;
 }
 registerRootComponent(Harness);

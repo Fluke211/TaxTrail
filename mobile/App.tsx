@@ -5,7 +5,7 @@ import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'rea
 import Icon from './src/components/Icon';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { DARK, styled, useTheme } from './src/lib/theme';
+import { DARK, MONO, styled, useTheme } from './src/lib/theme';
 import { loadThemeChoice } from './src/lib/appearance';
 import { authenticate, primeLock, readLock, subscribeLock } from './src/lib/appLockNative';
 import { LockScreen } from './src/components/LockScreen';
@@ -352,13 +352,14 @@ const makeStyles = styled((T) => ({
   brand: { color: T.text, fontSize: 22, fontWeight: '700', letterSpacing: -0.4 },
   /* Filled with the card colour rather than left transparent. On the deeper
    * light ground (D-083) a bordered-but-empty pill reads as an outline someone
-   * forgot to finish; filled, it reads as a badge in both palettes. */
+   * forgot to finish; filled, it reads as a badge in both palettes. Square and
+   * mono since r59, a ledger's stamp rather than a rounded pill (D-113). */
   badge: {
     flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: T.card,
-    borderColor: T.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5,
+    borderColor: T.line, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 5, minHeight: 30,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: T.good },
-  badgeText: { color: T.muted, fontSize: T.fs.xs, fontWeight: '600', letterSpacing: 0.6 },
+  badgeText: { color: T.muted, fontSize: T.fs.xs, fontWeight: '600', letterSpacing: 0.6, fontFamily: MONO },
   tabbar: {
     flexDirection: 'row', borderTopColor: T.line, borderTopWidth: 1,
     backgroundColor: T.bg2, paddingTop: 8,

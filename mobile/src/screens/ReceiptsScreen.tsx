@@ -4,6 +4,7 @@ import {
   Alert, Image, Modal, Platform, Pressable, ScrollView, SectionList, Text, TextInput, View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, styled, useTheme } from '../lib/theme';
 import Icon from '../components/Icon';
 import { Footnote, LedgerField, LedgerRow, LedgerSection, LedgerSwitchRow, LedgerTitle, useLedgerInputStyle } from '../components/Ledger';
@@ -39,6 +40,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   const T = useTheme();
   const s = makeStyles(T);
   const ledgerInput = useLedgerInputStyle();
+  const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<Receipt | null>(null);
   const [showCats, setShowCats] = useState(false);
   // The receipt being reported, or null. Held separately from `selected` so the
@@ -241,7 +243,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
             The bar is pinned for the same reason the footer was: on a long
             receipt with splits and a note, the way out never scrolls away.
           */}
-          <View style={s.titleBar}>
+          <View style={[s.titleBar, { paddingTop: insets.top + 8 }]}>
             <Pressable onPress={() => setSelected(null)} hitSlop={6} style={s.barBtn}
               accessibilityRole="button" accessibilityLabel="Close without saving">
               <Icon name="close" size={22} color={T.text} />
@@ -411,10 +413,10 @@ const makeStyles = styled((T) => ({
   rowAmt: { color: T.text, fontFamily: MONO, fontSize: T.fs.md },
   detail: { flex: 1, backgroundColor: T.bg },
   // Pinned above the scroll area: close, a mono label, Save (D-113). The top
-  // padding clears the notch, which the scroll content used to do itself.
+  // padding, which clears the notch, comes from the safe area (r59).
   titleBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 10, paddingTop: 54, paddingBottom: 6,
+    paddingHorizontal: 10, paddingBottom: 6,
     borderBottomColor: T.text, borderBottomWidth: 1, backgroundColor: T.bg,
   },
   barBtn: { minWidth: 64, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },

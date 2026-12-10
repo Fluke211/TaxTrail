@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
     // A missing favicon is the dev server's, not the app's.
     page.on('response', (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
-    for (const s of ['capture', 'review', 'receipts', 'summary', 'settings']) {
+    for (const s of (process.env.SCREENS || 'capture,review,receipts,summary,settings,picker,feedback,paywall,lock').split(',')) {
       await page.goto(`${url}/?s=${s}`);
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `${out}/${s}-${scheme}.png` });

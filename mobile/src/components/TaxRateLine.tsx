@@ -152,14 +152,15 @@ const makeStyles = styled((T) => ({
   link: { color: T.accent, fontWeight: '600' },
   box: { marginTop: 6, gap: 2 },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Square and mono since r59, like every other figure on a Ledger page.
   input: {
-    backgroundColor: T.bg2, borderColor: T.line, borderWidth: 1, borderRadius: 10,
-    color: T.text, paddingHorizontal: 12, paddingVertical: 11, fontSize: T.fs.body,
+    backgroundColor: T.bg2, borderColor: T.line, borderWidth: 1,
+    color: T.text, paddingHorizontal: 12, paddingVertical: 11, fontSize: T.fs.body, fontFamily: MONO,
   },
   inputBad: { borderColor: T.dangerLine },
   pct: { color: T.muted, fontSize: T.fs.body, fontWeight: '600' },
   use: {
-    backgroundColor: T.accent, borderRadius: 10, paddingHorizontal: 18,
+    backgroundColor: T.accent, paddingHorizontal: 18,
     minHeight: 44, justifyContent: 'center',
   },
   useText: { color: '#fff', fontSize: T.fs.body, fontWeight: '700' },

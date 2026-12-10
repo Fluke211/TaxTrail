@@ -9,6 +9,26 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r59 (2026-12-10), built, NOT yet published
+
+**The redesign reaches the pop-ups** (D-119). After r58 the screens matched
+but the sheets that open over them did not:
+
+- **The category picker** shows the 29 categories in their seven groups
+  (Everyday Operations, Vehicle & Travel, Facilities...), each a ruled
+  section, with the chosen one ticked.
+- **Report a problem**: switches instead of checkboxes, the one button style,
+  and the form scrolls clear of the keyboard.
+- **The fallback purchase screen** (shown only if the usual one fails to
+  open): each plan a ledger line with its full terms under it. The renewal
+  disclosure, Terms, Privacy and Restore are unchanged.
+- **The lock screen and the tax-rate box**: square controls, figures in mono.
+- **The ON-DEVICE badge** is a square stamp, not a rounded pill.
+- **Every sheet's top edge comes from the phone**, not a guessed 54 to 64
+  points, so nothing sits under the notch or floats below it.
+
+---
+
 ## js r58 (2026-12-08), published 2026-12-10 (group `ffd8f572`)
 
 Published at Tyler's yes.
