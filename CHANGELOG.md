@@ -37,7 +37,13 @@ to 68, with no false alarm.
   subtotal plus their sum is exactly the total printed.
 - **Fixed: a refund laid out as a column could be saved as a purchase.** The
   column's figures arrive without their minus, and a -$107.25 return came back
-  as a $107.25 purchase. A refund keeps its minus now.
+  as a $107.25 purchase. A refund keeps its minus now, when the receipt prints
+  its total with one.
+- **Reviewed before merge, and four faults fixed** (D-120): a coupon or
+  instant-savings line near TOTAL no longer turns a purchase into a refund; a
+  garbled tax figure no longer lets item prices pass for the totals block; a
+  bag tax, a non-tax fee or a pre-tax tip is no longer added into sales tax;
+  and a two-tax restaurant slip keeps its tip.
 
 ---
 

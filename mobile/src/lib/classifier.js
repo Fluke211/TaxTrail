@@ -1496,7 +1496,7 @@
           if (mSub < 0 && SUB.test(mLabels[ma])) { mSub = ma; continue; }
           if (mSub < 0) continue;
           if (/total\s*tax|tax\s*total/i.test(mLabels[ma])) { mTotalTax = true; break; }
-          if (TAX.test(mLabels[ma])) { mTaxes.push(ma); continue; }
+          if (TAX.test(mLabels[ma]) && !TAX_QUALIFIER.test(mLabels[ma]) && !/taxable|\bfsa\b/i.test(mLabels[ma])) { mTaxes.push(ma); continue; }
           if (mTaxes.length && TOT.test(mLabels[ma]) && !SUB.test(mLabels[ma])) { mTot = ma; break; }
           if (mTaxes.length) break;   // anything else between the taxes and TOTAL: not this layout
         }
@@ -1510,6 +1510,15 @@
             if (!mOk) continue;
             mSum = Math.round(mSum * 100) / 100;
             if (mSum > mG * 0.13) continue;
+            // A later figure this "total" could be the subtotal of means the
+            // window sits in the item prices: "the items sum to the subtotal".
+            // (A tip row after TOTAL is the one larger figure that belongs.)
+            var mLater = false;
+            var mTipNext = /^\s*[+=]?\s*(tip|gratuity)\b/i.test(mLabels[mTot + 1] || '');
+            for (var mz = mx + mTot + 1; !mTipNext && mz < values.length; mz++) {
+              if (values[mz] > mG + 0.005 && values[mz] <= mG * 1.13 + 0.005) { mLater = true; break; }
+            }
+            if (mLater) continue;
             if (Math.abs(mS + mSum - mG) < 0.005) return { subtotal: mS, tax: mSum, total: mG };
           }
         }
@@ -2153,6 +2162,20 @@
     return [6, 0];
   }
 
+  // The column's figures arrive as magnitudes; the receipt's own trailing
+  // minus on one of them is what says the block is a credit.
+  function printedAsCredit(lines, v) {
+    if (v == null) return false;
+    for (var i = 0; i < lines.length; i++) {
+      var found = scanMoney(lines[i]);
+      for (var j = 0; j < found.length; j++) {
+        var a = normalizeAmount(found[j][1]);
+        if (a !== null && Math.abs(a - v) < 0.005 && isCredit(lines[i], found[j])) return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * Repair a total that picked up the subtotal from a stacked column.
    *
@@ -2237,10 +2260,12 @@
      * negative total "raised" -$107.25 to a $107.25 purchase, money flowing the
      * wrong way (r59). The same rule as a purchase, on the size of the figure.
      */
-    if (taxInfo.columnTotal != null && total !== null && total < 0) {
+    var colTip = taxInfo.columnTotal != null ? applyTip(lines, taxInfo.columnTotal) : null;
+    if (taxInfo.columnTotal != null && total !== null && total < 0 &&
+        (printedAsCredit(lines, taxInfo.columnTotal) || printedAsCredit(lines, taxInfo.subtotal))) {
       if (taxInfo.columnTotal > -total) total = -taxInfo.columnTotal;
-    } else if (taxInfo.columnTotal != null && (total === null || taxInfo.columnTotal > total)) {
-      total = taxInfo.columnTotal;
+    } else if (colTip != null && (total === null || colTip > total)) {
+      total = colTip;
     } else if (taxInfo.columnTotal != null && totalDetail.from === 'max' && total === totalDetail.value
                && total > taxInfo.columnTotal
                && timesPrinted(lines, taxInfo.columnTotal) >= 2 && timesPrinted(lines, total) < 2) {

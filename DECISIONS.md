@@ -6699,6 +6699,36 @@ Corpus pins: the three returns now expect $1.88 and $5.88, red on the old
 parser. Six unit tests hold the shapes around it. Synthetic suite: no
 regressions.
 
+**An independent review before the merge broke four parts of it** (D-094's
+rule, again earning its keep). The synthetic suite had said "no regressions",
+but it prints no labels-then-figures layouts, so it never reached the new code.
+The reviewer's own column generators did. Fixed in the same PR, before r60 or
+r61 was published:
+
+- **Purchases were saved as refunds.** `extractTotal` returns a negative figure
+  whenever a credit ("TOTAL COUPONS 2.00-", Costco's "3.00-" instant savings,
+  an exchange's returned item) sits near the total label, and the new branch
+  read any negative as a refund. About 3,000 of 20,000 generated purchases and
+  net-positive exchanges flipped. The self-check flagged them, but the saved
+  figure was wrong. **The minus is kept now only when the receipt prints the
+  column's own total or subtotal with a minus**; otherwise the old rule stands.
+- **The item prices could be read as the totals block.** When one tax figure
+  is garbled, the true window fails and the backward scan reached the items,
+  where "the items sum to the subtotal" closes the equation (D-096's trap). A
+  window is now refused when a later figure could be its own total (no more
+  than 13% above it), except where a tip row follows TOTAL.
+- **Labels that only mention tax were summed as tax**: a checkout bag tax, a
+  "Svc Fee (Non-Tax)", a "Tip (pre-tax)". In Chicago the bag tax also vetoed
+  the printed 10.25%, so the city's rate stopped being learned. The walk now
+  applies D-116's `TAX_QUALIFIER` and the taxable/FSA skip.
+- **The tip dropped off two-tax column restaurant slips**, because the column
+  total replaced the paid total before the tip was added to it. The column
+  total is tip-adjusted first now.
+
+All eight of the review's inputs are unit tests, each red on r60 and r61. The
+fix changes nothing else: synthetic, card-reader, corpus, and the last Vision
+bench run all score identically before and after it.
+
 ## D-119
 
 **The redesign's last three screens, Summary's totals follow the range, and a

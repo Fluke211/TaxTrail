@@ -2256,7 +2256,7 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
   check(name, got != null && Math.abs(got - want) < 0.005, got);
 });
 
-// ---------------------------------------------------------------- column refunds and several tax lines (r59)
+// ---------------------------------------------------------------- column refunds and several tax lines (r60)
 // AutoZone's refunds print SUBTOTAL, three GET lines and TOTAL as a column, with
 // the figures after and no TAX TOTAL; the parser recorded no sales tax on any
 // of them (ROADMAP, found by the self-check). The three corpus receipts pin it;
@@ -2279,6 +2279,47 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
   check('several tax lines that do not add up to the total are not summed', e.taxTotal !== 7.25, e.taxTotal);
   const f = col(['STORE', 'A 100.00', 'SUBTOTAL 100.00', 'SALES TAX 7.25', 'TOTAL 107.25', 'VISA 107.25']);
   check('a purchase on one line each is untouched', f.total === 107.25 && f.taxTotal === 7.25);
+}
+
+// ---------------------------------------------------------------- r60 review (r61)
+// An independent review of r60 found four ways the column pass went wrong.
+// Each input is the review's, verbatim; each failed on r60 and r61.
+{
+  const col = (rows) => C.parseReceipt(rows.join('\n'));
+  // 1. A credit near TOTAL is not a refund unless the receipt prints the
+  //    column's own total (or subtotal) with a minus.
+  const cm = col(['CITY MILL', 'Sale Receipt', 'HOSE 27.18', 'TOTAL COUPONS 2.00-', 'Subtotal', 'Tax', 'Total',
+    'mastercard *5428', 'Auth# Stripe', '25.18', '1.19', '$26.37', '$26.37']);
+  check('review 1: a coupon line near TOTAL does not turn a purchase into a refund',
+    cm.total === 26.37 && cm.subtotal === 25.18 && cm.taxTotal === 1.19, `${cm.total} ${cm.subtotal} ${cm.taxTotal}`);
+  const co = col(['COSTCO WHOLESALE', 'E 1234567 KS WATER 12.99', 'E 7654321 INSTANT SAVINGS', 'SUBTOTAL', 'TAX',
+    '**** TOTAL', '3.00-', '9.99', '0.47', '10.46', 'APPROVED', 'CHANGE 0.00']);
+  check('review 1: instant savings in the column do not turn a purchase into a refund',
+    co.total === 10.46, co.total);
+  const ex = col(['CITY MILL', 'Sale Receipt', 'RETURN SHIRT', 'PANTS', 'Subtotal', 'Tax', 'Total',
+    '20.00-', '50.00', '30.00', '1.41', '31.41', 'VISA *1234', '31.41']);
+  check('review 1: an exchange that nets to a charge stays a charge', ex.total === 31.41, ex.total);
+  // 2. When the true block fails (a garbled tax figure), the backward scan must
+  //    not settle on the item prices, where "the items sum to the subtotal".
+  const az = col(['AUTOZONE', 'BATTERY', 'WIPER', 'FUSE', 'BULB', 'SUBTOTAL', 'GET @3.710', 'GET @0.500', 'GET @0.500',
+    'TOTAL', '189.99', '12.99', '3.49', '6.99', '213.46', '7.92', '1 07', '1.07', '222.45', 'PayPal', '222.45']);
+  check('review 2: item prices are never read as the totals block',
+    az.total === 222.45 && az.subtotal === 213.46, `${az.total} ${az.subtotal} ${az.taxTotal}`);
+  // 3. A label that only mentions tax is not a tax line.
+  const bag = col(['JEWEL-OSCO', 'Chicago, IL 60611', 'GROCERY', 'SUBTOTAL', 'SALES TAX 10.250%', 'CHECKOUT BAG TAX',
+    'TOTAL', 'VISA', '30.00', '30.00', '3.08', '0.21', '33.29', '33.29']);
+  check('review 3: a bag tax is not sales tax, and the printed 10.25% survives',
+    bag.taxTotal === 3.08 && bag.taxRate === 0.1025, `${bag.taxTotal} ${bag.taxRate}`);
+  const fee = col(['CAFE', 'Subtotal', 'Sales Tax', 'Svc Fee (Non-Tax)', 'Total', '40.00', '3.50', '1.20', '44.70']);
+  check('review 3: a non-tax fee is not summed into the tax', fee.taxTotal === 3.5, fee.taxTotal);
+  const pre = col(['CAFE', 'Subtotal', 'Tax', 'Tip (pre-tax)', 'Total', '10.00', '0.47', '0.50', '10.97']);
+  check('review 3: a pre-tax tip is not summed into the tax', pre.taxTotal === 0.47 && pre.total === 10.97,
+    `${pre.taxTotal} ${pre.total}`);
+  // 4. A column total is tip-adjusted before it can replace the paid total.
+  const grill = col(['THE GRILL', 'Server: Ann', 'BURGER', 'FRIES', 'Subtotal', 'State Tax', 'City Tax', 'Total', 'Tip',
+    'Total', '18.00', '6.00', '24.00', '1.50', '0.75', '26.25', '3.60', '29.85', 'VISA ****1234', '29.85']);
+  check('review 4: the tip stays on a two-tax column slip, and is not read as tax',
+    grill.total === 29.85 && grill.taxTotal === 2.25 && grill.subtotal === 24, `${grill.total} ${grill.subtotal} ${grill.taxTotal}`);
 }
 
 // ---------------------------------------------------------------- card-reader slips (r61)
