@@ -9,6 +9,25 @@ visible version, and it gets recorded here.
 
 ---
 
+## js r61 (2026-12-10), built, NOT yet published
+
+**Square and Toast receipts read right** (D-121). The OCR bench now draws
+receipts in the shapes Square, Toast and Clover print, and Apple Vision's
+reading of them showed two ways the total went wrong:
+
+- **A suggested tip was taken as the bill.** Square prints "18% (Tip: $8.82,
+  Total: $62.17)" and Toast "$3.63 (Total $20.15)"; the parser took the
+  biggest of those. Now they are never the total.
+- **An item price was taken as the bill on a discounted check**, when no line
+  labelled the total. Now the total the receipt proves (subtotal plus tax),
+  printed again as the card charge, wins over that guess.
+
+On Vision's reading: Square totals 17 to 29 of 30, Toast 18 to 30 of 30, the
+standard 300 from 289 to 292, and wrong figures saved with no warning from 71
+to 68, with no false alarm.
+
+---
+
 ## js r60 (2026-12-10), built, NOT yet published
 
 - **AutoZone refunds keep their sales tax** (D-120). A return printed as a

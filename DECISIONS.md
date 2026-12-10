@@ -6630,6 +6630,45 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-121
+
+**Square, Toast and Clover shapes in the bench, and what they found**
+(2026-12-10)
+
+The ROADMAP's "grow the bench further", the card-reader part. A generator of
+its own (`mobile/scripts/synth-pos.js`), so the synthetic corpus and its
+baseline do not shift. Square's suggested-tip line is its published format,
+"18% (Tip: $8.82, Total: $62.17)"; Toast's "Suggested Tip" block, and "Suggested
+Additional Tip" at 3/5/7% after a gratuity, follow its support docs; Clover's
+layout is the common one, as no published sample was found. The traps are
+those tip guides, dollar signs, a rate in the tax label, a gratuity charge,
+discounts, and paid slips where the bill is the after-tip figure.
+
+- **Clean text: 100%** on 1,200 receipts, every field. `npm run test:pos`
+  ratchets it per family and per trap, in CI.
+- **Read by Vision** (30 of each, the OCR bench): Clover 30 of 30 on every
+  field. Square and Toast totals only 17 and 18 of 30 on today's text, 27 of
+  the misses silent, and 29 and 30 of 30 on lines rebuilt from positions.
+
+Two causes, both fixed in js r61:
+
+- **Suggested-tip lines were totals.** The "largest figure" fallback read
+  Square's 25% line, and Toast's "(Total $20.15)" lines were labelled
+  candidates. A line with a parenthesised "(Tip: $" or "(Total $" is never a
+  total now. Not a test on "%": Vision reads "25%" as "258".
+- **The largest-figure guess beat a proof.** With no line labelling the total,
+  the parser takes the largest figure, which on a discounted check is an item
+  price, and the column block's proven total was only ever allowed to raise
+  it. Now the proven total also LOWERS that guess, but only that one, and only
+  when the receipt prints the proven total twice (total and card charge) and
+  the guess once. A labelled total, a cash balance and a tip already added are
+  never lowered, which keeps the pre-tip restaurant case D-096 guards.
+
+After: Square 29 and Toast 30 of 30 totals on today's text; the standard 300
+from 289 to 292 totals and from 71 to 68 silent errors, with no false alarm.
+Tests: the three receipts exactly as Vision read them (red on r60), and guards
+for "TOTAL (TIP INCLUDED)" and tipped column slips.
+
 ## D-120
 
 **A column of tax lines is summed when it proves itself, and a refund keeps its

@@ -421,16 +421,51 @@
     return null;
   }
 
+  /*
+   * A suggested-tip line names a total the customer has not paid: Square prints
+   * "18% (Tip: $8.82, Total: $62.17)" and Toast "$3.63 (Total $20.15)". The
+   * OCR bench's card-reader receipts (r61) took the 25% line's total as the
+   * bill on 12 of 30 Square slips, and Toast's lines outranked the real total
+   * as labelled candidates. Only the parenthesised form, with a figure inside,
+   * so "TOTAL (TIP INCLUDED)" is still a total. Vision reads the "%" in these
+   * lines as an "8" often enough ("258") that a test on "%" would miss them.
+   */
+  var TIP_GUIDE = /\(\s*(tip|total)\s*:?\s*\$?\s*\d/i;
+
+  /** How many times a figure is printed anywhere on the receipt. */
+  function timesPrinted(lines, value) {
+    var n = 0;
+    lines.forEach(function (line) {
+      scanMoney(line).forEach(function (mm) {
+        var v = normalizeAmount(mm[1]);
+        if (v !== null && Math.abs(v - value) < 0.005) n++;
+      });
+    });
+    return n;
+  }
+
   function extractTotal(lines) {
+    return extractTotalDetail(lines).value;
+  }
+
+  /*
+   * The total and where it came from: 'label' (a TOTAL-ish line), 'cash'
+   * (CASH minus CHANGE), 'credit' (a labelled refund), 'max' (the largest
+   * figure anywhere, the weakest guess) or 'none'. parseReceipt lets a proof
+   * from the column block override only the 'max' guess downwards.
+   */
+  function extractTotalDetail(lines) {
     var candidates = [];
     var credits = [];
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
+      if (TIP_GUIDE.test(line)) continue;
       var m = matchMoney(line);
       for (var h = 0; h < TOTAL_HINTS.length; h++) {
         if (TOTAL_HINTS[h].test(line) && !NOT_TOTAL.test(line) && !savingsLabelAbove(lines, i, !!m)) {
           // amount may be on this line or the next
           var amtLine = m ? line : (lines[i + 1] || '');
+          if (TIP_GUIDE.test(amtLine)) break;
           var m2 = matchMoney(amtLine);
           // Credits and discounts print as "6.30-" or "6.30-A". On an ordinary
           // receipt those are savings lines and must never win. On a refund
@@ -451,7 +486,7 @@
       // Best hint priority wins; among equal priority, prefer the LARGEST value —
       // the grand total is the biggest total-ish number (beats stray "total items" counts).
       candidates.sort(function (a, b) { return a.priority - b.priority || b.value - a.value; });
-      return candidates[0].value;
+      return { value: candidates[0].value, from: 'label' };
     }
     /*
      * Cash tendered is not the total.
@@ -473,12 +508,13 @@
      * receipt never reaches it and keeps exactly the answer it has today.
      */
     var tendered = cashTenderTotal(lines);
-    if (tendered !== null) return tendered;
+    if (tendered !== null) return { value: tendered, from: 'cash' };
 
     // Fallback: largest money amount on the receipt (skipping credit/discount lines)
     var max = null;
     var creditMax = null;
     lines.forEach(function (line) {
+      if (TIP_GUIDE.test(line)) return;
       scanMoney(line).forEach(function (m) {
         var v = normalizeAmount(m[1]);
         if (v === null || v <= 0 || v >= 1000000) return;
@@ -500,16 +536,16 @@
      */
     if (credits.length) {
       credits.sort(function (a, b) { return a.priority - b.priority || b.value - a.value; });
-      return -credits[0].value;
+      return { value: -credits[0].value, from: 'credit' };
     }
-    if (max !== null) return max;
+    if (max !== null) return { value: max, from: 'max' };
 
     /*
      * Nothing labelled and nothing positive: credits everywhere. Largest
      * magnitude wins, the same rule the positive path uses, because the grand
      * total is the biggest figure on the slip.
      */
-    return creditMax === null ? null : -creditMax;
+    return creditMax === null ? { value: null, from: 'none' } : { value: -creditMax, from: 'max' };
   }
 
   // A tip is part of what the meal cost, so it belongs in the deductible total.
@@ -2167,7 +2203,8 @@
       || fingerprintBrand(text)                      // then: the receipt's own vocabulary
       || extractMerchant(lines)
       || brandFromText(text);                        // fallback: recognized brand anywhere
-    var total = applyTip(lines, extractTotal(lines));
+    var totalDetail = extractTotalDetail(lines);
+    var total = applyTip(lines, totalDetail.value);
     var date = extractDate(text);
     var category = classify(text, merchant);
     var items = extractLineItems(lines);
@@ -2203,6 +2240,20 @@
     if (taxInfo.columnTotal != null && total !== null && total < 0) {
       if (taxInfo.columnTotal > -total) total = -taxInfo.columnTotal;
     } else if (taxInfo.columnTotal != null && (total === null || taxInfo.columnTotal > total)) {
+      total = taxInfo.columnTotal;
+    } else if (taxInfo.columnTotal != null && totalDetail.from === 'max' && total === totalDetail.value
+               && total > taxInfo.columnTotal
+               && timesPrinted(lines, taxInfo.columnTotal) >= 2 && timesPrinted(lines, total) < 2) {
+      /*
+       * LOWER as well, but only over the weakest guess. When no line labels the
+       * total, the parser takes the largest figure on the receipt, and on a
+       * discounted check that is an item price: Toast's $13.44 fish tacos over
+       * a $12.43 bill (r61, OCR bench). The column block PROVED its total
+       * (subtotal + tax), and the receipt prints it again as the card charge,
+       * where the guess is printed once. A proof printed twice beats a guess
+       * printed once. A labelled total, a cash balance and a tip already added
+       * are never lowered: the pre-tip restaurant case the rule above guards.
+       */
       total = taxInfo.columnTotal;
     }
     total = repairColumnTotal(lines, total, taxInfo.subtotal, taxInfo.tax);

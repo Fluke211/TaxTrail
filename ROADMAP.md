@@ -236,8 +236,9 @@ what blocks what, not by size.
       prints and the receipt prints subtotal plus the sum. Bench: 0 to 47 of 55
       on rebuilt lines; on today's text the labels print apart from their
       figures, which the positions path fixes
-- [ ] **Grow the bench further**: point-of-sale template families (Toast,
-      Clover, Square), curl and shadow, and the 192 CC0 receipts from Humans in
+- [x] **Card-reader shapes in the bench** (D-121): Square, Toast and Clover,
+      in `test:pos` and drawn by Vision; their two misreads fixed in js r61
+- [ ] **Grow the bench further**: curl and shadow, and the 192 CC0 receipts from Humans in
       the Loop
 - [ ] **Parity test**: one receipt with nothing personal on it, phone text
       against the runner's reading of the same photo

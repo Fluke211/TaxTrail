@@ -2281,6 +2281,124 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
   check('a purchase on one line each is untouched', f.total === 107.25 && f.taxTotal === 7.25);
 }
 
+// ---------------------------------------------------------------- card-reader slips (r61)
+// Exactly as Apple Vision read three of the OCR bench's drawn Square and Toast
+// receipts (synthetic, nothing personal): the parser took a suggested tip's
+// total, or an item price over a discount, as the bill.
+{
+  const VISION = {
+ "pos-square-0001": [
+  "NORTH SHORE SURF SHOP",
+  "973 Kapahulu Ave",
+  "Kailua, HI 96803",
+  "(808) 934-6114",
+  "Sep 5 2026 8:27 PM",
+  "Receipt #A127X",
+  "Croissant x 2",
+  "Surf Wax x 2",
+  "Tote Bag",
+  "Surf Wax",
+  "Lei x 2",
+  "Subtotal",
+  "Tax (8.8758)",
+  "Total",
+  "Mastercard 5121 (Chip)",
+  "Auth code: 919914",
+  "[ ] 188 (Tip: $23.33, Total: $152.92)",
+  "[ ] 208 (Tip: $25.92, Total: $155.51)",
+  "[ ] 258 (Tip: $32.40, Total: $161.99)",
+  "Tip:",
+  "Total:",
+  "squareup.com/receipts",
+  "$27.58",
+  "$44.64",
+  "$24.11",
+  "$12.66",
+  "$10.04",
+  "$119.03",
+  "$10.56",
+  "$129.59",
+  "$129.59"
+ ],
+ "pos-toast-0003": [
+  "THE PIG AND THE LADY",
+  "850 Kapahulu Ave",
+  "Honolulu, HI 96756",
+  "(808) 328-2585",
+  "Server: Keoni",
+  "Table 12",
+  "Ordered: 8/18/26 4:40 AM",
+  "1 Fish Tacos",
+  "Discount",
+  "Subtotal",
+  "Tax",
+  "Total",
+  "Discover ************6779",
+  "Auth code: 772823",
+  "Powered by Toast",
+  "Check #269",
+  "Guests",
+  "1",
+  "$13.44",
+  "- $1.57",
+  "$11.87",
+  "$0.56",
+  "$12.43",
+  "$12.43"
+ ],
+ "pos-toast-0006": [
+  "HARBOR TAVERN",
+  "1854 Kamehameha Hwy",
+  "Kailua, HI 96813",
+  "(808) 363-2820",
+  "Server: Keoni",
+  "Table 24",
+  "Ordered: 3/22/26 6:29 AM",
+  "1 Poke Bowl",
+  "Kamaaina 108",
+  "Subtotal",
+  "Tax (4.7128)",
+  "Total",
+  "Discover",
+  "***",
+  "Auth code: 248925",
+  "Suggested Tip",
+  "188",
+  "208",
+  "228",
+  "Powered by Toast",
+  "***4812",
+  "Check #178",
+  "Guests 3",
+  "$19.48",
+  "-$3.70",
+  "$15.78",
+  "$0.74",
+  "$16.52",
+  "$16.52",
+  "$2.97 (Total $19.49)",
+  "$3.30 (Total $19.82)",
+  "$3.63 (Total $20.15)"
+ ]
+};
+  const sq = C.parseReceipt(VISION['pos-square-0001'].join('\n'));
+  check('Square: a suggested tip "(Tip: $32.40, Total: $161.99)" is not the bill', sq.total === 129.59, sq.total);
+  const t3 = C.parseReceipt(VISION['pos-toast-0003'].join('\n'));
+  check('Toast: an item price over a discount does not beat the proven, twice-printed total', t3.total === 12.43, t3.total);
+  const t6 = C.parseReceipt(VISION['pos-toast-0006'].join('\n'));
+  check('Toast: "$3.63 (Total $20.15)" under Suggested Tip is not the bill', t6.total === 16.52, t6.total);
+  const incl = C.parseReceipt(['CAFE', 'LUNCH 40.00', 'TOTAL (TIP INCLUDED) 48.00', 'VISA 48.00'].join('\n'));
+  check('a real "TOTAL (TIP INCLUDED)" line is still the total', incl.total === 48, incl.total);
+  // A tipped slip in column form: the after-tip figure is the bill, and the
+  // proven pre-tip total (printed twice) must not pull it down.
+  const toastPaid = C.parseReceipt(['HARBOR TAVERN', '1 Burger', 'Subtotal', 'Tax', 'Total', 'Amount', '+ Tip', '= Total',
+    'Visa ****1234', '$30.00', '$30.00', '$2.55', '$32.55', '$32.55', '$6.00', '$38.55', '$38.55'].join('\n'));
+  check('a tipped Toast slip in column form keeps its after-tip total', toastPaid.total === 38.55, toastPaid.total);
+  const squarePaid = C.parseReceipt(['KONA COFFEE', 'Latte', 'Subtotal', 'Tax', 'Tip', 'Total', 'Visa 4242 (Chip)',
+    '$10.00', '$10.00', '$0.47', '$2.00', '$12.47', '$12.47'].join('\n'));
+  check('a tipped Square slip in column form keeps its after-tip total', squarePaid.total === 12.47, squarePaid.total);
+}
+
 // ---------------------------------------------------------------- rateAtSave (r58 review)
 // Save with the rate box still open. Opening it fills in the receipt's own
 // rate; untouched, that must not become a rate "entered by you" and be learned
