@@ -30,6 +30,7 @@ on:
           - asc-iap
           - asc-builds
           - asc-review
+          - asc-resubmit
           - asc-testflight
           - submit
       update_message:
@@ -56,6 +57,11 @@ on:
           - add-tester
       beta_tester_id:
         description: 'step: asc-testflight, add-tester. An opaque betaTester ID printed by a read run. Never a name or email: run inputs are public here.'
+        required: false
+        type: string
+        default: ""
+      confirm_resubmit:
+        description: 'step: asc-resubmit. Empty = a read-only plan. Type RESUBMIT to attach the build, set the review notes and resubmit to App Review.'
         required: false
         type: string
         default: ""
@@ -912,6 +918,152 @@ jobs:
       # first initial, the contact is copied server-side from the App Store
       # version's review details without being echoed, and the public link is
       # never printed: Tyler copies it from App Store Connect. See RUNBOOK.
+      # Resubmit version 1.0 to App Review after a rejection, through Apple's
+      # REST API (D-110, 2026-12-10): attach the build, set the review notes
+      # from docs/app-review-notes.txt, mark the rejected item resolved and
+      # resubmit the SAME submission. It never cancels it: the three Pro
+      # products ride in that submission for the first time, and a canceled
+      # one has stranded developers whose subscriptions then could not be
+      # attached to anything (Apple forums, thread 844520). Without
+      # confirm_resubmit = RESUBMIT it only prints the plan. App Review
+      # messages cannot be answered through the API, which is why the reply
+      # lives in the notes. Contact details in the review record are never
+      # printed: this log is public.
+      - name: Apple API — resubmit to App Review
+        if: inputs.step == 'asc-resubmit'
+        env:
+          ASC_APP_ID: "6797163508"
+          CONFIRM: ${{ inputs.confirm_resubmit }}
+          WANT_BUILD: "8"
+          WANT_VERSION: "1.0"
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPO_ASC_API_KEY_PATH:-}" ]; then
+            echo "::error::No Apple API key. Needs ASC_API_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID."
+            exit 1
+          fi
+          pip install --quiet "pyjwt[crypto]" >/dev/null
+          python3 - <<'PYEOF'
+          import json, os, sys, time, urllib.request, urllib.error, jwt
+
+          KEY  = open(os.environ["EXPO_ASC_API_KEY_PATH"]).read()
+          KID  = os.environ["EXPO_ASC_KEY_ID"]
+          ISS  = os.environ["EXPO_ASC_ISSUER_ID"]
+          APP  = os.environ["ASC_APP_ID"]
+          BASE = "https://api.appstoreconnect.apple.com"
+          APPLY = os.environ.get("CONFIRM", "") == "RESUBMIT"
+          WANT_BUILD = os.environ["WANT_BUILD"]
+          WANT_VERSION = os.environ["WANT_VERSION"]
+
+          now = int(time.time())
+          token = jwt.encode(
+              {"iss": ISS, "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+              KEY, algorithm="ES256", headers={"kid": KID, "typ": "JWT"})
+
+          def call(method, path, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(BASE + path, data=data, method=method, headers={
+                  "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      raw = r.read()
+                      return r.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as e:
+                  raw = e.read()
+                  try: return e.code, json.loads(raw or b"{}")
+                  except Exception: return e.code, {"raw": raw[:300].decode("utf-8", "replace")}
+
+          def apple_errors(d):
+              return "; ".join(f"{x.get('code')}: {x.get('title')}. {x.get('detail')}"
+                               for x in (d.get("errors") or [])) or json.dumps(d)[:300]
+
+          def need(code, d, what):
+              if code >= 300:
+                  print(f"::error::{what}: HTTP {code}. {apple_errors(d)}")
+                  sys.exit(1)
+
+          # 1. The version, and the build it carries now.
+          code, d = call("GET", f"/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS&filter[versionString]={WANT_VERSION}&include=build")
+          need(code, d, "Reading the version")
+          if not d.get("data"):
+              print(f"::error::No iOS version {WANT_VERSION}."); sys.exit(1)
+          ver = d["data"][0]; vid = ver["id"]
+          vstate = ver["attributes"].get("appStoreState")
+          cur = next((x for x in d.get("included", []) if x["type"] == "builds"), None)
+          cur_build = cur["attributes"].get("version") if cur else None
+          print(f"version {WANT_VERSION}: {vstate}, build attached now: {cur_build}")
+
+          # 2. The build to attach: processed, not expired.
+          code, d = call("GET", f"/v1/builds?filter[app]={APP}&filter[version]={WANT_BUILD}&filter[preReleaseVersion.version]={WANT_VERSION}&limit=5")
+          need(code, d, "Reading the builds")
+          builds = [b for b in d.get("data", []) if b["attributes"].get("processingState") == "VALID" and not b["attributes"].get("expired")]
+          if not builds:
+              print(f"::error::Build {WANT_BUILD} is not a valid, unexpired build of {WANT_VERSION}."); sys.exit(1)
+          bid = builds[0]["id"]
+          print(f"build {WANT_BUILD}: VALID, not expired")
+
+          # 3. The review notes (contact details are in this record and are never printed).
+          code, d = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail")
+          need(code, d, "Reading the review details")
+          rid = d["data"]["id"]
+          cur_notes = (d["data"]["attributes"].get("notes") or "").strip()
+          new_notes = open("docs/app-review-notes.txt").read().strip()
+          if len(new_notes) > 4000:
+              print(f"::error::The notes are {len(new_notes)} characters; Apple allows 4000."); sys.exit(1)
+          print(f"review notes: {len(cur_notes)} characters now, {len(new_notes)} to set"
+                + (" (unchanged)" if cur_notes == new_notes else ""))
+
+          # 4. The rejected submission and its items.
+          code, d = call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=UNRESOLVED_ISSUES&limit=5")
+          need(code, d, "Reading the review submissions")
+          subs = d.get("data", [])
+          if len(subs) != 1:
+              print(f"::error::Expected one submission with unresolved issues, found {len(subs)}."); sys.exit(1)
+          sid = subs[0]["id"]
+          code, d = call("GET", f"/v1/reviewSubmissions/{sid}/items?limit=50")
+          need(code, d, "Reading the submission's items")
+          items = d.get("data", [])
+          rejected = [i for i in items if i["attributes"].get("state") == "REJECTED"]
+          print(f"submission {sid[:8]}: {len(items)} items, {len(rejected)} rejected: "
+                + ", ".join(i["attributes"].get("state", "?") for i in items))
+
+          print("\nPlan:")
+          print(f"  1. attach build {WANT_BUILD} to version {WANT_VERSION}" + (" (already attached)" if cur_build == WANT_BUILD else ""))
+          print(f"  2. set the review notes from docs/app-review-notes.txt" + (" (already set)" if cur_notes == new_notes else ""))
+          print(f"  3. mark the {len(rejected)} rejected item(s) resolved")
+          print(f"  4. resubmit submission {sid[:8]} (never cancel it)")
+          if not APPLY:
+              print("\nRead-only. Nothing was changed. Run again with confirm_resubmit = RESUBMIT to do it.")
+              sys.exit(0)
+
+          print("\nApplying.")
+          if cur_build != WANT_BUILD:
+              code, d = call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build",
+                             {"data": {"type": "builds", "id": bid}})
+              need(code, d, "Attaching the build")
+              print(f"  1. build {WANT_BUILD} attached (HTTP {code})")
+          if cur_notes != new_notes:
+              code, d = call("PATCH", f"/v1/appStoreReviewDetails/{rid}",
+                             {"data": {"type": "appStoreReviewDetails", "id": rid, "attributes": {"notes": new_notes}}})
+              need(code, d, "Setting the review notes")
+              print(f"  2. review notes set (HTTP {code})")
+          for i in rejected:
+              code, d = call("PATCH", f"/v1/reviewSubmissionItems/{i['id']}",
+                             {"data": {"type": "reviewSubmissionItems", "id": i["id"], "attributes": {"resolved": True}}})
+              need(code, d, "Marking the rejected item resolved")
+              print(f"  3. item {i['id'][:8]} marked resolved (HTTP {code}): {d.get('data', {}).get('attributes', {}).get('state')}")
+          code, d = call("PATCH", f"/v1/reviewSubmissions/{sid}",
+                         {"data": {"type": "reviewSubmissions", "id": sid, "attributes": {"submitted": True}}})
+          need(code, d, "Resubmitting")
+          print(f"  4. resubmitted (HTTP {code}): {d.get('data', {}).get('attributes', {}).get('state')}")
+
+          time.sleep(5)
+          code, d = call("GET", f"/v1/reviewSubmissions/{sid}")
+          print(f"\nsubmission now: {d.get('data', {}).get('attributes', {}).get('state')}")
+          code, d = call("GET", f"/v1/appStoreVersions/{vid}")
+          print(f"version now: {d.get('data', {}).get('attributes', {}).get('appStoreState')}")
+          PYEOF
+
       - name: Apple API — TestFlight testers and family group
         if: inputs.step == 'asc-testflight'
         env:

@@ -1,0 +1,44 @@
+TaxTrail performs all receipt processing on-device.
+
+- Text recognition uses Apple's Vision framework (via expo-text-extractor).
+  No image or recognized text is transmitted anywhere.
+- There is no account system, no backend, and no analytics or advertising SDK.
+- Receipt data is stored in a local SQLite database; images are stored in the
+  app container.
+- Exports are handed to the system share sheet; the user chooses the
+  destination. The app has no network destination of its own.
+- The only network activity is subscription validation via RevenueCat, and
+  over-the-air JS updates via Expo. Neither receives receipt data.
+- The paywall links to Apple's standard EULA and to the privacy policy. Those
+  open in Safari when tapped; the app itself issues no HTTP requests.
+
+Permissions the app requests:
+- Camera — photographing receipts.
+- Photo library — importing an existing receipt picture chosen by the user.
+- Face ID — an optional app lock, off by default and turned on in Settings. It
+  unlocks the app on this device only and authenticates against nothing.
+
+The app requests no microphone and no location access. If you inspect the
+Info.plist you will find no microphone key and no location key: the camera and
+photo-picker integrations are configured with microphone access disabled, and
+the local-network key that development tooling adds is stripped from any
+non-Debug build.
+
+TaxTrail Pro is sold through the three in-app purchases submitted with this
+version. The purchase screen opens from Settings, Upgrade to Pro, and from the
+Upgrade to TaxTrail Pro button on the Summary tab. The free tier permits 10
+scans per month with full parsing and CSV export.
+
+About the purchase rejection of November 27 (Guideline 2.1(b)):
+We could not reproduce it. In TestFlight with sandbox accounts, Pro
+Monthly was purchased successfully on an iPhone, and on an iPad running
+the app in iPhone compatibility mode as on your review device. Our
+subscription records show that the review session on November 27 opened
+the app once and that no purchase request reached our subscription
+service, so the failure happened on the device before a purchase started.
+
+Build 8 changes: the app's built-in code is current (on a fresh install,
+build 7's first launch ran older code), and if a purchase, a restore, or
+loading the products fails, the app now shows a message ending in the
+store's own error code instead of closing silently. If a purchase fails
+again, a screenshot of that message names the cause.

@@ -6204,6 +6204,29 @@ purchase, restore or empty store shows the store's own error code, so a second
 failure would name its cause. The reply is drafted in
 `docs/APP_STORE_LISTING.md`.
 
+**Resubmitted through the API, 2026-12-10**, at Tyler's request that the
+App Store Connect steps be done for him. New `step: asc-resubmit` attached
+build 8, set the review notes from `docs/app-review-notes.txt` (the old notes
+plus the reply to this rejection, 2,503 of 4,000 characters), marked the
+rejected item resolved, and resubmitted the same submission: version and
+submission both WAITING_FOR_REVIEW at 07:53 UTC, all five items in it.
+
+- **The reply lives in the notes** because App Review messages cannot be read
+  or answered through the API: Apple documents no endpoint for posting one,
+  and fastlane only reads the threads.
+- **It never cancels the submission.** The three Pro products are in it for
+  the first time, and Apple's forums (thread 844520) show developers whose
+  subscriptions could then not be attached to anything. Whether resolving and
+  resubmitting works through the API was contested on the forums; here it did,
+  each call answering 200 or 204.
+- **A read-only plan runs first** unless `confirm_resubmit` is RESUBMIT, and
+  the review record's contact details are never printed, since the log is
+  public.
+
+The daily watcher (scheduled task `trig_011VZpnEmdcvWkmVzf8JnmCe`) is
+re-armed with the new baseline and an approval step that no longer says
+"publish r50".
+
 **No SDK upgrade rides in build 8.** Raised on 2026-12-01 and checked against
 RevenueCat's own changelogs: `react-native-purchases` 12.0.0 (released
 2026-11-30) drops CocoaPods and needs React Native 0.88 and Expo SDK 58, where
