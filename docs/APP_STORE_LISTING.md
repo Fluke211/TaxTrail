@@ -965,6 +965,22 @@ Submission" without a separate pass.
 
 ---
 
+## RELEASED 2026-12-11
+
+Tyler pressed Release This Version; version 1.0 reads READY_FOR_DISTRIBUTION.
+Before he did, App Store Connect showed four banners, none of them blocking:
+
+- **Age rating, Shared Location and Dating and Relationships**: new questions,
+  required by 2027-01-15 or with the next submission. Both answers are **No**.
+  They could not be answered yet: the age rating has no Edit while a version is
+  pending developer release. Answer them when 1.0.1 is prepared.
+- **China mainland: Security Assessment, and an AIGC services declaration**:
+  only for apps sold there. TaxTrail is a US tax app; the recommendation was to
+  sell in the United States only (Pricing and Availability), which also keeps
+  it from users abroad it cannot help.
+- **New ways to market apps**: the optional custom header, iOS 27 and later.
+  Already parked.
+
 ## APPROVED 2026-12-11 (D-110)
 
 Version 1.0 (build 8) reads PENDING_DEVELOPER_RELEASE: approved, and on sale
