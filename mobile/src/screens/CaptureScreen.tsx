@@ -2,7 +2,7 @@
 // at the top (scan controls hidden until Save or Discard — same UX as PWA v5.5).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Image, Platform, Pressable,
+  ActivityIndicator, Alert, Image, Linking, Platform, Pressable,
   ScrollView, Text, TextInput, View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -28,6 +28,7 @@ const G = require('../lib/gates.js');
 // Namespaced like the other stored keys (see memory.ts).
 const REVIEW_ASKED_KEY = 'rs.reviewAsked.v1';
 import { SC_BY_NAME } from '../lib/rows';
+import { money } from '../lib/receiptGroups';
 import { resolveImage } from '../lib/images';
 import { ZoomableImage } from '../components/ZoomableImage';
 import { CategoryPicker } from '../components/CategoryPicker';
@@ -59,9 +60,6 @@ const RECENT_ROWS = 3;
  * second receipt inside it and nothing said so. So ask.
  */
 /* "-$130.87", never "$-130.87". A minus inside the amount reads as a typo. */
-function money(v: number): string {
-  return `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
-}
 
 function askPages(n: number): Promise<'all' | 'first' | null> {
   return new Promise((resolve) => {
@@ -226,7 +224,17 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
       ? await ImagePicker.requestMediaLibraryPermissionsAsync()
       : await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Permission needed', 'TaxTrail needs access to scan receipts. Everything stays on this device.');
+      // Once "Don't Allow" is tapped, iOS never asks again, so OK alone was a
+      // dead end: offer the way back (pre-launch review).
+      if (perm.canAskAgain) {
+        Alert.alert('Permission needed', 'TaxTrail needs access to scan receipts. Everything stays on this device.');
+      } else {
+        Alert.alert(
+          'Permission needed',
+          'TaxTrail needs access to scan receipts. Turn it on in Settings. Everything stays on this device.',
+          [{ text: 'Not now', style: 'cancel' }, { text: 'Open Settings', onPress: () => { void Linking.openSettings(); } }],
+        );
+      }
       return;
     }
     // Camera path goes through VisionKit's document scanner: it finds the

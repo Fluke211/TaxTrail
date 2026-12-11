@@ -965,6 +965,13 @@ Submission" without a separate pass.
 
 ---
 
+## APPROVED 2026-12-11 (D-110)
+
+Version 1.0 (build 8) reads PENDING_DEVELOPER_RELEASE: approved, and on sale
+only when Tyler presses **Release** in App Store Connect (TaxTrail, version
+1.0). The submission is COMPLETE with all five items APPROVED, including the
+three Pro products. Found by the daily watcher, through the API.
+
 ## RESUBMITTED 2026-12-10 with build 8 (D-110)
 
 Done through the API at Tyler's request (`step: asc-resubmit`, RUNBOOK): build

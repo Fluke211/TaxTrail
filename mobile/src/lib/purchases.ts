@@ -109,6 +109,24 @@ export async function manageSubscription(): Promise<void> {
  * Returns whether Pro is active afterwards, and says so either way. Silence
  * after tapping Restore is indistinguishable from a broken button.
  */
+// What a restore found, said out loud. Silence after tapping Restore is the
+// thing App Review rejected build 7 for (D-110), so both restore paths use it.
+// Resolves on OK, so a caller that goes on to open the scanner or a share
+// sheet can wait rather than present over the alert.
+function explainRestore(pro: boolean): Promise<void> {
+  return new Promise((done) => {
+    Alert.alert(
+      pro ? 'Purchases restored' : 'Nothing to restore',
+      pro
+        ? 'TaxTrail Pro is active on this device.'
+        : 'No previous purchase was found for this Apple Account. If you bought Pro '
+          + 'with a different Apple Account, sign in with that one and try again.',
+      [{ text: 'OK', onPress: () => done() }],
+      { cancelable: false },
+    );
+  });
+}
+
 export async function restorePurchases(): Promise<boolean> {
   if (!configured) {
     Alert.alert('Purchases not configured', 'TaxTrail Pro is unavailable in this build.');
@@ -117,13 +135,7 @@ export async function restorePurchases(): Promise<boolean> {
   try {
     const info = await Purchases.restorePurchases();
     const pro = info.entitlements.active[ENTITLEMENT_PRO] != null;
-    Alert.alert(
-      pro ? 'Purchases restored' : 'Nothing to restore',
-      pro
-        ? 'TaxTrail Pro is active on this device.'
-        : 'No previous purchase was found for this Apple Account. If you bought Pro '
-          + 'with a different Apple Account, sign in with that one and try again.',
-    );
+    void explainRestore(pro);
     return pro;
   } catch (e) {
     console.warn('restorePurchases failed', e);
@@ -181,7 +193,9 @@ export async function presentPaywall(): Promise<boolean> {
           if (choice === 'restore') {
             try {
               const info = await Purchases.restorePurchases();
-              return resolve(info.entitlements.active[ENTITLEMENT_PRO] != null);
+              const pro = info.entitlements.active[ENTITLEMENT_PRO] != null;
+              await explainRestore(pro);
+              return resolve(pro);
             } catch (e) {
               console.warn('restore failed', e);
               reportFailure(e, 'restore');

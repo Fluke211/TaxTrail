@@ -22,7 +22,7 @@ import { storeMemLearn, taxMemLearn, taxMemLookup } from '../lib/memory';
 import SelfCheckLine from '../components/SelfCheckLine';
 import { selfCheck } from '../lib/selfCheck';
 import { worthLearning } from '../lib/storeMemory';
-import { groupByMonth } from '../lib/receiptGroups';
+import { groupByMonth, money } from '../lib/receiptGroups';
 const RS = require('../lib/rateSource.js');
 const C = require('../lib/classifier.js');
 const DI = require('../lib/dateInput.js');
@@ -221,7 +221,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
                 : <View style={[s.thumb, s.noPhoto]}><Icon name="receipt-outline" size={18} color={T.muted2} /></View>}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.rowMerchant} numberOfLines={1}>{item.merchant}</Text>
-                <Text style={s.rowSub} numberOfLines={1}>
+                <Text style={s.rowSub} numberOfLines={2}>
                   {refund ? 'Refund · ' : ''}{item.date} · {item.category}
                   {allocs.length > 1 ? ` +${allocs.length - 1} split${allocs.length > 2 ? 's' : ''}` : ''}
                 </Text>
@@ -395,10 +395,6 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
  * Money as people write it. A refund is "-$28.88", never "$-28.88", which
  * is what toFixed after a dollar sign produced (DESIGN_REVIEW_2026-11, item 10).
  */
-function money(n: number | null | undefined): string {
-  const v = Number(n || 0);
-  return `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
-}
 
 const makeStyles = styled((T) => ({
   // One ledger line per receipt: hairline under it, no card around it (D-113).

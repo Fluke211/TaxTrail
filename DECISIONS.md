@@ -6239,6 +6239,13 @@ reproduction, an upgrade would be the guess this entry rules out, and a major
 version swapped in days before a review is a risk of its own. The app stays on
 10.6.0.
 
+**APPROVED 2026-12-11.** The watcher's run that morning read version 1.0 as
+`PENDING_DEVELOPER_RELEASE` and submission `27869d0f` as COMPLETE with all
+five items APPROVED, the three Pro products included: about 34 hours after the
+resubmission, against 15 days in the queue the first time. Tyler was pinged by
+push and Slack, and the watcher turned itself off. Release stays MANUAL; the
+reply in the review notes, with no change to the purchase code, was enough.
+
 ## D-111
 
 **Settings: controls and warnings stay in view, explanations fold away** (2026-11-28)
@@ -6629,6 +6636,66 @@ those tests fails on the first cut.
 **Not done:** the tax and subtotal are not learned, only the total; a wrong
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
+
+## D-122
+
+**The pre-launch review: what was fixed before r61, and what waits**
+(2026-12-11)
+
+Apple approved 1.0 on 2026-12-11 (D-110). Before r61 went out and Tyler
+pressed Release, he asked for "a final review by an agent ... to make sure all
+is well and looks good and feels good and is ready for primetime". Two ran
+independently: one on release safety and the code since r58, one on every
+screen and sheet, dark and light, from `tools/web-preview`.
+
+**The TXF export promised imports nobody can vouch for.** The row said
+"TurboTax, H&R Block and TaxAct import it". Checked against live sources:
+TurboTax imports TXF in its desktop software only, with Intuit's own
+community saying Online cannot; H&R Block's downloaded software has a TXF
+import path; nothing from TaxAct says it imports TXF, and its import pages
+list PDFs, CSV and its own files. TXF is a paid Pro feature, so the claim is
+narrowed to what holds: "For TurboTax Desktop and H&R Block software", with
+the help text saying TurboTax Online cannot import it. No `.txf` has ever been
+imported anywhere (STATUS item 8), so that test stays open. The App Store
+listing only ever said "TXF for tax software", which is accurate, and the
+retired PWA was left alone.
+
+**Fixed in r61, all JS:**
+
+- The receipt list cut the category to one line ("Supplies & Materi...",
+  "Personal (non-ded..."), the one fact the row is there for. Two lines now.
+- The fallback paywall's Restore said nothing on success or on "nothing to
+  restore": the same silence D-110 was about. Both restore paths now share
+  one message, and the paywall path waits for its OK, so a restore from the
+  scan or export limit cannot open the scanner or share sheet over the alert
+  (the follow-up safety check).
+- The paywall footer wrapped at 390 pt to "Terms of Use · Privacy Policy ·"
+  with Restore alone below; Restore is its own 44 pt line now. "Apple ID" is
+  "Apple Account", Apple's current name and the app's own elsewhere.
+- Summary's Upgrade row hard-coded "$39.99 a year"; the price comes from
+  StoreKit on the paywall and nowhere else now.
+- Money read "$18452.90" on a year's totals. One shared display formatter
+  groups thousands ("$18,452.90"); exports and edit fields are untouched.
+- The lock switch said "Require Face ID to open" on phones with Touch ID or
+  only a passcode. It reads "Require unlock to open", "Face ID, Touch ID or
+  your passcode", like the lock screen.
+- A refused camera or photo permission ended in an OK button, and iOS never
+  asks twice. It offers Open Settings now.
+- The release-safety review found no blocker. Its one finding: r61's tip-guide
+  pattern (`\s*:?\s*\$?\s*`) backtracked in cubic time on a long run of
+  spaces, over 60 seconds on 10,000 of them. Real scans never carry more than
+  a few dozen, but it is now written so each run matches one way only, back to
+  r58's speed, matching exactly the same text.
+
+**Left for later** (ROADMAP, Polish), none of them a reason to hold launch:
+the dark button contrast (a look change, Tyler's call), words in the figure
+font, the jargon the design review listed, empty states, and the App Store
+screenshots, which still show the card design from before Ledger.
+
+**Worth knowing:** a new customer's first session runs build 8's embedded
+r57, so the card-style screens beside Ledger Settings that Tyler flagged on
+2026-12-08, until a second cold launch picks up r61. Only a build changes
+that.
 
 ## D-121
 

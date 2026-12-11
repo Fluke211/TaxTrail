@@ -76,7 +76,7 @@ export function FallbackPaywall({ visible, packages, onPurchase, onRestore, onCl
               Subscriptions renew automatically unless auto-renew is turned off at
               least 24 hours before the end of the current period. Your account is
               charged for renewal within 24 hours of the end of the current period.
-              Manage or cancel in your Apple ID settings after purchase. Any unused
+              Manage or cancel in your Apple Account settings after purchase. Any unused
               portion of a free trial is forfeited when a subscription is purchased.
               The lifetime option is a one-time purchase and does not renew.
             </Text>
@@ -90,11 +90,12 @@ export function FallbackPaywall({ visible, packages, onPurchase, onRestore, onCl
             <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={10}>
               <Text style={s.link}>Privacy Policy</Text>
             </Pressable>
-            <Text style={s.dot}>·</Text>
-            <Pressable onPress={onRestore} hitSlop={10}>
-              <Text style={s.link}>Restore Purchases</Text>
-            </Pressable>
           </View>
+          {/* On its own line: at 390 pt the three links wrapped, leaving a
+              stray dot and Restore alone below (pre-launch review). */}
+          <Pressable onPress={onRestore} style={s.restore} accessibilityRole="button">
+            <Text style={s.link}>Restore purchases</Text>
+          </Pressable>
 
           <LedgerButton label="Not now" kind="secondary" onPress={onClose} style={{ marginTop: 26 }} />
         </ScrollView>
@@ -108,6 +109,7 @@ const makeStyles = styled((T) => ({
   body: { paddingHorizontal: 20, paddingBottom: 40 },
   sub: { color: T.muted, fontSize: T.fs.body, marginTop: 4, lineHeight: T.lh.body },
   legal: { color: T.muted2, fontSize: T.fs.xs, lineHeight: T.lh.xs, marginTop: 16 },
+  restore: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', marginTop: 20, gap: 8 },
   link: { color: T.accent, fontSize: T.fs.md },
   dot: { color: T.muted2, fontSize: T.fs.md },

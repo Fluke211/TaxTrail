@@ -2541,6 +2541,9 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
     shuffled.map((x) => x.key).join(',') === '2026-02,2025-01', shuffled.map((x) => x.key).join(','));
   check('groups: no receipts, no sections', RG.groupByMonth([]).length === 0);
   check('groups: a refund prints -$28.88, never $-28.88', RG.money(-28.88) === '-$28.88' && RG.money(5) === '$5.00');
+  check('money: thousands are grouped for display, refunds included',
+    RG.money(18452.9) === '$18,452.90' && RG.money(-1234567.5) === '-$1,234,567.50' && RG.money(999.99) === '$999.99'
+    && RG.money(1000) === '$1,000.00' && RG.money(null) === '$0.00', RG.money(18452.9));
 }
 
 // The self-check (D-114, D-115) has its own suite: __tests__/selfcheck.test.js.

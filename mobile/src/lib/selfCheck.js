@@ -45,7 +45,7 @@ var UNCONFIRMED = 'unconfirmed';
 var AMT = /(\(\s?)?(-\s?)?\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)[.,{}\[\]|]\s?\d{2}|\.\d{2})(?![.,]?\d)(\s?-|\s?CR\b|\s?\))?/g;
 var RATE = /(\d{1,2}(?:\.\d{1,4})?)\s?%/g;
 
-var GUIDE_WORDS = /suggest|guide|based on|percentages|\(\s*t[il1]p\b|\(\s*[t7il1|]otal\s*:?\s*\$?\s*\d|%\s*[:=(]|\bif you\b/i;
+var GUIDE_WORDS = /suggest|guide|based on|percentages|\(\s*t[il1]p\b|\(\s*[t7il1|]otal\s*(?::\s*)?(?:\$\s*)?\d|%\s*[:=(]|\bif you\b/i;
 var CHANGE = /\bchange\b/i;
 var CASH_BACK = /cash\s*(back|bk|out)|cashback|\bcb\s*amt\b/i;
 var TENDER = /\bcash\b(?!\s*(back|bk|out))|\btend|\bpaid\b|\bpayment\b/i;
