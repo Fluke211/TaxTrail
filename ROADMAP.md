@@ -289,6 +289,14 @@ what blocks what, not by size.
       - Capture's Recent list and the Receipts list draw a receipt two ways
       - The saved-receipt editor's top bar differs from the other sheets'
       - **The App Store screenshots predate Ledger** and show the card design
+- [ ] **1.0.1: build 9 with r61 embedded** (D-122): a fresh install's first
+      launch runs the embedded bundle, and build 8 carries r57, the card-style
+      screens. Also, in the same build, a short wait on the launch screen for
+      the newest update (`updates.fallbackToCacheTimeout`), so later updates
+      reach a fresh install's first launch too. Ship with the new screenshots and
+      the two new age-rating answers (both No). Needs Tyler's go for one build
+- [ ] **New App Store screenshots** in the Ledger look: the six slides, with
+      new screens dropped into the same captions (`tools/screenshots`)
 - [ ] **Import a `.txf` into TurboTax Desktop once** (STATUS item 8): still
       the only way to know the export works, and now the only TXF claim the
       app makes

@@ -6246,6 +6246,10 @@ resubmission, against 15 days in the queue the first time. Tyler was pinged by
 push and Slack, and the watcher turned itself off. Release stays MANUAL; the
 reply in the review notes, with no change to the purchase code, was enough.
 
+**RELEASED 2026-12-11.** Tyler pressed Release after the pre-launch review
+(D-122) and the js r61 publish; the API reads version 1.0 as
+READY_FOR_DISTRIBUTION.
+
 ## D-111
 
 **Settings: controls and warnings stay in view, explanations fold away** (2026-11-28)
