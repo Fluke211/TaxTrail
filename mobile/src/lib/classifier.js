@@ -430,9 +430,11 @@
    * so "TOTAL (TIP INCLUDED)" is still a total. Vision reads the "%" in these
    * lines as an "8" often enough ("258") that a test on "%" would miss them.
    * It reads the T of "Total" as I, l or 1 too ("$6.18 (Iotal $40.50)",
-   * pos-toast-0020), so those spellings count.
+   * pos-toast-0020), so those spellings count. Each run of spaces can match
+   * one way only: "\s*:?\s*\$?\s*" backtracked in cubic time on a long run
+   * of blanks (pre-launch review).
    */
-  var TIP_GUIDE = /\(\s*(t[il1]p|[t7il1|]otal)\s*:?\s*\$?\s*\d/i;
+  var TIP_GUIDE = /\(\s*(t[il1]p|[t7il1|]otal)\s*(?::\s*)?(?:\$\s*)?\d/i;
   // ...unless the line is itself a TOTAL line: "TOTAL 43.40 (TIP 0.00)" prints
   // the bill outside the parentheses, which a suggested tip never does.
   function isTipGuide(line) {

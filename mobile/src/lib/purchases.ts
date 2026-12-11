@@ -109,6 +109,18 @@ export async function manageSubscription(): Promise<void> {
  * Returns whether Pro is active afterwards, and says so either way. Silence
  * after tapping Restore is indistinguishable from a broken button.
  */
+// What a restore found, said out loud. Silence after tapping Restore is the
+// thing App Review rejected build 7 for (D-110), so both restore paths use it.
+function explainRestore(pro: boolean): void {
+  Alert.alert(
+    pro ? 'Purchases restored' : 'Nothing to restore',
+    pro
+      ? 'TaxTrail Pro is active on this device.'
+      : 'No previous purchase was found for this Apple Account. If you bought Pro '
+        + 'with a different Apple Account, sign in with that one and try again.',
+  );
+}
+
 export async function restorePurchases(): Promise<boolean> {
   if (!configured) {
     Alert.alert('Purchases not configured', 'TaxTrail Pro is unavailable in this build.');
@@ -117,13 +129,7 @@ export async function restorePurchases(): Promise<boolean> {
   try {
     const info = await Purchases.restorePurchases();
     const pro = info.entitlements.active[ENTITLEMENT_PRO] != null;
-    Alert.alert(
-      pro ? 'Purchases restored' : 'Nothing to restore',
-      pro
-        ? 'TaxTrail Pro is active on this device.'
-        : 'No previous purchase was found for this Apple Account. If you bought Pro '
-          + 'with a different Apple Account, sign in with that one and try again.',
-    );
+    explainRestore(pro);
     return pro;
   } catch (e) {
     console.warn('restorePurchases failed', e);
@@ -181,7 +187,9 @@ export async function presentPaywall(): Promise<boolean> {
           if (choice === 'restore') {
             try {
               const info = await Purchases.restorePurchases();
-              return resolve(info.entitlements.active[ENTITLEMENT_PRO] != null);
+              const pro = info.entitlements.active[ENTITLEMENT_PRO] != null;
+              explainRestore(pro);
+              return resolve(pro);
             } catch (e) {
               console.warn('restore failed', e);
               reportFailure(e, 'restore');

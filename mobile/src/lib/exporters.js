@@ -71,7 +71,7 @@
     return toCSV(table);
   }
 
-  // ---------- TXF v042 (TurboTax Desktop / H&R Block / TaxAct) ----------
+  // ---------- TXF v042 (TurboTax Desktop, H&R Block desktop software) ----------
   //
   // Refnums that use Record Format 3 ("$ amount / P description") rather than
   // format 1 ("$ amount"). The Frm column of the v042 refnum table is the

@@ -269,6 +269,29 @@ what blocks what, not by size.
 - [x] Free-tier gate covered by tests at the boundary — the decision moved to
       `src/lib/gates.js`, where "what happens on the 11th scan" is a unit test
       rather than eleven scans on a phone
+- [x] **Pre-launch review fixes** (D-122, js r61): TXF claims narrowed to what
+      is verified, receipt categories no longer cut off, a restore that says
+      what it found, the paywall footer, thousands separators, a lock label true
+      on every phone, and a way back after a refused camera permission
+- [ ] **Left from the pre-launch review** (D-122), none blocking:
+      - Dark-mode button text measures 3.71:1 (baselined in `check-contrast`);
+        filling with the light accent gives 5.74:1, which changes the look
+      - Words set in the figure font in Settings ("10 scans a month", "None
+        yet", the support email): a `mono` prop on `LedgerRow`
+      - Jargon still on screen: "high/low confidence", "Derived from receipt",
+        "NONE (PERSONAL)", "SCHEDULE C PART III (COGS)", "(L22)", "parsing bug"
+      - The archive reminder is set in tappable blue and does nothing
+      - Dates inside a month group could read "Dec 3" rather than "2026-12-03"
+      - The empty states: Summary exports headers with no rows; the empty
+        receipt list is one small grey line
+      - "Forget learned rates" can be tapped when there are none
+      - On an iPhone SE the fallback paywall's "Not now" sits below the fold
+      - Capture's Recent list and the Receipts list draw a receipt two ways
+      - The saved-receipt editor's top bar differs from the other sheets'
+      - **The App Store screenshots predate Ledger** and show the card design
+- [ ] **Import a `.txf` into TurboTax Desktop once** (STATUS item 8): still
+      the only way to know the export works, and now the only TXF claim the
+      app makes
 
 ### Store submission
 

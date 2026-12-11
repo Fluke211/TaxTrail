@@ -39,7 +39,7 @@ const C = require('../lib/classifier.js');
 const EXPORTS: { key: string; label: string; sub: string; pro: boolean }[] = [
   { key: 'csv', label: 'CPA spreadsheet (CSV)', sub: 'Grouped by IRS form, to send an accountant', pro: false },
   { key: 'xlsx', label: 'Excel workbook', sub: 'Totals by form, with sheets to sort and filter', pro: true },
-  { key: 'txf', label: 'Tax software (TXF)', sub: 'TurboTax, H&R Block and TaxAct import it', pro: true },
+  { key: 'txf', label: 'Tax software (TXF)', sub: 'For TurboTax Desktop and H&R Block software', pro: true },
   { key: 'qbo', label: 'QuickBooks Online', sub: 'A bank-transaction CSV for its importer', pro: true },
   { key: 'archive', label: 'Receipt archive (.zip)', sub: 'Every photo and the data, the copy you keep', pro: false },
 ];
@@ -62,9 +62,9 @@ const EXPORT_HELP: Record<string, { title: string; body: string }> = {
   },
   txf: {
     title: 'TXF for tax software',
-    body: 'The interchange format TurboTax, H&R Block and TaxAct import '
-      + 'directly, so category totals land on the right Schedule C lines '
-      + 'without retyping.\n\n'
+    body: 'The interchange format the downloaded versions of TurboTax and '
+      + 'H&R Block import, so category totals land on Schedule C lines '
+      + 'without retyping. TurboTax Online cannot import it.\n\n'
       + 'It carries totals, not individual receipts. Keep the archive for '
       + 'substantiation.',
   },
@@ -297,7 +297,7 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
         })}
         {!pro && (
           <LedgerRow label="Upgrade to TaxTrail Pro" tone="accent" chevron
-            sub="Unlimited scans and every export, $39.99 a year"
+            sub="Unlimited scans and every export"
             onPress={async () => { if (await presentPaywall()) onChanged(); }} />
         )}
       </LedgerSection>

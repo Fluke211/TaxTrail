@@ -380,7 +380,8 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
 
       <LedgerSection n="03" title="Lock">
         <LedgerSwitchRow
-          label="Require Face ID to open"
+          label="Require unlock to open"
+          sub="Face ID, Touch ID or your passcode"
           value={lockOn === true}
           disabled={!lockAvailable || lockOn == null}
           onValueChange={(next) => {

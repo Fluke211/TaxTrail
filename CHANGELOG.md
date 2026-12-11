@@ -11,6 +11,18 @@ visible version, and it gets recorded here.
 
 ## js r61 (2026-12-10), built, NOT yet published
 
+**Ready for launch** (D-122). A final review before publishing found, and r61
+now fixes:
+
+- The TXF export named three tax programs; only the desktop versions of
+  TurboTax and H&R Block are known to import it, so that is what it says.
+- Receipt categories were cut off in the list. They wrap now.
+- Restore on the backup purchase screen said nothing. It says what it found.
+- The purchase screen's links wrapped badly; Restore has its own line.
+- Big totals read "$18452.90". They read "$18,452.90" now.
+- The lock switch named Face ID on phones without it.
+- Refusing camera access left no way back. Open Settings is offered.
+
 **Square and Toast receipts read right** (D-121). The OCR bench now draws
 receipts in the shapes Square, Toast and Clover print, and Apple Vision's
 reading of them showed two ways the total went wrong:

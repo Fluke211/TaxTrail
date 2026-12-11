@@ -72,9 +72,12 @@ function groupByMonth(receipts) {
 }
 
 /** Money as people write it: "-$28.88", never "$-28.88". */
+// For display only, never for an export: "$18,452.90", and "-$28.88" for a
+// refund. The one copy every screen uses (pre-launch review).
 function money(n) {
   var v = Number(n || 0);
-  return (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2);
+  var s = Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (v < 0 ? '-' : '') + '$' + s;
 }
 
 module.exports = { groupByMonth: groupByMonth, monthKey: monthKey, monthTitle: monthTitle, money: money };
