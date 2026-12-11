@@ -6239,6 +6239,13 @@ reproduction, an upgrade would be the guess this entry rules out, and a major
 version swapped in days before a review is a risk of its own. The app stays on
 10.6.0.
 
+**APPROVED 2026-12-11.** The watcher's run that morning read version 1.0 as
+`PENDING_DEVELOPER_RELEASE` and submission `27869d0f` as COMPLETE with all
+five items APPROVED, the three Pro products included: about 34 hours after the
+resubmission, against 15 days in the queue the first time. Tyler was pinged by
+push and Slack, and the watcher turned itself off. Release stays MANUAL; the
+reply in the review notes, with no change to the purchase code, was enough.
+
 ## D-111
 
 **Settings: controls and warnings stay in view, explanations fold away** (2026-11-28)

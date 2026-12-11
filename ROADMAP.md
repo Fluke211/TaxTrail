@@ -30,13 +30,14 @@ what blocks what, not by size.
       `step: asc-iap` re-run confirms `READY_TO_SUBMIT` across the board.
 - [ ] **Test a sandbox purchase end to end** — monthly, annual and the lifetime
       unlock, plus Restore Purchases
-      **Now blocking resubmission (D-110):** App Review rejected 1.0 under
-      2.1(b) because it could not buy. Monthly first, through the live v2
-      paywall, then an iPad if one is available. Monthly on iPhone **passed
-      2026-11-28**, Pro unlocked. Annual, lifetime, Restore and iPad remain.
-- [ ] Confirm **App Store Small Business Program** acceptance (applied; Apple
-      quotes "over a month", and the 15% rate applies 15 days after the end of
-      the fiscal month of approval)
+      **No longer blocking: 1.0 was APPROVED 2026-12-11 (D-110).** App Review
+      had rejected it under 2.1(b) because it could not buy. Monthly on iPhone
+      **passed 2026-11-28**, Pro unlocked, and on a family iPad in
+      compatibility mode **2026-12-01**. Annual, lifetime and Restore are
+      still untried by us.
+- [x] Confirm **App Store Small Business Program** acceptance: accepted,
+      confirmed 2026-11-06 (STATUS). The 15% rate applies 15 days after the
+      end of the fiscal month of approval
 
 ### Correctness — the highest-risk item
 
