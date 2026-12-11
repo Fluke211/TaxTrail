@@ -975,9 +975,10 @@ Before he did, App Store Connect showed four banners, none of them blocking:
   They could not be answered yet: the age rating has no Edit while a version is
   pending developer release. Answer them when 1.0.1 is prepared.
 - **China mainland: Security Assessment, and an AIGC services declaration**:
-  only for apps sold there. TaxTrail is a US tax app; the recommendation was to
-  sell in the United States only (Pricing and Availability), which also keeps
-  it from users abroad it cannot help.
+  only for apps sold there. TaxTrail is a US tax app, so **Tyler set
+  availability to the United States only** (Pricing and Availability,
+  2026-12-11), which also keeps it from users abroad it cannot help. Changing
+  it needs no review.
 - **New ways to market apps**: the optional custom header, iOS 27 and later.
   Already parked.
 
