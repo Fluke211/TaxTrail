@@ -6666,7 +6666,9 @@ retired PWA was left alone.
   "Personal (non-ded..."), the one fact the row is there for. Two lines now.
 - The fallback paywall's Restore said nothing on success or on "nothing to
   restore": the same silence D-110 was about. Both restore paths now share
-  one message.
+  one message, and the paywall path waits for its OK, so a restore from the
+  scan or export limit cannot open the scanner or share sheet over the alert
+  (the follow-up safety check).
 - The paywall footer wrapped at 390 pt to "Terms of Use · Privacy Policy ·"
   with Restore alone below; Restore is its own 44 pt line now. "Apple ID" is
   "Apple Account", Apple's current name and the app's own elsewhere.
