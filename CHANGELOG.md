@@ -9,7 +9,7 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r61 (2026-12-10), built, NOT yet published
+## js r61 (2026-12-10), published 2026-12-11 (group `ba06cc69`)
 
 **Ready for launch** (D-122). A final review before publishing found, and r61
 now fixes:
@@ -47,7 +47,7 @@ as "(Iotal $40.50)" is still recognised.
 
 ---
 
-## js r60 (2026-12-10), built, NOT yet published
+## js r60 (2026-12-10), published 2026-12-11 in r61 (group `ba06cc69`)
 
 - **AutoZone refunds keep their sales tax** (D-120). A return printed as a
   column, with three GET lines and no tax total, recorded no tax at all, so
@@ -66,7 +66,7 @@ as "(Iotal $40.50)" is still recognised.
 
 ---
 
-## js r59 (2026-12-10), built, NOT yet published
+## js r59 (2026-12-10), published 2026-12-11 in r61 (group `ba06cc69`)
 
 **The redesign reaches the pop-ups** (D-119). After r58 the screens matched
 but the sheets that open over them did not:
