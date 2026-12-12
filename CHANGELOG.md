@@ -9,6 +9,17 @@ visible version, and it gets recorded here.
 
 ---
 
+
+## Unreleased: warm light page, darker dark-mode button (D-125)
+
+- **Light mode reads on a warm off-white page** instead of cool grey, as the
+  Ledger design was drawn. Every text colour still passes contrast.
+- **Dark mode's solid buttons are a deeper blue**, so their white text is easy
+  to read (5.74:1, up from 3.71:1). Save receipt, Unlock, Continue to Mail and
+  the tax-rate Use button.
+
+---
+
 ## js r62 (2026-12-12), built, NOT yet published: Read with positions, a developer switch
 
 The stamp reads js r62. JS only; build 8 already carries the module (D-124),
