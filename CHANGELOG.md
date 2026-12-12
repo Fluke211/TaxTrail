@@ -39,8 +39,7 @@ and the switch is off by default, so for customers r62 is the polish below.
 
 ## js r62 (2026-12-12), also in r62: the pre-launch review's polish list
 
-Not published and not yet given a revision: the stamp still reads js r61.
-Bump `JS_REVISION` when this goes out, over the air or embedded in build 9.
+Ships in js r62, over the air and embedded in build 9.
 All JS; nothing stored or exported changes (D-123).
 
 - Words on the right of a row ("10 scans a month", "None yet", the support
