@@ -6641,6 +6641,63 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-123
+
+**The pre-launch review's polish list, display only** (2026-12-12)
+
+D-122 left a list for after launch (ROADMAP, "Left from the pre-launch
+review"). All of it is done on branch `polish-build9` except the two looks that
+are Tyler's call, the dark button colour and the App Store screenshots, and the
+light page colour from D-119, which nobody touched.
+
+**The rule that shaped every item: change what is drawn, never what is
+stored.** The Schedule C labels, the form names, the confidence values and
+the rate-source strings each have a twin in the database or an export, so
+the screen's words come from a lookup applied where the label is drawn:
+`labels.js` (Schedule C lines, form headings, the category note),
+`rateSource.sourceText`, `receiptGroups.shortDay`, and `SC_DISPLAY` beside
+`SC_BY_NAME` in `rows.ts`. Each test pins both halves: the words changed, and
+the value underneath did not. The rate source turned out never to be stored or
+exported at all (a saved receipt keeps the rate alone), but its constants are
+compared against in code, so they stay too.
+
+**Calls that were not obvious:**
+
+- **An empty export is a disabled row, not an Alert.** With nothing in the
+  range the export rows are off and one bold line at the top of Export says
+  why. That is the pattern Settings already uses for the lock ("the reason
+  stays in view: it explains a switch that does nothing"), and it answers the
+  question before the tap rather than after. `exportRange.nothingToExport`.
+- **The fallback paywall lost its bottom "Not now"** rather than gaining a
+  second one. The close is in a pinned `LedgerSheetHeader`, as on every other
+  sheet, and the 34 pt title became the header's title. On an SE (375 x 667)
+  the whole sheet now fits: price and period, renewal terms, both links and
+  Restore are all above the fold, which is more than the review asked for.
+- **Capture's Recent rows are the receipt list's rows, compact.** One
+  `ReceiptLine` draws both. At full size the three rows added 24 points and
+  the preview put Capture's end at 618, plus about 42 for the free meter,
+  over the iPhone 14's 658. So on Capture the photo is 32 x 42 rather than
+  38 x 50 and the date and category take one line, which brings the row back
+  to the height it replaced. Same weight, photo, date format and amount.
+- **The empty photo switch is hidden, not disabled.** A dimmed switch beside
+  "0 photos" still asks a question with one answer. A stale "on" from an
+  earlier report cannot send anything either: images go only when there are
+  some.
+- **Dates:** "Dec 3" under a month heading; on Capture, with no heading, the
+  year is added only when it is not this one ("Aug 12, 2025"). VoiceOver hears
+  "December 3, 2026" in both. A date under "No date" stays as typed, because
+  that is what has to be fixed.
+- **The category note** says what to do rather than how sure the parser was:
+  "Chosen from what the receipt says", "Chosen from the receipt. Worth a
+  check.", "A best guess from the receipt. Check it."
+- **"js r61" stays in the stamp** (owner's rule), and the stamp was not bumped
+  here: this is unpublished. Whoever publishes it bumps `JS_REVISION`.
+
+Not seen on a device. Rendered before and after in `tools/web-preview`, dark
+and light, and at SE size for the paywall; the preview gained cases for the
+editor, both empty states, an auto-categorized review and the feedback sheet
+with a photo.
+
 ## D-122
 
 **The pre-launch review: what was fixed before r61, and what waits**

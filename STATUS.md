@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-11 · Update this file at the end of every working session.
+**Last updated:** 2026-12-12 · Update this file at the end of every working session.
 
 **Launch checklist: [issue #110](https://github.com/Fluke211/TaxTrail/issues/110).**
 That is the live list of what stands between here and the App Store, kept
@@ -718,6 +718,15 @@ waiting costs nothing, but do not gate launch on it.
   once credential work is finished — idle ones consume the storage allowance.
 
 ## Session log
+
+**2026-12-12** · The pre-launch review's polish list (D-122) is done on branch
+`polish-build9`, JS only, unmerged and unpublished (D-123): words out of the
+figure font, plain words for the jargon, no em dash in Schedule C lines, empty
+states for Summary's export and the receipt list, short dates in month groups,
+the paywall's close at the top on an SE, Capture's Recent drawn like the list,
+the editor's header like the other sheets'. Still Tyler's: the dark button
+colour, the light page colour and the App Store screenshots. The stamp still
+reads js r61; bump it when this is published.
 
 **2026-08-10** — **Renamed to TaxTrail** (D-026): 84 strings across 21 files,
 bundle identifier now `com.tylerthornbrue.taxtrail`, js r9. Six identifiers held
