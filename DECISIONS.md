@@ -6665,10 +6665,21 @@ as pages always were. `positions.choose` hands both readings to
 when the receipt contradicts today's figures and does not contradict theirs.
 That is D-114's "reads both ways and the self-check keeps whichever proves
 itself", read through D-115: "adds up" is never a reason to switch. No new
-policy was written. One guard sits on top, and it only ever keeps today's
-text: the rebuilt reading must itself be undisputed. `pick` skips a reading
-with no total, so without it a disputed rebuilt total could fill a missing
-one; the store memory applies the same guard (D-117).
+policy was written. Two guards sit on top, both the store memory's (D-117),
+and both only ever keep today's text:
+
+- **The rebuilt reading must itself be undisputed.** `pick` skips a reading
+  with no total, so without this a disputed rebuilt total could fill a
+  missing one.
+- **A rebuilt reading that moves today's total without adding up must print
+  that total on two lines at least.** Added after the review below. The
+  self-check never disputes a total below the subtotal (a coupon could explain
+  it) or above it (a tip could), so lines paired one row off at the foot read
+  "unconfirmed" and `pick` took them: on the Delta fixture, today's right
+  $90.09, disputed only for its missing tax, gave way to $6.09, the tax
+  figure paired with AMOUNT DUE, and the warning went with it. A misplaced
+  tax figure is printed once; a real total is usually printed again on the
+  card or paid line. Bench unchanged by it.
 
 **The store memory's refund rule was deliberately not carried over.** It
 exists because the memory learns from purchases only. The rebuilt reading is
@@ -6686,16 +6697,32 @@ merchant name changed on 12, eleven of them from an item line or a total label
 to the store's own name.
 
 **Failure is silent and total.** Today's text is made first, by the same
-call, before the module is asked. A missing module, a newer module version
-than this code knows, an error, a throw, 8 seconds without an answer on a
-page, no fragments, or a shape `rebuildLines` cannot be trusted with: today's
-text stays and the reason is recorded. One page failing means the whole
-receipt is read today's way, never half and half, and later pages are not
-asked. An expo-text-extractor failure still fails the scan, as in r61.
+call (`positions.readTodayPage`, which ocr.ts hands its resize and the
+extractor), before the module is asked. A missing module, a newer module
+version than this code knows, an error, a throw, a timeout, no fragments on a
+page that has text, or a shape `rebuildLines` cannot be trusted with: today's
+text stays and the reason is recorded. A blank page is blank both ways, not a
+failure. One page failing means the whole receipt is read today's way, never
+half and half, and later pages are not asked. An expo-text-extractor failure
+still fails the scan, as in r61.
+
+**The 8 second timeout does not shorten the wait on build 8.** Expo runs
+every native async call without a queue of its own on one shared serial
+queue (expo-modules-core 55, `AsyncFunctionDefinition.swift`), which also
+serves expo-text-extractor, the image manipulator and the file system. After
+a timeout the JavaScript gives up on the answer, but the next page's resize
+and read, or the stored copy's, still wait behind the slow read, and `ms`
+under-reports because it stops at the timeout. The timeout only keeps a hung
+read from hanging the scan. `recognize()` now runs on a queue of its own
+(`ReceiptOcrModule.swift`), which lands with build 9; it is native, so the
+OTA is unaffected, and it has not been compiled yet (`ios-compile.yml` is
+the free check before the build).
 
 **With the switch off nothing changes**: the module is never touched, no
-record is written, and `accuracy.test.js` compares the scan text with r61's
-loop, copied verbatim, over 19 scans of one to three pages.
+record is written, the snapshot stored is the very object r61 stored, and
+`accuracy.test.js` compares the scan text with r61's loop, copied verbatim,
+over 20 scans of one to three pages, asserts the 1600 px and 0.92 working
+copy, and feeds the extractor padded lines, empty strings and a null.
 
 **Diagnostics.** A scan made with the switch on adds `reading` to the stored
 parser snapshot: which text was kept and why, both readings' self-check tiers,
@@ -6706,6 +6733,10 @@ with their positions, in the bench's own `read.json` shape, and the reading
 not kept. The diagnostics export lifts it into its own `reading` field, so
 `parserSaid` stays the parser's answer and every other row exports as before
 (the version stays 2). `edited.js` compares named fields, so it is unaffected.
+The row is now "Parser diagnostics (scanned text)", since a switched receipt's
+text is rebuilt, not raw. The corpus takes raw text only: for an entry whose
+`reading.path` is "positions", the `.txt` comes from `reading.otherText`, and
+without it the receipt stays out (`__tests__/corpus/README.md`).
 
 **Measured** on the bench's last run, 390 receipts read by real Vision
 (`score-bench.js` now prints this table):
@@ -6730,11 +6761,26 @@ device, so its timing, the `same` flag and real thermal paper are open. Two
 Vision passes per page is the cost of keeping today's text exactly; `ms` is
 recorded so the phone test can say what it is.
 
-**Before turning it on for everyone:** the phone test; then decide whether
-everyone's receipts should keep the fragments, which today only developer
-options do. They come to about 140 bytes a fragment: 3 to 5 KB on a bench
-receipt, nearer 15 KB on a long Costco one, held in the database, in memory
-with every receipt the app loads, and in every archive.
+**Before turning it on for everyone:**
+
+- the phone test;
+- **keep the raw text for everyone.** Without developer options a switched
+  receipt stores only the rebuilt lines, so its diagnostics carry no raw
+  Vision text at all, and a scanning-problem report from a user could not
+  become a corpus receipt. The raw text is small: under 2.3 KB on every real
+  receipt in the corpus;
+- decide whether everyone's receipts keep the fragments, which today only
+  developer options do. They come to about 140 bytes a fragment: 3 to 5 KB on
+  a bench receipt, nearer 15 KB on a long Costco one, held in the database, in
+  memory with every receipt the app loads, and in every archive;
+- build 9 on a phone, for the queue of its own.
+
+**Reviewed before merge** (an independent review, D-094's practice), no
+blockers. Fixed from it: the one-row-off swap above, the timeout claim, the
+diagnostics label and the corpus rule, today's path made a pure function the
+test drives (a resize to 1200, a trim or a filter on the lines all went
+uncaught before), a blank page no longer switching positions off, and the
+module lookup in Settings made only once developer options are on.
 
 ## D-123
 

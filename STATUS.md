@@ -724,9 +724,12 @@ waiting costs nothing, but do not gate launch on it.
 build 8 carries is wired into the scan behind a developer switch, off by
 default. The rebuilt lines are kept only where the receipt disputes the usual
 reading and not theirs; with the switch off a scan is r61's exactly. Bench:
-total and tax right 264 to 314 of 390, nothing made wrong. Never run on a
-phone: that test is next, then a one-line change turns it on for everyone.
-The stamp still reads js r61; bump it when this is published.
+total and tax right 264 to 314 of 390, nothing made wrong. An independent
+review found no blocker; its fixes are in (D-124), including a guard against
+lines paired one row off and a queue of its own for the module in build 9.
+Never run on a phone: that test is next. Before the one-line change that
+turns it on for everyone, keep the raw text for everyone. The stamp still
+reads js r61; bump it when this is published.
 
 **2026-12-12** · The pre-launch review's polish list (D-122) is done on branch
 `polish-build9`, JS only, unmerged and unpublished (D-123): words out of the

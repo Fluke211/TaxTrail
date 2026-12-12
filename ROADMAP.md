@@ -232,8 +232,14 @@ what blocks what, not by size.
       diagnostics export carries the positions. Bench: total and tax right
       264 to 314 of 390, nothing made wrong. Left:
       - [ ] A phone test with the switch on (never run on a device yet)
+      - [ ] Keep the raw text for everyone: without developer options a
+            switched receipt keeps only the rebuilt lines, so its diagnostics
+            have no raw Vision text for the corpus
       - [ ] Decide whether everyone's receipts keep the fragments (about
             140 bytes each; today only with developer options on)
+      - [ ] Build 9: `recognize()` on its own queue (in `ReceiptOcrModule.swift`,
+            not compiled yet; run `ios-compile.yml` first). On build 8 the
+            8 s timeout does not shorten the wait
       - [ ] Turn it on for everyone: `READ_WITH_POSITIONS_DEFAULT` in
             `positions.js`, one line, an OTA
       - [ ] If the module's text matches expo-text-extractor's on the phone
