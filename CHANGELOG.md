@@ -9,11 +9,10 @@ visible version, and it gets recorded here.
 
 ---
 
-## Unreleased (branch `positions-switch`): Read with positions, a developer switch
+## js r62 (2026-12-12), built, NOT yet published: Read with positions, a developer switch
 
-Not published and not yet given a revision: the stamp still reads js r61.
-Bump `JS_REVISION` when this goes out. JS only; build 8 already carries the
-module (D-124).
+The stamp reads js r62. JS only; build 8 already carries the module (D-124),
+and the switch is off by default, so for customers r62 is the polish below.
 
 - **Read with positions**, in Settings > Developer, off by default. With it
   on, each scanned page is also read by the `receipt-ocr` module, which keeps
@@ -38,7 +37,7 @@ module (D-124).
 
 ---
 
-## Unreleased (branch `polish-build9`): the pre-launch review's polish list
+## js r62 (2026-12-12), also in r62: the pre-launch review's polish list
 
 Not published and not yet given a revision: the stamp still reads js r61.
 Bump `JS_REVISION` when this goes out, over the air or embedded in build 9.
