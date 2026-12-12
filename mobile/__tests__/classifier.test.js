@@ -2546,6 +2546,87 @@ const sumTaxOf = (lines) => C.parseReceipt(lines.join("\n")).taxTotal;
     && RG.money(1000) === '$1,000.00' && RG.money(null) === '$0.00', RG.money(18452.9));
 }
 
+// ------------------------------------------------- display-only words (D-122 polish)
+// What the screen says in place of a stored or exported value. Each test pins
+// both halves: the words changed, and the value underneath did not.
+{
+  const RG = require('../src/lib/receiptGroups.js');
+  // Dates inside a month group: "Dec 3" under "December 2026".
+  check('short date: a day under its month heading reads "Dec 3"', RG.shortDay('2026-12-03') === 'Dec 3', RG.shortDay('2026-12-03'));
+  check('short date: no leading zero, every month named',
+    RG.shortDay('2026-01-09') === 'Jan 9' && RG.shortDay('2025-09-30') === 'Sep 30', RG.shortDay('2026-01-09'));
+  check('short date: an unreadable date comes back exactly as typed, to be fixed',
+    RG.shortDay('7-25-2026') === '7-25-2026' && RG.shortDay('2025-13-01') === '2025-13-01' && RG.shortDay('') === '');
+  check('short date: Recent adds the year only when it is not this one',
+    RG.dayLabel('2026-12-03', 2026) === 'Dec 3' && RG.dayLabel('2025-08-12', 2026) === 'Aug 12, 2025',
+    RG.dayLabel('2025-08-12', 2026));
+  check('short date: VoiceOver hears the month in full, with the year',
+    RG.spokenDay('2026-12-03') === 'December 3, 2026', RG.spokenDay('2026-12-03'));
+  check('short date: VoiceOver gets an unreadable date as typed', RG.spokenDay('7-25-2026') === '7-25-2026');
+
+  // The export-empty guard: no file of headers and no rows.
+  const ER2 = require('../src/lib/exportRange.js');
+  check('export guard: something in range, nothing to say', ER2.nothingToExport(6, 2) === null);
+  check('export guard: no receipts at all points to Capture',
+    /Capture/.test(ER2.nothingToExport(0, 0) || ''), ER2.nothingToExport(0, 0));
+  check('export guard: an empty range says to choose another',
+    /range/.test(ER2.nothingToExport(6, 0) || '') && ER2.nothingToExport(6, 0) !== ER2.nothingToExport(0, 0),
+    ER2.nothingToExport(6, 0));
+  const r2025 = ER2.makeRange('year', { year: 2024 });
+  const none = ER2.filterByRange([{ date: '2026-12-03' }, { date: '' }], r2025);
+  check('export guard: a year with only undated receipts left out is still empty',
+    ER2.nothingToExport(2, none.receipts.length) != null);
+
+  // Where a tax rate came from, in words. The constants are identities and stay.
+  check('rate source: "derived from receipt" is said in plain words',
+    RS.sourceText(RS.DERIVED) === 'Worked out from the tax and subtotal', RS.sourceText(RS.DERIVED));
+  check('rate source: the stored identities are unchanged',
+    RS.DERIVED === 'derived from receipt' && RS.PRINTED === 'printed on receipt' && RS.ENTERED === 'entered by you');
+  check('rate source: every source has words, and an unknown one is capitalised, not lost',
+    [RS.PRINTED, RS.REMEMBERED, RS.DERIVED, RS.LAST_USED, RS.NONE, RS.ENTERED].every((x) => RS.sourceText(x) && RS.sourceText(x) !== x)
+    && RS.sourceText('as saved') === 'As saved' && RS.sourceText('') === '');
+
+  const L = require('../src/lib/labels.js');
+  const LR = require('../src/lib/recategorize.js');
+  const DASH = /[—–]/;
+  // Schedule C lines: a middle dot on screen, the IRS label untouched underneath.
+  const meals = C.CATEGORIES.find((c) => c.name === 'Business Meals');
+  check('schedule line: shown with a middle dot, no em dash',
+    L.scheduleLineText(meals.scheduleC, meals.name) === 'Line 24b · Deductible meals (50%)', L.scheduleLineText(meals.scheduleC, meals.name));
+  check('schedule line: the stored label still carries the IRS dash (exports use it)', DASH.test(meals.scheduleC));
+  check('schedule line: no category is shown with a dash',
+    C.CATEGORIES.every((c) => !DASH.test(L.scheduleLineText(c.scheduleC, c.name))),
+    C.CATEGORIES.map((c) => L.scheduleLineText(c.scheduleC, c.name)).filter((t) => DASH.test(t)).join(' | '));
+  const gm = C.CATEGORIES.find((c) => c.name === 'General Merchandise');
+  check('schedule line: General Merchandise is said in words, not "(L22)"',
+    !/\(L\d/.test(L.scheduleLineText(gm.scheduleC, gm.name)) && /line 22/.test(L.scheduleLineText(gm.scheduleC, gm.name)),
+    L.scheduleLineText(gm.scheduleC, gm.name));
+  check('schedule line: the classifier\'s own General Merchandise label is untouched', /\(L22\)/.test(gm.scheduleC));
+  // Summary's form headings.
+  check('form heading: "None (personal)" reads as personal, not deductible',
+    L.formHeading('None (personal)') === 'Personal, not deductible', L.formHeading('None (personal)'));
+  check('form heading: COGS is spelled out', L.formHeading('Schedule C Part III (COGS)') === 'Schedule C · Cost of goods sold');
+  check('form heading: every form the classifier can return has words, an unknown one passes through',
+    ['Inventory / COGS', 'Home Office', 'Depreciation / Equipment', 'Charitable Donation', 'Personal (non-deductible)',
+      'Uncategorized', 'Office Supplies'].every((cat) => L.formHeading(C.taxFormOf(cat)) && !/\(/.test(L.formHeading(C.taxFormOf(cat))))
+    && L.formHeading('Something new') === 'Something new');
+  check('form heading: the export keys are unchanged',
+    C.taxFormOf('Personal (non-deductible)') === 'None (personal)' && C.taxFormOf('Inventory / COGS') === 'Schedule C Part III (COGS)');
+  // The category note under the review form's category.
+  check('category note: no "confidence" jargon at any level',
+    ['high', 'medium', 'low', ''].every((c) => !/confidence/i.test(L.categoryNote('Business Meals', c))));
+  check('category note: high and low say different things',
+    L.categoryNote('Business Meals', 'high') !== L.categoryNote('Business Meals', 'low'));
+  check('category note: the user\'s own pick and a remembered name keep their words',
+    L.categoryNote('Business Meals', LR.CHOSEN) === 'The category you chose'
+    && L.categoryNote('Business Meals', LR.REMEMBERED) === 'From a merchant name you saved');
+  check('category note: Uncategorized asks for a pick whatever the confidence',
+    L.categoryNote('Uncategorized', 'high') === 'No category could be chosen. Pick one.');
+  check('display words: none of them carries an em or en dash',
+    ![RG.shortDay('2026-12-03'), ER2.nothingToExport(0, 0), ER2.nothingToExport(3, 0), L.categoryNote('X', 'low'),
+      L.categoryNote('X', 'medium'), L.categoryNote('X', 'high')].some((t) => DASH.test(t)));
+}
+
 // The self-check (D-114, D-115) has its own suite: __tests__/selfcheck.test.js.
 
 console.log(`\n${pass} passed, ${fail} failed`);

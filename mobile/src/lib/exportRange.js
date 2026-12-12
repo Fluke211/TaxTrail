@@ -137,7 +137,26 @@ function yearsPresent(receipts) {
   return Object.keys(seen).sort().reverse().map(Number);
 }
 
+/*
+ * Why there is nothing to export, or null when there is something.
+ *
+ * Every export used to run on an empty selection and hand the share sheet a
+ * file of headers and no rows (pre-launch review), which looks like the export
+ * lost the receipts. Summary disables the export rows instead and shows this
+ * line where they are, the way Settings keeps the reason a switch is off in
+ * view.
+ *
+ * @param allCount     every receipt on the phone
+ * @param scopedCount  the ones the chosen range selects
+ */
+function nothingToExport(allCount, scopedCount) {
+  if (scopedCount > 0) return null;
+  if (!allCount) return 'Nothing to export yet. Scan a receipt on Capture and it can be exported from here.';
+  return 'No receipts in this range, so there is nothing to export. Choose another range above.';
+}
+
 module.exports = {
+  nothingToExport: nothingToExport,
   isoDay: isoDay,
   makeRange: makeRange,
   inRange: inRange,

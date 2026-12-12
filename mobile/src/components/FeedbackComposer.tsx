@@ -88,6 +88,10 @@ export default function FeedbackComposer({ visible, receipts, kind, onClose }: {
     () => receipts.filter((r) => r.imagePath).length,
     [receipts],
   );
+  // What the diagnostics cover: the one receipt being reported, or all of them.
+  const whose = kind === 'scan' && receipts.length === 1
+    ? 'this receipt'
+    : `your ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}`;
 
   const reset = useCallback(() => {
     setMessage(''); setWithDiagnostics(false); setWithImages(false);
@@ -119,7 +123,10 @@ export default function FeedbackComposer({ visible, receipts, kind, onClose }: {
       let attachedImages = 0;
       let skippedImages = 0;
       let missingImages = 0;
-      if (withImages) {
+      // The switch is hidden when there is no photo, so a stale "on" from an
+      // earlier report must not count either.
+      const sendImages = withImages && imageCount > 0;
+      if (sendImages) {
         // Sizes have to be read before choosing, because the cap is in bytes.
         // `resolveImage` first: a row holds `receipts/x.jpg`, which has no
         // scheme, so getInfoAsync reports it missing and every photograph is
@@ -153,7 +160,7 @@ export default function FeedbackComposer({ visible, receipts, kind, onClose }: {
           version: versionStamp(),
           receiptCount: receipts.length,
           includeDiagnostics: withDiagnostics,
-          includeImages: withImages,
+          includeImages: sendImages,
           imageCount: attachedImages,
         }),
         attachments,
@@ -181,7 +188,7 @@ export default function FeedbackComposer({ visible, receipts, kind, onClose }: {
     } finally {
       setSending(false);
     }
-  }, [kind, message, receipts, withDiagnostics, withImages, reset, onClose]);
+  }, [kind, message, receipts, withDiagnostics, withImages, imageCount, reset, onClose]);
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -209,14 +216,24 @@ export default function FeedbackComposer({ visible, receipts, kind, onClose }: {
               on={withDiagnostics}
               onToggle={() => setWithDiagnostics(!withDiagnostics)}
               label={F.ATTACHMENT_LABELS.diagnostics}
-              detail={`The text the scanner read from your ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}, and what it made of it. This is what makes a parsing bug fixable. It includes merchant names and amounts.`}
+              detail={`The text the scanner read from ${whose}, and what it made of it. With it, a receipt that read wrongly can be fixed. It includes merchant names and amounts.`}
             />
-            <Check
-              on={withImages}
-              onToggle={() => setWithImages(!withImages)}
-              label={F.ATTACHMENT_LABELS.images}
-              detail={`${imageCount} photo${imageCount === 1 ? '' : 's'}. Only useful for a scanning problem. The picture usually shows why a receipt read badly when the text alone does not.`}
-            />
+            {/*
+              Not offered when there is no photo to send: a live switch beside
+              "0 photos" attached nothing (pre-launch review). On the scanning
+              problem sheet the title already says what the photo is for, so
+              the detail does not say it again.
+            */}
+            {imageCount > 0 && (
+              <Check
+                on={withImages}
+                onToggle={() => setWithImages(!withImages)}
+                label={F.ATTACHMENT_LABELS.images}
+                detail={kind === 'scan'
+                  ? `${imageCount} photo${imageCount === 1 ? '' : 's'}. The picture usually shows why a receipt read badly when the text alone does not.`
+                  : `${imageCount} photo${imageCount === 1 ? '' : 's'}. Only useful for a scanning problem. The picture usually shows why a receipt read badly when the text alone does not.`}
+              />
+            )}
           </LedgerSection>
 
           {/*

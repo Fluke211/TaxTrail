@@ -15,7 +15,8 @@ import type { Receipt } from '../lib/db';
 import { isBusiness, allocationsOf } from '../lib/rows';
 const P = require('../lib/prorate.js');
 import { exportCSV, exportTXF, exportQBO, exportXLSX, exportArchive } from '../lib/exportShare';
-import { makeRange, filterByRange, yearsPresent, type ExportRange } from '../lib/exportRange';
+import { makeRange, filterByRange, nothingToExport, yearsPresent, type ExportRange } from '../lib/exportRange';
+import { formHeading } from '../lib/labels';
 import { presentPaywall } from '../lib/purchases';
 import { versionStamp } from '../lib/version';
 import { readArchiveMark } from '../lib/backupMemory';
@@ -215,6 +216,14 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
     return BS.backupSummary(advice) || null;
   })();
 
+  /*
+   * Nothing in the range, or nothing at all: the export rows are off and this
+   * says why, where they are. They used to run anyway and share a file with
+   * headers and no rows (pre-launch review). Off rather than an Alert, so the
+   * reason is in view before anybody taps, as Settings does for its lock.
+   */
+  const emptyNote = nothingToExport(receipts.length, scoped.receipts.length);
+
   const exportFns: Record<string, (r: ExportRange) => Promise<void>> = {
     csv: (r) => exportCSV(receipts, r),
     xlsx: (r) => exportXLSX(receipts, r),
@@ -250,7 +259,9 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
         <LedgerSection n={num()} title="By tax form">
           {stats.forms.map(([form, cats]) => (
             <View key={form}>
-              <Text style={s.formName}>{form.toUpperCase()}</Text>
+              {/* The words, not the export's key: "Personal, not deductible"
+                  rather than "None (personal)" (labels.js). */}
+              <Text style={s.formName}>{formHeading(form).toUpperCase()}</Text>
               {[...cats.entries()].sort((a, b) => b[1] - a[1]).map(([cat, amt]) => (
                 <LedgerRow key={cat} label={cat} value={money(amt)} valueTone="normal" />
               ))}
@@ -268,7 +279,8 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
       )}
 
       <LedgerSection n={num()} title="Export">
-        {nudge && <Text style={s.nudge}>{nudge} The archive below is the copy you keep.</Text>}
+        {nudge && !emptyNote && <Text style={s.nudge}>{nudge} The archive below is the copy you keep.</Text>}
+        {emptyNote && <Text style={s.nudge}>{emptyNote}</Text>}
         {EXPORTS.map((x) => {
           const locked = x.pro && !pro;
           /*
@@ -283,8 +295,9 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
                 label={x.label}
                 sub={x.sub}
                 value={locked ? 'PRO' : undefined}
+                mono={false}
                 busy={busyExport === x.key}
-                disabled={busyExport != null && busyExport !== x.key}
+                disabled={emptyNote != null || (busyExport != null && busyExport !== x.key)}
                 onPress={() => gated(x.key, () => exportFns[x.key](range), x.pro)}
                 accessibilityLabel={`Export ${x.label}. ${x.sub}${locked ? '. Pro' : ''}`}
               />
@@ -323,9 +336,12 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
 const makeStyles = styled((T) => ({
   // A form's name over its categories, inside "By tax form".
   formName: { color: T.muted, fontSize: T.fs.xs, fontWeight: '700', letterSpacing: 0.8, marginTop: 16, marginBottom: 2 },
-  /* Accent, not danger: this is information. An alarm every time somebody
-     opens Summary would train them to ignore it. */
-  nudge: { color: T.accent, fontSize: T.fs.sm, lineHeight: T.lh.sm, fontWeight: '600', marginTop: 10, marginBottom: 2 },
+  /* Ink, not danger: this is information. An alarm every time somebody opens
+     Summary would train them to ignore it. Not the accent either, which on
+     this page means "tap me" and this line does nothing when tapped
+     (pre-launch review). Bold, as Settings' "None yet" is, for a fact that
+     wants attention. */
+  nudge: { color: T.text, fontSize: T.fs.sm, lineHeight: T.lh.sm, fontWeight: '600', marginTop: 10, marginBottom: 2 },
   exportLine: { flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: T.line },
   infoBtn: { padding: 8 },
   version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 24, letterSpacing: 0.3, fontFamily: MONO },

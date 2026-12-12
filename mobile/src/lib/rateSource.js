@@ -149,7 +149,32 @@ function rateAtSave(text, openedWith) {
   return { apply: true, rate: r.rate };
 }
 
+/*
+ * Where a rate came from, as the screen says it (pre-launch review). The
+ * constants above are identities the code compares against, so they stay as
+ * they are; only the words under "Tax rate" change. None of them is stored on
+ * a receipt or written into an export: a saved receipt keeps the rate alone.
+ *
+ * "Derived from receipt" was the one the review flagged. What it means is that
+ * no rate was printed, so the rate is the receipt's tax over its subtotal.
+ */
+var SOURCE_TEXT = {};
+SOURCE_TEXT[PRINTED] = 'Printed on the receipt';
+SOURCE_TEXT[REMEMBERED] = 'Remembered for this city';
+SOURCE_TEXT[DERIVED] = 'Worked out from the tax and subtotal';
+SOURCE_TEXT[LAST_USED] = 'The rate used last time';
+SOURCE_TEXT[NONE] = 'Not found on the receipt';
+SOURCE_TEXT[ENTERED] = 'Entered by you';
+
+function sourceText(source) {
+  if (!source) return '';
+  if (Object.prototype.hasOwnProperty.call(SOURCE_TEXT, source)) return SOURCE_TEXT[source];
+  var t = String(source);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 module.exports = {
+  sourceText: sourceText,
   rateAtSave: rateAtSave,
   pickRate: pickRate,
   shouldLearn: shouldLearn,
