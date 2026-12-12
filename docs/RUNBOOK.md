@@ -564,7 +564,10 @@ light, 390 points wide. Not in the default set, but there to ask for: `editor`
 category the classifier chose, a rate worked out from the receipt),
 `feedback-general` and `feedback-photo`. `SCREENS=picker,lock` renders only
 those; `SCALE=2 HEIGHT=844` makes screenshots a person will look at, and
-`WIDTH=375 HEIGHT=667` is an iPhone SE, the smallest screen the app supports. It also prints where
+`WIDTH=375 HEIGHT=667` is an iPhone SE, the smallest screen the app supports.
+`DEV=1` opens with developer options unlocked, so `settings` shows the
+Developer section (on the web the positions module is absent, so its switch
+shows disabled with the reason). It also prints where
 Capture ends, against the iPhone 14's room for it. **About 40 seconds, free**, and the
 app itself is never touched. Add a screen by adding a case to
 `tools/web-preview/harness.tsx`.
@@ -1005,7 +1008,13 @@ positions from the run's artifact.
   the generator, and prints the parser on today's text against rebuilt lines and
   what the self-check would show. To score a run here: download its artifact
   (`gh api repos/Fluke211/TaxTrail/actions/runs/<id>/artifacts`, then the zip),
-  and `node tools/ocr-bench/score-bench.js specs.json read.json`.
+  and `node tools/ocr-bench/score-bench.js specs.json read.json`. Its last
+  table is the app itself with **Read with positions** on (D-124): what
+  `positions.js` keeps, against today's text alone.
+- **Turning Read with positions on for everyone** is one line,
+  `READ_WITH_POSITIONS_DEFAULT` in `mobile/src/lib/positions.js`, shipped as an
+  OTA: free, no build, back off the same way. Only after the phone test, and
+  after deciding whether everyone's receipts keep the fragments (D-124).
 
 ---
 

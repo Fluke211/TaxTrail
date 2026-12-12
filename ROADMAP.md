@@ -224,12 +224,25 @@ what blocks what, not by size.
 - [x] **AutoZone refunds lose their sales tax** (D-120, js r60): the column of
       GET lines is summed when it proves itself, and a column refund keeps its
       minus. Pinned: $1.88 and $5.88 on the three returns
-- [ ] **Keep Vision's positions** (D-114): `mobile/modules/receipt-ocr`, built
-      and compiling (r55, not yet called). Our own module in `mobile/modules/`,
-      shipped switched off in a build, switched on over the air after a phone
-      test. The parser reads both ways and the self-check keeps whichever
-      proves itself. The diagnostics export carries positions. Rides in build
-      8 only if ready when the iPad test passes, Tyler's call
+- [ ] **Keep Vision's positions** (D-114, D-124): `mobile/modules/receipt-ocr`,
+      in build 8. Wired into the scan behind the developer switch **Read with
+      positions**, off by default, on branch `positions-switch` (unmerged). The
+      parser reads both ways and `readings.pick` keeps the rebuilt lines only
+      where the receipt disputes the usual reading and not theirs; the
+      diagnostics export carries the positions. Bench: total and tax right
+      264 to 314 of 390, nothing made wrong. Left:
+      - [ ] A phone test with the switch on (never run on a device yet)
+      - [ ] Decide whether everyone's receipts keep the fragments (about
+            140 bytes each; today only with developer options on)
+      - [ ] Turn it on for everyone: `READ_WITH_POSITIONS_DEFAULT` in
+            `positions.js`, one line, an OTA
+      - [ ] If the module's text matches expo-text-extractor's on the phone
+            (`same` in the diagnostics), read each page once instead of twice
+- [ ] **Rebuilt lines first?** (D-124) The switch fixes only what the
+      self-check disputes; 74 of 390 bench receipts stay wrong without a
+      warning. Putting the rebuilt reading first measures 373 right and 15
+      silent, but it is a change to readings.js's rule (D-115), so it waits for
+      the phone test and the parity test, and Tyler's call
 - [x] **The OCR bench at scale** (D-116): 300 synthetic receipts drawn with
       damage and read by real Vision on every parser change, in about six
       minutes. Rebuilt lines take the tax from 161 to 243 of 245

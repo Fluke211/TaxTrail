@@ -6641,6 +6641,101 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-124
+
+**"Read with positions": the receipt-ocr module wired into the scan, behind a
+developer switch that is off** (2026-12-12)
+
+Step 2 of D-114, the JavaScript half. Build 8 carries `receipt-ocr`; nothing
+called it. Now the Developer section has a switch, **Read with positions**
+("Puts each price back on the line with its label"), stored in AsyncStorage as
+`rs.readPositions.v1`. Its default is one constant,
+`READ_WITH_POSITIONS_DEFAULT` in `mobile/src/lib/positions.js`, so turning it on
+for everyone is a one-line OTA. On a binary without the module (builds 3 to 7)
+the switch shows off and disabled, with the reason, as the lock switch does.
+Turning developer options off puts the switch back to the default, so no
+setting keeps acting from a section nobody can see.
+
+**How a scan chooses, and where.** `positions.readPages` reads each page
+exactly as r61 did (the 1600 px working copy, expo-text-extractor, lines joined
+with a newline), and then, with the switch on, asks the module for the same
+working copy. Lines are rebuilt per page with `layout.rebuildLines` and joined
+as pages always were. `positions.choose` hands both readings to
+`readings.pick`, today's first: the rebuilt lines replace today's text only
+when the receipt contradicts today's figures and does not contradict theirs.
+That is D-114's "reads both ways and the self-check keeps whichever proves
+itself", read through D-115: "adds up" is never a reason to switch. No new
+policy was written. One guard sits on top, and it only ever keeps today's
+text: the rebuilt reading must itself be undisputed. `pick` skips a reading
+with no total, so without it a disputed rebuilt total could fill a missing
+one; the store memory applies the same guard (D-117).
+
+**The store memory's refund rule was deliberately not carried over.** It
+exists because the memory learns from purchases only. The rebuilt reading is
+the parser's own reading of the same receipt, sign included, and a column
+refund read as a purchase is a case the self-check disputes and the rebuilt
+lines put right (pinned in `accuracy.test.js`). Refusing to touch refunds would
+have kept that wrong figure.
+
+**The receipt keeps the winner's text**, as `ocrText`. The figures on screen
+then come from the text that is stored: the saved receipt's self-check, its
+re-parse for the subtotal, the merchant and store memories and "Scanned text"
+all read what the figures were read from. On the bench, the store fingerprint
+matched between the two texts on all 50 receipts that switched, and the
+merchant name changed on 12, eleven of them from an item line or a total label
+to the store's own name.
+
+**Failure is silent and total.** Today's text is made first, by the same
+call, before the module is asked. A missing module, a newer module version
+than this code knows, an error, a throw, 8 seconds without an answer on a
+page, no fragments, or a shape `rebuildLines` cannot be trusted with: today's
+text stays and the reason is recorded. One page failing means the whole
+receipt is read today's way, never half and half, and later pages are not
+asked. An expo-text-extractor failure still fails the scan, as in r61.
+
+**With the switch off nothing changes**: the module is never touched, no
+record is written, and `accuracy.test.js` compares the scan text with r61's
+loop, copied verbatim, over 19 scans of one to three pages.
+
+**Diagnostics.** A scan made with the switch on adds `reading` to the stored
+parser snapshot: which text was kept and why, both readings' self-check tiers,
+the tilt, the time spent in the module, and whether the module's own text
+equals expo-text-extractor's (`same`; if that holds on the phone, one Vision
+pass could serve both). With developer options on it also keeps the fragments
+with their positions, in the bench's own `read.json` shape, and the reading
+not kept. The diagnostics export lifts it into its own `reading` field, so
+`parserSaid` stays the parser's answer and every other row exports as before
+(the version stays 2). `edited.js` compares named fields, so it is unaffected.
+
+**Measured** on the bench's last run, 390 receipts read by real Vision
+(`score-bench.js` now prints this table):
+
+| | Switch off | Switch on |
+|---|---|---|
+| Total and tax right | 264 | **314** |
+| Wrong figure, warned | 52 | **2** |
+| Wrong figure, no warning | 74 | 74 |
+| Right figure made wrong | | 0 |
+| False alarms | 0 | 0 |
+
+**What that leaves.** The rule fixes what the self-check already disputes and
+nothing else, by design: the 74 wrong figures the receipt does not contradict
+stay as they were, nearly all a tax the column split hid. Putting the rebuilt
+reading first instead (not built) measures 373 right and 15 silent. That is a
+change to readings.js's rule, not to this switch, and D-115 is the reason it
+is not made on drawn receipts alone.
+
+**Not verified: any of it on a phone.** The module has never run on a
+device, so its timing, the `same` flag and real thermal paper are open. Two
+Vision passes per page is the cost of keeping today's text exactly; `ms` is
+recorded so the phone test can say what it is.
+
+**Before turning it on for everyone:** the phone test; then decide whether
+everyone's receipts should keep the fragments, which today only developer
+options do. They come to about 140 bytes a fragment: 3 to 5 KB on a bench
+receipt, nearer 15 KB on a long Costco one, held in the database, in memory
+with every receipt the app loads, and in every archive.
+
 ## D-123
 
 **The pre-launch review's polish list, display only** (2026-12-12)
