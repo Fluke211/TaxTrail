@@ -1,6 +1,8 @@
 // Screenshots each screen of the web preview, dark and light, at iPhone 14 width.
 //   node shoot.js <url> <outdir>
 // WIDTH=375 HEIGHT=667 is an iPhone SE (the fallback paywall's fold).
+// DEV=1 opens with developer options unlocked (the key SettingsScreen reads),
+// so the Developer section is in the picture.
 const { chromium } = require('playwright');
 (async () => {
   const [url, out] = process.argv.slice(2);
@@ -8,6 +10,7 @@ const { chromium } = require('playwright');
   const errors = [];
   for (const scheme of ['dark', 'light']) {
     const ctx = await browser.newContext({ viewport: { width: Number(process.env.WIDTH || 390), height: Number(process.env.HEIGHT || 1400) }, deviceScaleFactor: Number(process.env.SCALE || 1), colorScheme: scheme });
+    if (process.env.DEV === '1') await ctx.addInitScript(() => { localStorage.setItem('rs.devMode.v1', '1'); });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     // A missing favicon is the dev server's, not the app's.

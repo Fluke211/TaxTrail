@@ -17,6 +17,7 @@ const M = path.join(__dirname, '..', '..', 'mobile', 'src', 'lib');
 const C = require(path.join(M, 'classifier.js'));
 const SC = require(path.join(M, 'selfCheck.js'));
 const { rebuildLines } = require(path.join(M, 'layout.js'));
+const P = require(path.join(M, 'positions.js'));
 
 const specs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).receipts;
 const read = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).results;
@@ -31,6 +32,32 @@ const tally = {
   addsUpWrong: 0, addsUpRight: 0,
 };
 const silent = [], falseAlarms = [], addsUpLeaks = [];
+/*
+ * What the app does with "Read with positions" on (positions.js, D-124): the
+ * rebuilt lines replace today's text only where the receipt disputes today's
+ * reading and not theirs. Over every receipt, standard and card-reader alike.
+ */
+const app = { n: 0, switched: 0, rightOff: 0, rightOn: 0, harmed: 0, warnedOff: 0, warnedOn: 0, silentOff: 0, silentOn: 0, alarmsOn: 0 };
+function scoreApp(r, want) {
+  const today = r.fragments.map((f) => f.text).join('\n');
+  const rebuilt = rebuildLines(r.fragments, r.width, r.height).lines.join('\n');
+  const kept = P.choose(today, rebuilt);
+  const right = (t) => {
+    const p = C.parseReceipt(t);
+    const ok = near(p.total, want.total) && (want.taxTotal === undefined || near(p.taxTotal, want.taxTotal));
+    const v = SC.selfCheck(t, { total: p.total, subtotal: p.subtotal, taxTotal: p.taxTotal });
+    return { ok, warned: v.tier === 'check' };
+  };
+  const off = right(today), on = right(kept.text);
+  app.n++;
+  if (kept.path === 'positions') app.switched++;
+  if (off.ok) app.rightOff++;
+  if (on.ok) app.rightOn++;
+  if (off.ok && !on.ok) app.harmed++;
+  if (!off.ok) { if (off.warned) app.warnedOff++; else app.silentOff++; }
+  if (!on.ok) { if (on.warned) app.warnedOn++; else app.silentOn++; }
+  if (on.ok && on.warned) app.alarmsOn++;
+}
 // Card-reader shapes (synth-pos.js), kept out of the tallies above so those stay
 // comparable with every earlier run (D-116), and reported per family below.
 const posTally = {};
@@ -55,6 +82,7 @@ for (const r of read) {
     const t = posTally[fam] = posTally[fam] || { n: 0, today: { total: 0, tax: 0, subtotal: 0 }, rows: { total: 0, tax: 0, subtotal: 0 }, warned: 0, silent: 0 };
     t.n++;
     const want = spec.expected;
+    scoreApp(r, want);
     const tText = r.fragments.map((f) => f.text).join('\n');
     const rText = rebuildLines(r.fragments, r.width, r.height).lines.join('\n');
     for (const [txt, bag] of [[tText, t.today], [rText, t.rows]]) {
@@ -84,6 +112,7 @@ for (const r of read) {
     const parts = spec.rows.filter(([l]) => /^(STATE|COUNTY) TAX$/.test(l)).map(([, v]) => parseFloat(v.replace(/,/g, '')));
     if (parts.length === 2) want.taxTotal = Math.round((parts[0] + parts[1]) * 100) / 100;
   }
+  scoreApp(r, want);
   const todayText = r.fragments.map((f) => f.text).join('\n');
   const rowsText = rebuildLines(r.fragments, r.width, r.height).lines.join('\n');
   const p = score(todayText, want, tally.today, spec.axes.splitTax);
@@ -133,5 +162,11 @@ if (fams.length) {
   }
   show('Card-reader receipts wrong with no warning', posSilent);
 }
+console.log(`\nThe app with "Read with positions" on (positions.js), all ${app.n} receipts`);
+console.log('                              switch off     switch on');
+console.log(`  total and tax right           ${String(app.rightOff).padEnd(14)} ${app.rightOn}`);
+console.log(`  wrong figure, warned          ${String(app.warnedOff).padEnd(14)} ${app.warnedOn}`);
+console.log(`  wrong figure, NO warning      ${String(app.silentOff).padEnd(14)} ${app.silentOn}`);
+console.log(`  rebuilt lines kept on ${app.switched}; right figures made wrong: ${app.harmed}; false alarms with it on: ${app.alarmsOn}`);
 show('False alarms', falseAlarms);
 show('"Adds up" on a wrong figure', addsUpLeaks);

@@ -9,8 +9,8 @@ on:
   push:
     branches: [claude/receiptsnap-github-work-4rcvdf]
     paths: ['tools/ocr-bench/**', '.github/workflows/ocr-bench.yml', 'mobile/src/lib/classifier.js',
-            'mobile/src/lib/selfCheck.js', 'mobile/src/lib/layout.js', 'mobile/scripts/synth-corpus.js',
-            'mobile/scripts/synth-pos.js']
+            'mobile/src/lib/selfCheck.js', 'mobile/src/lib/layout.js', 'mobile/src/lib/readings.js',
+            'mobile/src/lib/positions.js', 'mobile/scripts/synth-corpus.js', 'mobile/scripts/synth-pos.js']
 
 permissions:
   contents: read
