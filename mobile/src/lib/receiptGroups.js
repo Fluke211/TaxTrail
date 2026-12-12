@@ -33,6 +33,47 @@ function monthTitle(key) {
 
 function cents(n) { return Math.round(Number(n || 0) * 100); }
 
+var SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
+  'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** [year, month, day] for a readable ISO day, or null. */
+function dayParts(date) {
+  var m = ISO_DAY.exec(String(date || ''));
+  if (!m) return null;
+  var mm = Number(m[2]);
+  var dd = Number(m[3]);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+  return [Number(m[1]), mm, dd];
+}
+
+/*
+ * "Dec 3" for "2026-12-03", for a row under its month's heading, which already
+ * says the year (pre-launch review: "2026-12-03" under "December 2026" said
+ * the month twice and read like a database). Display only: the stored date and
+ * every export keep ISO. A date that cannot be read comes back exactly as it
+ * was, because that is the text the user has to see to fix it.
+ */
+function shortDay(date) {
+  var p = dayParts(date);
+  return p ? SHORT_MONTHS[p[1] - 1] + ' ' + p[2] : String(date == null ? '' : date);
+}
+
+/*
+ * The same, for a list with no month heading (Capture's Recent): the year is
+ * added only when it is not `thisYear`, the way Mail and Messages date a row.
+ */
+function dayLabel(date, thisYear) {
+  var p = dayParts(date);
+  if (!p) return String(date == null ? '' : date);
+  return shortDay(date) + (p[0] === Number(thisYear) ? '' : ', ' + p[0]);
+}
+
+/* "December 3, 2026", for VoiceOver, which reads "Dec" as a word. */
+function spokenDay(date) {
+  var p = dayParts(date);
+  return p ? MONTHS[p[1] - 1] + ' ' + p[2] + ', ' + p[0] : String(date == null ? '' : date);
+}
+
 /**
  * @param receipts  in the order to show, newest first
  * @returns         [{ key, title, total, data }], months newest first, then
@@ -80,4 +121,7 @@ function money(n) {
   return (v < 0 ? '-' : '') + '$' + s;
 }
 
-module.exports = { groupByMonth: groupByMonth, monthKey: monthKey, monthTitle: monthTitle, money: money };
+module.exports = {
+  groupByMonth: groupByMonth, monthKey: monthKey, monthTitle: monthTitle, money: money,
+  shortDay: shortDay, dayLabel: dayLabel, spokenDay: spokenDay,
+};

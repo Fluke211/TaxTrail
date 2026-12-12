@@ -9,9 +9,8 @@
 // both a EULA and a privacy policy. The Alert this replaces had none of that.
 import React from 'react';
 import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { styled, useTheme } from '../lib/theme';
-import { LedgerButton, LedgerRow, LedgerSection, LedgerTitle } from './Ledger';
+import { LedgerRow, LedgerSection, LedgerSheetHeader } from './Ledger';
 
 // Apple's standard EULA, which applies unless a custom one is supplied in
 // App Store Connect. Linking to it satisfies the "terms of use" requirement.
@@ -41,12 +40,18 @@ export function FallbackPaywall({ visible, packages, onPurchase, onRestore, onCl
   const T = useTheme();
   const s = makeStyles(T);
   const anyAutoRenewing = packages.some((p) => p.autoRenewing);
-  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={s.sheet}>
-        <ScrollView contentContainerStyle={[s.body, { paddingTop: insets.top + 12 }]}>
-          <LedgerTitle>TaxTrail Pro</LedgerTitle>
+        {/*
+          The way out is at the top, pinned, like every other sheet's. It was
+          a "Not now" button at the very end, below the fold on an iPhone SE
+          (375 x 667), so a small phone showed an offer with no visible close
+          (pre-launch review). Everything 3.1.2 asks for stays on the sheet:
+          each plan's price and period, the renewal terms, both links, Restore.
+        */}
+        <LedgerSheetHeader title="TaxTrail Pro" actionLabel="Not now" onAction={onClose} />
+        <ScrollView contentContainerStyle={s.body}>
           <Text style={s.sub}>
             Unlimited scans, plus Excel, TXF and QuickBooks exports. Everything
             still stays on your device.
@@ -96,8 +101,6 @@ export function FallbackPaywall({ visible, packages, onPurchase, onRestore, onCl
           <Pressable onPress={onRestore} style={s.restore} accessibilityRole="button">
             <Text style={s.link}>Restore purchases</Text>
           </Pressable>
-
-          <LedgerButton label="Not now" kind="secondary" onPress={onClose} style={{ marginTop: 26 }} />
         </ScrollView>
       </View>
     </Modal>
@@ -106,8 +109,8 @@ export function FallbackPaywall({ visible, packages, onPurchase, onRestore, onCl
 
 const makeStyles = styled((T) => ({
   sheet: { flex: 1, backgroundColor: T.bg },
-  body: { paddingHorizontal: 20, paddingBottom: 40 },
-  sub: { color: T.muted, fontSize: T.fs.body, marginTop: 4, lineHeight: T.lh.body },
+  body: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 40 },
+  sub: { color: T.muted, fontSize: T.fs.body, lineHeight: T.lh.body },
   legal: { color: T.muted2, fontSize: T.fs.xs, lineHeight: T.lh.xs, marginTop: 16 },
   restore: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', marginTop: 20, gap: 8 },

@@ -9,6 +9,40 @@ visible version, and it gets recorded here.
 
 ---
 
+## Unreleased (branch `polish-build9`): the pre-launch review's polish list
+
+Not published and not yet given a revision: the stamp still reads js r61.
+Bump `JS_REVISION` when this goes out, over the air or embedded in build 9.
+All JS; nothing stored or exported changes (D-123).
+
+- Words on the right of a row ("10 scans a month", "None yet", the support
+  email, "PRO") are in the normal face, not the figure font.
+- Plain words for the jargon: the category note says "Chosen from what the
+  receipt says" or "A best guess from the receipt. Check it." rather than
+  "high/low confidence"; a rate with none printed is "Worked out from the tax
+  and subtotal"; Summary's headings read "Personal, not deductible" and
+  "Schedule C · Cost of goods sold"; General Merchandise reads "Supplies (line
+  22) or office (line 18), depending on what you bought"; the feedback sheet no
+  longer says "parsing bug".
+- Schedule C lines show "Line 24b · Deductible meals", without the em dash.
+- The archive reminder on Summary is ink, not the blue that means "tap me".
+- Receipts under a month heading show "Dec 3", not "2026-12-03".
+- Summary no longer exports a file of headers with no rows: with nothing in
+  the range the export rows are off and say why.
+- The empty receipt list says what to do and opens Capture.
+- "Forget learned rates" is off when nothing has been learned.
+- The fallback purchase screen's "Not now" is at the top, visible on an
+  iPhone SE without scrolling.
+- Capture's Recent rows are drawn like the receipt list's: photo, semibold
+  name, short date.
+- The saved receipt's top bar matches the other sheets' header.
+- The feedback sheet hides the photo switch when there are no photos, and the
+  scanning-problem sheet no longer repeats what it is for.
+- "I'll remember this store as "X"" reads "TaxTrail will remember this store
+  as “X”." A date that cannot be read is quoted with curly quotes too.
+
+---
+
 ## js r61 (2026-12-10), published 2026-12-11 (group `ba06cc69`)
 
 **Ready for launch** (D-122). A final review before publishing found, and r61

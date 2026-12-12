@@ -77,13 +77,15 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
     };
   }
 
-  const sourceLine = source ? source.charAt(0).toUpperCase() + source.slice(1) : '';
+  // The words for where the rate came from (rateSource.sourceText): "Worked
+  // out from the tax and subtotal", not "Derived from receipt".
+  const sourceLine = RS.sourceText(source);
   const head = layout === 'row' ? (
     <Pressable
       style={({ pressed }) => [s.ledgerRow, pressed && { opacity: 0.6 }]}
       onPress={text == null ? open : close}
       accessibilityRole="button"
-      accessibilityLabel={`Tax rate ${shown}, ${source}. ${text == null ? 'Change it.' : 'Cancel.'}`}
+      accessibilityLabel={`Tax rate ${shown}, ${sourceLine}. ${text == null ? 'Change it.' : 'Cancel.'}`}
     >
       <View style={{ flex: 1 }}>
         <Text style={s.ledgerLabel}>Tax rate</Text>
@@ -104,10 +106,10 @@ export default function TaxRateLine({ rate, source, city, onChange, resetKey, tr
           onPress={text == null ? open : close}
           hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel={`Tax rate ${shown}, ${source}. ${text == null ? 'Change it.' : 'Cancel.'}`}
+          accessibilityLabel={`Tax rate ${shown}, ${sourceLine}. ${text == null ? 'Change it.' : 'Cancel.'}`}
         >
           <Text style={s.hint} numberOfLines={2}>
-            Tax rate: {shown} ({source}){'  '}
+            Tax rate: {shown} ({sourceLine.toLowerCase()}){'  '}
             <Text style={s.link}>{text == null ? 'Change' : 'Cancel'}</Text>
           </Text>
         </Pressable>

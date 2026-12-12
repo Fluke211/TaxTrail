@@ -22,3 +22,4 @@ export function filterByRange(
 ): { receipts: Receipt[]; undated: Receipt[] };
 export function exportFileName(base: string, ext: string, range: ExportRange, now?: Date): string;
 export function yearsPresent(receipts: Receipt[]): number[];
+export function nothingToExport(allCount: number, scopedCount: number): string | null;

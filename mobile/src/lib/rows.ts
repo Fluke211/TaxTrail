@@ -2,16 +2,24 @@
 // isBusiness() so every export format produces byte-identical semantics.
 import type { Receipt, Allocation } from './db';
 import type { ExportRow } from './exporters';
+import { scheduleLineText } from './labels';
 const C = require('./classifier.js');
 const P = require('./prorate.js');
 
 const SC_BY_NAME: Record<string, string> = {};
 const GROUP_BY_NAME: Record<string, string> = {};
+/*
+ * The same lines as the screen shows them ("Line 24b · Deductible meals"),
+ * for drawing only. SC_BY_NAME is what a receipt stores and every export
+ * prints; never write this one anywhere (labels.js).
+ */
+const SC_DISPLAY: Record<string, string> = {};
 for (const c of C.CATEGORIES as { name: string; scheduleC: string; group: string }[]) {
   SC_BY_NAME[c.name] = c.scheduleC;
   GROUP_BY_NAME[c.name] = c.group;
+  SC_DISPLAY[c.name] = scheduleLineText(c.scheduleC, c.name);
 }
-export { SC_BY_NAME, GROUP_BY_NAME };
+export { SC_BY_NAME, GROUP_BY_NAME, SC_DISPLAY };
 
 export function isBusiness(cat: string): boolean {
   return GROUP_BY_NAME[cat] !== 'Not Schedule C';

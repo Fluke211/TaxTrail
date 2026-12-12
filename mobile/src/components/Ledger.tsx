@@ -60,11 +60,17 @@ type ValueTone = 'normal' | 'muted' | 'good' | 'warn';
  */
 export function LedgerRow({
   label, sub, value, valueTone = 'muted', tone = 'normal', onPress, chevron, external,
-  busy, right, disabled, accessibilityLabel, ruleColor, group = true, style, labelLines,
+  busy, right, disabled, accessibilityLabel, ruleColor, group = true, style, labelLines, mono = true,
 }: {
   label: string;
   sub?: string;
   value?: string;
+  /*
+   * The value is a figure, set in the monospaced face so a column of amounts
+   * lines up. Pass false when it is words ("10 scans a month", "None yet", an
+   * email address): words in Menlo read as code (pre-launch review).
+   */
+  mono?: boolean;
   valueTone?: ValueTone;
   tone?: Tone;
   onPress?: () => void;
@@ -103,7 +109,8 @@ export function LedgerRow({
       </View>
       {busy ? <ActivityIndicator color={T.accent} /> : null}
       {!busy && value != null ? (
-        <Text style={[s.value, { color: valueColor }, valueTone === 'warn' && { fontWeight: '700' }]} numberOfLines={1}>{value}</Text>
+        <Text style={[mono ? s.value : s.valueWords, { color: valueColor }, valueTone === 'warn' && { fontWeight: '700' }]}
+          numberOfLines={1}>{value}</Text>
       ) : null}
       {!busy && right}
       {!busy && chevron ? <Icon name="chevron-forward" size={16} color={T.muted2} /> : null}
@@ -280,6 +287,8 @@ const makeStyles = styled((T) => ({
   label: { fontSize: T.fs.body, lineHeight: T.lh.body },
   sub: { color: T.muted2, fontSize: T.fs.xs, lineHeight: T.lh.xs, marginTop: 2 },
   value: { fontFamily: MONO, fontSize: T.fs.md, maxWidth: '55%' },
+  // Words on the right ("None yet"): the system face, same size and width.
+  valueWords: { fontSize: T.fs.md, maxWidth: '55%' },
   segment: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: T.line },
   segBtn: {
     flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center',

@@ -273,22 +273,25 @@ what blocks what, not by size.
       is verified, receipt categories no longer cut off, a restore that says
       what it found, the paywall footer, thousands separators, a lock label true
       on every phone, and a way back after a refused camera permission
-- [ ] **Left from the pre-launch review** (D-122), none blocking:
+- [ ] **Left from the pre-launch review** (D-122). The JS polish is done on
+      branch `polish-build9` (D-123), not yet merged or published; what is
+      left is Tyler's to decide:
       - Dark-mode button text measures 3.71:1 (baselined in `check-contrast`);
         filling with the light accent gives 5.74:1, which changes the look
-      - Words set in the figure font in Settings ("10 scans a month", "None
-        yet", the support email): a `mono` prop on `LedgerRow`
-      - Jargon still on screen: "high/low confidence", "Derived from receipt",
-        "NONE (PERSONAL)", "SCHEDULE C PART III (COGS)", "(L22)", "parsing bug"
-      - The archive reminder is set in tappable blue and does nothing
-      - Dates inside a month group could read "Dec 3" rather than "2026-12-03"
-      - The empty states: Summary exports headers with no rows; the empty
-        receipt list is one small grey line
-      - "Forget learned rates" can be tapped when there are none
-      - On an iPhone SE the fallback paywall's "Not now" sits below the fold
-      - Capture's Recent list and the Receipts list draw a receipt two ways
-      - The saved-receipt editor's top bar differs from the other sheets'
       - **The App Store screenshots predate Ledger** and show the card design
+      - [x] Words set in the figure font: `LedgerRow` takes `mono={false}`
+      - [x] Jargon: "high/low confidence", "Derived from receipt", "NONE
+        (PERSONAL)", "SCHEDULE C PART III (COGS)", "(L22)", "parsing bug"
+      - [x] The archive reminder is ink, not tappable blue
+      - [x] Dates inside a month group read "Dec 3"
+      - [x] The empty states: Summary's exports are off with the reason in
+        view; the empty receipt list points to Capture
+      - [x] "Forget learned rates" is off when there are none
+      - [x] The fallback paywall's close is at the top, visible on an SE
+      - [x] Capture's Recent list draws a receipt as the Receipts list does
+      - [x] The saved-receipt editor's top bar is the other sheets' header
+      - [x] Schedule C lines show " · " rather than an em dash
+      - [x] The feedback sheet hides "0 photos" and drops the repeat
 - [ ] **1.0.1: build 9 with r61 embedded** (D-122): a fresh install's first
       launch runs the embedded bundle, and build 8 carries r57, the card-style
       screens. Also, in the same build, a short wait on the launch screen for
