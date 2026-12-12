@@ -20,7 +20,7 @@ visible version, and it gets recorded here.
 
 ---
 
-## js r62 (2026-12-12), built, NOT yet published: Read with positions, a developer switch
+## js r62 (2026-12-12), published 2026-12-12 (group `183770e7`): Read with positions, a developer switch
 
 The stamp reads js r62. JS only; build 8 already carries the module (D-124),
 and the switch is off by default, so for customers r62 is the polish below.
@@ -48,7 +48,7 @@ and the switch is off by default, so for customers r62 is the polish below.
 
 ---
 
-## js r62 (2026-12-12), also in r62: the pre-launch review's polish list
+## js r62 (2026-12-12), published in r62 (group `183770e7`): the pre-launch review's polish list
 
 Ships in js r62, over the air and embedded in build 9.
 All JS; nothing stored or exported changes (D-123).
