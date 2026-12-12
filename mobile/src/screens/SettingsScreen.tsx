@@ -24,11 +24,12 @@ import { Footnote, LedgerRow, LedgerSection, LedgerSegment, LedgerSwitchRow, Led
 import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackComposer';
 import { readArchiveMark } from '../lib/backupMemory';
 import { nativeReceiptSummary } from '../lib/nativeReceipt';
+import {
+  DEV_MODE_KEY, READ_WITH_POSITIONS_DEFAULT, positionsAvailable, positionsUnavailableReason,
+  readWithPositions, resetReadWithPositions, setReadWithPositions,
+} from '../lib/devSettings';
 const DM = require('../lib/devMode.js');
 const BS = require('../lib/backupState.js');
-
-// Namespaced like the other stored keys (see memory.ts).
-const DEV_MODE_KEY = 'rs.devMode.v1';
 
 const SUPPORT_EMAIL = 'support@taxtrail.app';
 const SITE = 'https://taxtrail.app';
@@ -85,17 +86,25 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
   const theme = useThemeChoice();
   const [lockOn, setLockOn] = useState<boolean | null>(null);
   const [lockAvailable, setLockAvailable] = useState<boolean | null>(null);
+  // "Read with positions" (D-124): null until storage answers.
+  const [positionsOn, setPositionsOn] = useState<boolean | null>(null);
 
   useEffect(() => {
     let alive = true;
     AsyncStorage.getItem(DEV_MODE_KEY)
       .then((v) => { if (alive) setDev(v === '1'); })
       .catch(() => {});
+    readWithPositions().then((on) => { if (alive) setPositionsOn(on); });
     Promise.all([isLockEnabled(), isLockAvailable()])
       .then(([on, can]) => { if (alive) { setLockOn(on); setLockAvailable(can); } })
       .catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  // Whether this binary carries the positions module. It cannot change while
+  // the app runs, and nativeReceipt.ts caches the answer.
+  const positionsReady = positionsAvailable();
+  const positionsReason = positionsUnavailableReason();
 
   const run = useCallback(async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
@@ -125,6 +134,10 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
     setDev(false);
     setHint(null);
     AsyncStorage.removeItem(DEV_MODE_KEY).catch(() => {});
+    // Leaving developer options puts the scan path back to what everyone
+    // gets, so no switch keeps acting from a section nobody can see.
+    setPositionsOn(READ_WITH_POSITIONS_DEFAULT);
+    resetReadWithPositions().catch(() => {});
   }, []);
 
   const checkForUpdate = useCallback(async () => {
@@ -474,6 +487,27 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
               : updateState === 'error' ? 'Check failed · tap to retry'
               : 'Check for updates'
           } disabled={busy != null} onPress={checkForUpdate} />
+          {/*
+            Reads each scan a second way, from where Vision found each word
+            (D-114, D-124). Off by default; the default is one constant in
+            positions.js. A binary without the module shows the switch off
+            and disabled, with the reason, as the lock switch does.
+          */}
+          <LedgerSwitchRow
+            label="Read with positions"
+            sub="Puts each price back on the line with its label"
+            value={positionsReady && positionsOn === true}
+            disabled={!positionsReady || positionsOn == null}
+            onValueChange={(next) => {
+              if (!positionsReady || positionsOn == null) return;
+              setPositionsOn(next);
+              setReadWithPositions(next).catch(() => {});
+            }}
+          />
+          <Footnote>
+            {positionsReason
+              ?? 'Each scan is read both ways, and the rebuilt lines are kept only when the receipt disputes the usual reading but not theirs. Parser diagnostics record which was kept.'}
+          </Footnote>
           <LedgerRow label="Turn off developer options" disabled={busy != null} onPress={disableDev} />
           <Footnote>
             Channel {String(Updates.channel ?? 'none')} · runtime {String(Updates.runtimeVersion ?? 'unknown')}

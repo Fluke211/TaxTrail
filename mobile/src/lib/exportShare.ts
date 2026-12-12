@@ -89,6 +89,14 @@ function diagnosticsJson(receipts: Receipt[]): string {
   const rows = receipts.map((r) => {
     const snapshot = E.readSnapshot(r.parsedSnapshot ?? null);
     const changed = E.changedFields(snapshot, r);
+    /*
+     * A receipt scanned with "Read with positions" on also stored how it was
+     * read: which text it kept and, with developer options on, Vision's
+     * fragments with their positions (D-124). That is not the parser's answer,
+     * so it gets a field of its own, present only on those receipts; every
+     * other row exports exactly as before, which is why the version stays 2.
+     */
+    const { reading, ...said } = snapshot ?? {};
     return {
       id: r.id,
       // `stored` is the truth as the user left it; `parserSaid` is what the
@@ -101,10 +109,11 @@ function diagnosticsJson(receipts: Receipt[]): string {
         category: r.category, scheduleC: r.scheduleC,
         confidence: r.confidence,
       },
-      parserSaid: snapshot,
+      parserSaid: snapshot ? said : null,
       edited: E.wasEdited(snapshot, r),   // null = scanned before snapshots
       editedFields: changed,
       ocrText: r.ocrText,
+      ...(reading ? { reading } : {}),
     };
   });
 
