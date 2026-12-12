@@ -13,6 +13,9 @@ export interface Palette {
   accent: string;
   accentSoft: string;
   accentLine: string;
+  /** Fill for a solid button with white text. Darker than `accent` in dark mode,
+   *  where white on #4f7cff measured 3.71:1; #2f5ae0 gives 5.74:1 (D-125). */
+  accentSolid: string;
   bg: string;
   bg2: string;
   card: string;
@@ -92,6 +95,7 @@ export const DARK: Palette = {
   accent: '#4f7cff',
   accentSoft: 'rgba(79,124,255,0.16)',
   accentLine: 'rgba(79,124,255,0.40)',
+  accentSolid: '#2f5ae0',
   bg: '#0a0e14',
   bg2: '#0d1420',
   card: '#121a26',
@@ -169,10 +173,13 @@ export const LIGHT: Palette = {
    */
   accentSoft: 'rgba(47,90,224,0.16)',
   accentLine: 'rgba(47,90,224,0.45)',
-  bg: '#e9edf5',
+  accentSolid: '#2f5ae0',
+  // Warm off-white since D-125 (Tyler, 2026-12-12), the ground D-113's canvas
+  // was drawn on; it waited until no screen was made of white cards.
+  bg: '#f6f3ed',
   bg2: '#ffffff',
   card: '#ffffff',
-  card2: '#eaeef7',
+  card2: '#ebe6dc',
   line: 'rgba(16,24,40,0.14)',
   text: '#131924',
   /*

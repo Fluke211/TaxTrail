@@ -299,7 +299,7 @@ const makeStyles = styled((T) => ({
   segBtnScroll: { flexGrow: 0, flexShrink: 0, paddingHorizontal: 18 },
   segDivider: { borderLeftWidth: 1, borderLeftColor: T.line },
   button: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  buttonPrimary: { backgroundColor: T.accent },
+  buttonPrimary: { backgroundColor: T.accentSolid },
   buttonSecondary: { borderWidth: 1, borderColor: T.text },
   buttonText: { fontSize: T.fs.lg, fontWeight: '700' },
   segText: { color: T.muted, fontSize: T.fs.md },

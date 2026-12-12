@@ -292,11 +292,9 @@ what blocks what, not by size.
       is verified, receipt categories no longer cut off, a restore that says
       what it found, the paywall footer, thousands separators, a lock label true
       on every phone, and a way back after a refused camera permission
-- [ ] **Left from the pre-launch review** (D-122). The JS polish is done on
-      branch `polish-build9` (D-123), not yet merged or published; what is
-      left is Tyler's to decide:
-      - Dark-mode button text measures 3.71:1 (baselined in `check-contrast`);
-        filling with the light accent gives 5.74:1, which changes the look
+- [ ] **Left from the pre-launch review** (D-122). The JS polish is done
+      (D-123, in js r62); left is the App Store screenshots:
+      - [x] Dark-mode button text: a darker solid fill, 5.74:1 (Tyler, D-125)
       - **The App Store screenshots predate Ledger** and show the card design
       - [x] Words set in the figure font: `LedgerRow` takes `mono={false}`
       - [x] Jargon: "high/low confidence", "Derived from receipt", "NONE
@@ -578,8 +576,8 @@ section's text and detail to collapse.
 
 ~~**Redesign, in the direction Tyler picks**~~ (`docs/DESIGN_REVIEW_2026-11.md`).
 **Screens done**: Settings and the receipt editor in r54 (D-113), Capture,
-Summary and Receipts in r58, the pop-ups in r59 (D-119). Left: the light
-page colour, warm off-white on the canvas, which is Tyler's call to see first.
+Summary and Receipts in r58, the pop-ups in r59 (D-119), and the light page
+moved to the canvas's warm off-white at Tyler's pick (D-125).
 
 ~~**Per-receipt tax-rate override.**~~ **Done in r52** (D-112). The review
 screen's tax rate has a Change link; a typed rate is used for the receipt and

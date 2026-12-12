@@ -162,7 +162,7 @@ const FIXED = [
 // White-on-accent is a fixed pairing: the primary button and the delete action
 // both put #fff on a solid colour.
 const ON_SOLID = [
-  ['#ffffff', 'accent', 4.5, 'button text on the accent colour'],
+  ['#ffffff', 'accentSolid', 4.5, 'button text on the solid accent (D-125)'],
   ['#ffffff', 'danger', 4.5, 'Delete text on the danger colour'],
 ];
 
@@ -185,7 +185,6 @@ const BASELINE = {
   DARK: {
     'accent on card2': 4.26,    // #4f7cff on #182333 — target 4.5
     'line on bg': 1.17,         // a hairline on the darkest ground
-    '#fff on accent': 3.71,     // the primary button — clears WCAG's 3:1 large-text bar
     '#fff on danger': 2.78,     // the Delete action
   },
   LIGHT: {},
