@@ -5,6 +5,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { extractTextFromImage } from 'expo-text-extractor';
 import * as FileSystem from 'expo-file-system/legacy';
 import { RECEIPTS_DIR, resolveImage } from './images';
+import { receiptOcr } from './nativeReceipt';
+import { readPages, type ReadingRecord } from './positions';
 
 /*
  * Absolute, and only ever used to WRITE a file in this launch. What goes into
@@ -36,6 +38,16 @@ export interface OcrResult {
   text: string;
   imagePath: string;
   thumbPath: string;
+  /* Only when the "Read with positions" switch is on: how the text was read,
+   * for the diagnostics export (D-124). Absent otherwise. */
+  reading?: ReadingRecord;
+}
+
+export interface ReadOptions {
+  /** The developer switch: also read each page with Vision's positions. */
+  positions?: boolean;
+  /** Keep the fragments themselves in the record (developer options on). */
+  keepPositions?: boolean;
 }
 
 // Multi-page capture: a long receipt can exceed one frame, so VisionKit hands
@@ -43,19 +55,26 @@ export interface OcrResult {
 // consumes one newline-delimited blob, so a two-page receipt parses as one.
 // The first page is what gets stored and displayed (the schema holds one image
 // per receipt; storing every page needs a migration — see ROADMAP).
-export async function processReceiptPages(sourceUris: string[]): Promise<OcrResult> {
+//
+// With the positions switch on (D-124), each page is ALSO read by our own
+// receipt-ocr module, which keeps where each word sits, and the receipt keeps
+// whichever reading readings.js allows. Today's text is made first, exactly as
+// before, and anything the module does wrong leaves it in place. With the
+// switch off the module is never touched. positions.js has the rules.
+export async function processReceiptPages(sourceUris: string[], opts?: ReadOptions): Promise<OcrResult> {
   await ensureDir();
   const stamp = Date.now();
 
-  const pages: string[] = [];
-  for (const uri of sourceUris) {
-    // Working copy: 1600px wide is the OCR sweet spot (detail vs speed).
-    const ocrUri = await resizeTo(uri, 1600, 0.92);
-    // Apple Vision returns recognized strings in reading order.
-    const lines = await extractTextFromImage(ocrUri);
-    pages.push((lines || []).join('\n'));
-  }
-  const text = pages.join('\n');
+  // Today's path is positions.readTodayPage: the 1600px working copy (the OCR
+  // sweet spot, detail against speed) and expo-text-extractor, joined by lines.
+  const positions = !!opts?.positions;
+  const { text, reading } = await readPages(sourceUris, {
+    resizeTo,
+    extract: (uri) => extractTextFromImage(uri),
+    positions,
+    module: positions ? receiptOcr() : null,
+    keepPositions: !!opts?.keepPositions,
+  });
 
   // Stored record: 1200px JPEG + 200px thumbnail, from the first page.
   const primary = sourceUris[0];
@@ -79,7 +98,7 @@ export async function processReceiptPages(sourceUris: string[]): Promise<OcrResu
    * Writes switch to `storeImage()` once a binary embeds r30 or later. See
    * D-075 and ROADMAP.
    */
-  return { text, imagePath, thumbPath };
+  return reading ? { text, imagePath, thumbPath, reading } : { text, imagePath, thumbPath };
 }
 
 export async function processReceiptPhoto(sourceUri: string): Promise<OcrResult> {

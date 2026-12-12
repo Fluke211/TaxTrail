@@ -24,11 +24,12 @@ import { Footnote, LedgerRow, LedgerSection, LedgerSegment, LedgerSwitchRow, Led
 import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackComposer';
 import { readArchiveMark } from '../lib/backupMemory';
 import { nativeReceiptSummary } from '../lib/nativeReceipt';
+import {
+  DEV_MODE_KEY, READ_WITH_POSITIONS_DEFAULT, positionsUnavailableReason,
+  readWithPositions, resetReadWithPositions, setReadWithPositions,
+} from '../lib/devSettings';
 const DM = require('../lib/devMode.js');
 const BS = require('../lib/backupState.js');
-
-// Namespaced like the other stored keys (see memory.ts).
-const DEV_MODE_KEY = 'rs.devMode.v1';
 
 const SUPPORT_EMAIL = 'support@taxtrail.app';
 const SITE = 'https://taxtrail.app';
@@ -85,6 +86,8 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
   const theme = useThemeChoice();
   const [lockOn, setLockOn] = useState<boolean | null>(null);
   const [lockAvailable, setLockAvailable] = useState<boolean | null>(null);
+  // "Read with positions" (D-124): null until storage answers.
+  const [positionsOn, setPositionsOn] = useState<boolean | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -96,6 +99,19 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
       .catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  // The positions switch is read, and the module looked for, only once the
+  // Developer section is showing; nobody else pays for either.
+  useEffect(() => {
+    if (!dev) return;
+    let alive = true;
+    readWithPositions().then((on) => { if (alive) setPositionsOn(on); });
+    return () => { alive = false; };
+  }, [dev]);
+  // Null when this binary carries a positions module this JS can use. It
+  // cannot change while the app runs, and nativeReceipt.ts caches it.
+  const positionsReason = dev ? positionsUnavailableReason() : null;
+  const positionsReady = dev && positionsReason === null;
 
   const run = useCallback(async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
@@ -125,6 +141,10 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
     setDev(false);
     setHint(null);
     AsyncStorage.removeItem(DEV_MODE_KEY).catch(() => {});
+    // Leaving developer options puts the scan path back to what everyone
+    // gets, so no switch keeps acting from a section nobody can see.
+    setPositionsOn(READ_WITH_POSITIONS_DEFAULT);
+    resetReadWithPositions().catch(() => {});
   }, []);
 
   const checkForUpdate = useCallback(async () => {
@@ -460,11 +480,13 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
             Both exports are useful to Tyler and misleading to everyone else.
             The JSON backup records image PATHS, which go stale on reinstall:
             it looks like a backup and is not one; the archive is. The
-            diagnostics dump is raw OCR text, useful only to somebody fixing the
+            diagnostics dump is the scanned text, useful only to somebody fixing the
             parser. Hidden rather than removed, because they are how parser bugs
             get fixed at all (D-057).
           */}
-          <LedgerRow label="Parser diagnostics (raw OCR text)" busy={busy === 'diag'} disabled={busy != null}
+          {/* "Scanned text", not "raw OCR text": a receipt read with positions
+              keeps the rebuilt lines (D-124). */}
+          <LedgerRow label="Parser diagnostics (scanned text)" busy={busy === 'diag'} disabled={busy != null}
             onPress={() => run('diag', () => exportDiagnostics(receipts))} />
           <LedgerRow label="Full JSON backup (data only, no images)" busy={busy === 'backup'} disabled={busy != null}
             onPress={() => run('backup', () => exportBackup(receipts))} />
@@ -474,6 +496,27 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
               : updateState === 'error' ? 'Check failed · tap to retry'
               : 'Check for updates'
           } disabled={busy != null} onPress={checkForUpdate} />
+          {/*
+            Reads each scan a second way, from where Vision found each word
+            (D-114, D-124). Off by default; the default is one constant in
+            positions.js. A binary without the module shows the switch off
+            and disabled, with the reason, as the lock switch does.
+          */}
+          <LedgerSwitchRow
+            label="Read with positions"
+            sub="Puts each price back on the line with its label"
+            value={positionsReady && positionsOn === true}
+            disabled={!positionsReady || positionsOn == null}
+            onValueChange={(next) => {
+              if (!positionsReady || positionsOn == null) return;
+              setPositionsOn(next);
+              setReadWithPositions(next).catch(() => {});
+            }}
+          />
+          <Footnote>
+            {positionsReason
+              ?? 'Each scan is read both ways, and the rebuilt lines are kept only when the receipt disputes the usual reading but not theirs. Parser diagnostics record which was kept.'}
+          </Footnote>
           <LedgerRow label="Turn off developer options" disabled={busy != null} onPress={disableDev} />
           <Footnote>
             Channel {String(Updates.channel ?? 'none')} · runtime {String(Updates.runtimeVersion ?? 'unknown')}

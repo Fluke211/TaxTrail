@@ -1,8 +1,9 @@
 /*
  * The accuracy plan (D-114): lines rebuilt from Vision's positions, readings
  * that compete, and a store's memory of which line holds its total. The store
- * memory is wired into the scan and edit screens from js r57; the rest is
- * not yet. These pin what each was measured to do.
+ * memory is wired into the scan and edit screens from js r57; the positions
+ * path after r61, behind the developer switch "Read with positions" (D-124).
+ * These pin what each was measured to do.
  *
  *   node __tests__/accuracy.test.js
  */
@@ -272,5 +273,363 @@ check('no fragments, no lines', rebuildLines([], 1600, 2000).lines.length === 0)
   check('and it does fix most misread totals', fixed >= 600, fixed);
 }
 
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+// ------------------------------------------------- the positions path (D-124)
+/*
+ * positions.js: the scan reads each page today's way and, with the switch on,
+ * through the receipt-ocr module too; readings.pick decides which text the
+ * receipt keeps. The fixtures are the OCR bench's own Vision output, positions
+ * and all, for five synthetic receipts (vision-positions.json).
+ */
+const P = require('../src/lib/positions.js');
+const E = require('../src/lib/edited.js');
+const VP = JSON.parse(fs.readFileSync(path.join(__dirname, 'vision-positions.json'), 'utf8')).receipts;
+const vp = (name) => VP.find((r) => r.name === name);
+const textOf = (page) => page.fragments.map((f) => f.text).join('\n');
+const rebuiltOf = (page) => rebuildLines(page.fragments, page.width, page.height).lines.join('\n');
+const benchPages = FIXTURE_PAGES();
+
+function FIXTURE_PAGES() {
+  const out = VP.map((r) => ({ name: r.name, page: r }));
+  for (const f of fs.readdirSync(FIX).filter((x) => x.endsWith('.json')).sort()) {
+    out.push({ name: f.replace('.json', ''), page: JSON.parse(fs.readFileSync(path.join(FIX, f), 'utf8')) });
+  }
+  return out;
+}
+
+// r61's page loop, copied from ocr.ts as it was before positions existed.
+async function r61(sourceUris, resizeTo, extractTextFromImage) {
+  const pages = [];
+  for (const uri of sourceUris) {
+    const ocrUri = await resizeTo(uri, 1600, 0.92);
+    const lines = await extractTextFromImage(ocrUri);
+    pages.push((lines || []).join('\n'));
+  }
+  return pages.join('\n');
+}
+
+/*
+ * A phone that has scanned these pages: the working copy, expo-text-extractor
+ * (Vision's fragment texts in its order) and the module (the same fragments
+ * with positions). `recognize` can be replaced to make the module misbehave.
+ */
+function phone(pages, recognize) {
+  const byUri = new Map(pages.map((pg, i) => [`page${i}.jpg`, pg]));
+  const calls = { resize: [], extract: [], recognize: [] };
+  // The working copy's name carries the size it was asked for, so a wrong
+  // size reaches no page and the text differs from r61's.
+  const working = (uri, width, q) => `${uri}@${width}/${q}`;
+  const pageAt = (u) => byUri.get(u.replace('@1600/0.92', ''));
+  return {
+    uris: [...byUri.keys()],
+    calls,
+    resizeTo: async (uri, width, q) => working(uri, width, q),
+    deps: (over) => ({
+      resizeTo: async (uri, width, q) => { calls.resize.push([uri, width, q]); return working(uri, width, q); },
+      extract: async (u) => { calls.extract.push(u); const pg = pageAt(u); return pg ? pg.fragments.map((f) => f.text) : ['WRONG SIZE']; },
+      module: {
+        version: 1,
+        recognize: (u) => {
+          calls.recognize.push(u);
+          if (recognize) return recognize(u, calls.recognize.length);
+          const pg = pageAt(u);
+          return Promise.resolve({ width: pg.width, height: pg.height, fragments: pg.fragments });
+        },
+      },
+      ...over,
+    }),
+    extractOnly: async (u) => pageAt(u).fragments.map((f) => f.text),
+  };
+}
+
+/* One receipt photographed as two pages: the fragments above and below the
+ * widest gap between lines near the middle, each page with its own height. */
+function twoPages(r) {
+  const cy = (f) => f.quad.reduce((t, q) => t + q[1], 0) / 4;
+  const ys = r.fragments.map(cy).sort((a, b) => a - b);
+  let cut = null, gap = -1;
+  for (let i = 1; i < ys.length; i++) {
+    if (ys[i - 1] < 0.3 || ys[i] > 0.7) continue;
+    if (ys[i] - ys[i - 1] > gap) { gap = ys[i] - ys[i - 1]; cut = (ys[i] + ys[i - 1]) / 2; }
+  }
+  const remap = (fr, lo, hi) => fr.map((f) => ({ ...f, quad: f.quad.map(([x, y]) => [x, (y - lo) / (hi - lo)]) }));
+  return [
+    { width: r.width, height: r.height * (1 - cut), fragments: remap(r.fragments.filter((f) => cy(f) >= cut), cut, 1) },
+    { width: r.width, height: r.height * cut, fragments: remap(r.fragments.filter((f) => cy(f) < cut), 0, cut) },
+  ];
+}
+
+const okFigures = (text, want) => {
+  const p = C.parseReceipt(text);
+  return near(p.total, want.total) && (want.taxTotal === undefined || near(p.taxTotal, want.taxTotal))
+    && (want.subtotal === undefined || near(p.subtotal, want.subtotal));
+};
+
+// --- the switch
+check('positions: the switch is off by default', P.READ_WITH_POSITIONS_DEFAULT === false && P.settingFrom(null) === false);
+check('positions: what is stored wins over the default',
+  P.settingFrom('1') === true && P.settingFrom('0') === false && P.settingFrom('junk') === P.READ_WITH_POSITIONS_DEFAULT);
+check('positions: only the module shape this code knows is used',
+  P.usableModule({ version: 1, recognize() {} }) !== null && P.usableModule({ version: 2, recognize() {} }) === null
+  && P.usableModule(null) === null);
+
+// --- the choice, on Vision's own output
+{
+  for (const name of ['synth-01312-the-rusty-grill', 'synth-00597-delta-air-lines', 'synth-01307-the-rusty-grill']) {
+    const r = vp(name);
+    const c = P.choose(textOf(r), rebuiltOf(r));
+    check(`positions: ${name}: the receipt disputes today's reading, so the rebuilt lines are kept`,
+      c.path === 'positions' && c.text === rebuiltOf(r) && c.tiers.text === 'check', JSON.stringify(c.tiers));
+    check(`positions: ${name}: and they read the right total, tax and subtotal`, okFigures(c.text, r.expected),
+      JSON.stringify(C.parseReceipt(c.text)));
+  }
+  // Today's reading is wrong here (the total), but the receipt does not
+  // dispute it, and "adds up" on the other side is never a reason (D-115).
+  const lowes = vp('synth-00090-lowes');
+  const c1 = P.choose(textOf(lowes), rebuiltOf(lowes));
+  check('positions: a reading the receipt does not dispute is kept, even where the rebuilt one adds up',
+    c1.path === 'text' && c1.text === textOf(lowes) && c1.tiers.text === 'unconfirmed' && c1.tiers.positions === 'adds-up',
+    JSON.stringify(c1));
+  const square = vp('pos-square-0017');
+  const c2 = P.choose(textOf(square), rebuiltOf(square));
+  check('positions: when the receipt disputes both readings, today\'s stays',
+    c2.path === 'text' && c2.text === textOf(square) && c2.tiers.positions === 'check', JSON.stringify(c2.tiers));
+  const toast = vp('pos-toast-0005');
+  const c3 = P.choose(textOf(toast), rebuiltOf(toast));
+  check('positions: when both agree, today\'s text is kept byte for byte', c3.path === 'text' && c3.text === textOf(toast));
+  // The twelve images the layout was measured on: the parser already reads all of them.
+  const moved = benchPages.filter((b) => !b.name.startsWith('synth-') && !b.name.startsWith('pos-'))
+    .filter((b) => P.choose(textOf(b.page), rebuiltOf(b.page)).path !== 'text');
+  check('positions: none of the twelve measured images leaves today\'s text', moved.length === 0, moved.map((b) => b.name).join(', '));
+  // A remembered rate only ever counts toward "adds up", so it cannot move the choice.
+  const sameWithRate = benchPages.every((b) => P.choose(textOf(b.page), rebuiltOf(b.page), { rate: 0.04712 }).path
+    === P.choose(textOf(b.page), rebuiltOf(b.page)).path);
+  check('positions: a remembered rate does not change which text is kept', sameWithRate);
+
+  /*
+   * Lines paired one row off at the foot (a curled receipt, say). The self-
+   * check never disputes a total below the subtotal or above it, so these read
+   * "unconfirmed" and pick takes them; a moved total that does not add up must
+   * be printed twice (D-117's rule), and a misplaced tax figure is printed once.
+   * The reviewer's probes on two of the fixtures.
+   */
+  const delta = vp('synth-00597-delta-air-lines');
+  const deltaRows = (foot) => ['DELTA AIR LINES', 'Store #3416', 'TONER CARTRIDGE    84.00', 'SUB-TOTAL    84.00', ...foot, '06/12/2026    17:52'].join('\n');
+  const dRight = P.choose(textOf(delta), deltaRows(['TAX    6.09', 'AMOUNT DUE    90.09']));
+  check('positions: delta, rows paired right: kept', dRight.path === 'positions');
+  const dLow = P.choose(textOf(delta), deltaRows(['TAX', 'AMOUNT DUE    6.09', '90.09']));
+  check('positions: delta, the foot paired one row low ($6.09 as the total): today\'s right $90.09 stays',
+    dLow.path === 'text' && dLow.tiers.positions === 'unconfirmed' && near(C.parseReceipt(dLow.text).total, 90.09), JSON.stringify(dLow.tiers));
+  const dHigh = P.choose(textOf(delta), deltaRows(['TAX    90.09', 'AMOUNT DUE']));
+  check('positions: delta, the foot paired one row high: today\'s stays', dHigh.path === 'text');
+  const grill = vp('synth-01312-the-rusty-grill');
+  const grillHead = ['THE RUSTY GRILL', '4177 DILLINGHAM BLVD', 'HONOLULU HI 96814', 'Store #788', 'NOTEBOOK    22.60',
+    'NOTEBOOK    62.47', 'NOTEBOOK    9.51', 'NOTEBOOK    52.23', 'DRYWALL SCREWS    64.25', 'USB-C CABLE    31.59', 'Subtotal    242.65'];
+  const grillRows = (foot) => [...grillHead, ...foot, '2026-04-08    8:15'].join('\n');
+  const gTax = P.choose(textOf(grill), grillRows(['STATE TAX 4.50%', 'GRAND TOTAL    10.92', '253.57', 'TIP    43.68', 'AMOUNT PAID    297.25']));
+  check('positions: grill, the tax figure paired with GRAND TOTAL ($10.92 as the total): today\'s stays',
+    gTax.path === 'text' && gTax.tiers.positions === 'unconfirmed', JSON.stringify(gTax.tiers));
+  const gTip = P.choose(textOf(grill), grillRows(['STATE TAX 4.50%    10.92', 'GRAND TOTAL    253.57', 'TIP', 'AMOUNT PAID    43.68', '297.25']));
+  check('positions: grill, the tip row one off but the total kept and proved: kept for the tax it adds',
+    gTip.path === 'positions' && near(C.parseReceipt(gTip.text).total, 253.57) && near(C.parseReceipt(gTip.text).taxTotal, 10.92));
+  // A moved total is still taken when the receipt proves it, or prints it twice.
+  const twice = vp('synth-01307-the-rusty-grill');
+  const cm = P.choose(textOf(twice), rebuiltOf(twice));
+  check('positions: a moved total that does not add up but is printed twice (paid, and the card line) is kept',
+    cm.path === 'positions' && cm.tiers.positions === 'unconfirmed' && okFigures(cm.text, twice.expected),
+    JSON.stringify(C.parseReceipt(cm.text)));
+  const cg = P.choose(textOf(grill), rebuiltOf(grill));
+  check('positions: a moved total printed once is kept when the rebuilt reading adds up',
+    cg.path === 'positions' && cg.tiers.positions === 'adds-up' && near(C.parseReceipt(cg.text).total, 297.25));
+
+  // pick skips a reading with no total; the rebuilt one must still be undisputed.
+  const disputed = 'TOTAL 41.88\nSUBTOTAL 40.00\nTAX 1.88\nVISA 51.88';
+  check('positions: no total read, and a rebuilt total the receipt disputes does not fill it',
+    SC_tier(disputed) === 'check' && P.choose('THANK YOU\nCOME AGAIN', disputed).path === 'text');
+  const proved = 'SUBTOTAL 40.00\nTAX 1.88\nTOTAL 41.88\nVISA 41.88';
+  check('positions: no total read, and an undisputed rebuilt total fills it',
+    P.choose('THANK YOU\nCOME AGAIN', proved).path === 'positions');
+  // A column refund whose stray last figure turned it into a purchase. The
+  // receipt disputes that, and the rebuilt lines read the refund (constructed
+  // text, modelled on the AutoZone returns in the corpus).
+  const colRefund = 'AUTOZONE 06390\nRETURN\nSUBTOTAL\nGET @4.712\nTOTAL\nVISA\n40.00-\n1.88-\n41.88-\n41.88-\n18.40';
+  const rowRefund = 'AUTOZONE 06390\nRETURN\nSUBTOTAL    40.00-\nGET @4.712    1.88-\nTOTAL    41.88-\nVISA    41.88-\n18.40';
+  const cr = P.choose(colRefund, rowRefund);
+  check('positions: a refund read as a purchase is put right by the rebuilt lines',
+    C.parseReceipt(colRefund).total > 0 && cr.path === 'positions' && near(C.parseReceipt(cr.text).total, -41.88),
+    `${C.parseReceipt(colRefund).total} -> ${cr.path} ${C.parseReceipt(cr.text).total}`);
+}
+function SC_tier(text) {
+  const SCk = require('../src/lib/selfCheck.js');
+  const p = C.parseReceipt(text);
+  return SCk.selfCheck(text, { total: p.total, subtotal: p.subtotal, taxTotal: p.taxTotal }).tier;
+}
+
+// --- the scan path, with the module and expo-text-extractor stood in for
+(async () => {
+  // Switch off: r61, exactly, and the module is never asked.
+  let identical = 0, untouched = true, noRecord = true;
+  const sets = benchPages.map((b) => [b.page]).concat([
+    twoPages(vp('synth-01312-the-rusty-grill')),
+    [vp('pos-toast-0005'), vp('synth-00090-lowes'), vp('synth-00597-delta-air-lines')],
+  ]);
+  for (const pages of sets) {
+    const ph = phone(pages);
+    const want = await r61(ph.uris, ph.resizeTo, ph.extractOnly);
+    const got = await P.readPages(ph.uris, ph.deps({ positions: false }));
+    if (got.text === want) identical++;
+    if (ph.calls.recognize.length) untouched = false;
+    if (got.reading !== undefined) noRecord = false;
+  }
+  check(`positions: switch off, every scan's text is r61's byte for byte (${sets.length} scans, one to three pages)`,
+    identical === sets.length, `${identical} of ${sets.length}`);
+  check('positions: switch off, the module is never asked', untouched);
+  check('positions: switch off, nothing is recorded, so the saved receipt is r61\'s too', noRecord);
+  {
+    const snap = E.snapshotOf(C.parseReceipt(textOf(vp('pos-toast-0005'))));
+    check('positions: switch off, the stored snapshot is the very object r61 stored',
+      P.withReading(snap, undefined) === snap && JSON.stringify(P.withReading(snap, undefined)) === JSON.stringify(snap));
+    const withRec = P.withReading(snap, { v: 1, path: 'text', positions: 'not chosen' });
+    check('positions: switch on, the snapshot gains `reading` and keeps every field',
+      withRec.reading.path === 'text' && Object.keys(snap).every((k) => withRec[k] === snap[k]) && snap.reading === undefined);
+  }
+  {
+    // The working copy is r61's: 1600 px, quality 0.92, for every page.
+    const ph = phone([vp('pos-toast-0005'), vp('synth-00090-lowes')]);
+    await P.readPages(ph.uris, ph.deps({ positions: true }));
+    check('positions: every page is resized as r61 did, 1600 px at 0.92, and the extractor reads that copy',
+      ph.calls.resize.length === 2 && ph.calls.resize.every(([, w, q]) => w === 1600 && q === 0.92)
+      && ph.calls.extract.every((u) => /@1600\/0\.92$/.test(u)), JSON.stringify(ph.calls.resize));
+  }
+  {
+    // r61 joins whatever the extractor hands back, untrimmed: padding, empty
+    // strings, even a null entry, and a page with no lines at all.
+    const pages = [['  COFFEE    3.50  ', '', null, 'TOTAL 3.50 ', '\tVISA 3.50'], null, [], ['', '  ']];
+    const resizeTo = async (uri, w, q) => `${uri}@${w}/${q}`;
+    const extract = async (u) => pages[Number(u.match(/^p(\d)/)[1])];
+    const uris = pages.map((_, i) => `p${i}.jpg`);
+    const want = await r61(uris, resizeTo, extract);
+    let same = true;
+    for (const on of [false, true]) {
+      const got = await P.readPages(uris, { resizeTo, extract, positions: on, module: null });
+      if (got.text !== want) same = false;
+    }
+    check('positions: odd extractor output is joined exactly as r61 joins it, switch off or on',
+      same && want === '  COFFEE    3.50  \n\n\nTOTAL 3.50 \n\tVISA 3.50\n\n\n\n  ', JSON.stringify(want));
+  }
+
+  // Switch on: the bench's own outcome. Today's text is kept, byte for byte,
+  // everywhere the rebuilt lines are not chosen.
+  let keptSame = 0, kept = 0, chosen = 0, chosenRight = 0;
+  for (const b of benchPages) {
+    const ph = phone([b.page]);
+    const off = await r61(ph.uris, ph.resizeTo, ph.extractOnly);
+    const on = await P.readPages(ph.uris, ph.deps({ positions: true }));
+    if (on.reading.path === 'text') { kept++; if (on.text === off) keptSame++; }
+    else { chosen++; if (b.page.expected && okFigures(on.text, b.page.expected)) chosenRight++; }
+  }
+  check('positions: switch on, a receipt that keeps today\'s reading keeps its text byte for byte', kept === keptSame && kept === 15,
+    `${keptSame} of ${kept}`);
+  check('positions: switch on, the rebuilt lines are kept on the three receipts the bench says they fix, and read right',
+    chosen === 3 && chosenRight === 3, `${chosenRight} of ${chosen}`);
+
+  // What is recorded.
+  {
+    const r = vp('synth-01312-the-rusty-grill');
+    let t = 1000;
+    const ph = phone([r]);
+    const got = await P.readPages(ph.uris, ph.deps({ positions: true, now: () => (t += 250) }));
+    const rec = got.reading;
+    check('positions: the record says which text was kept, and why', rec.path === 'positions' && rec.positions === 'chosen'
+      && rec.tiers.text === 'check' && rec.same === true && rec.ms === 250 && rec.tilt.length === 1, JSON.stringify(rec));
+    check('positions: without developer options it keeps no fragments', rec.pages === undefined && rec.otherText === undefined);
+    check('positions: the module reads the same working copy as expo-text-extractor',
+      ph.calls.recognize.length === 1 && ph.calls.recognize[0] === ph.calls.extract[0]);
+    const ph2 = phone([r]);
+    const kept2 = await P.readPages(ph2.uris, ph2.deps({ positions: true, keepPositions: true }));
+    const back = kept2.reading.pages.map((pg) => rebuildLines(pg.fragments, pg.width, pg.height).lines.join('\n')).join('\n');
+    check('positions: with developer options, the stored fragments rebuild the kept text, and the other text rides along',
+      back === kept2.text && kept2.reading.otherText === textOf(r) && JSON.stringify(kept2.reading).length < 20000,
+      JSON.stringify(kept2.reading).length);
+  }
+
+  // Multi-page: each page rebuilt on its own, joined as today's pages are.
+  {
+    const r = vp('synth-01312-the-rusty-grill');
+    const pages = twoPages(r);
+    const ph = phone(pages);
+    const off = await r61(ph.uris, ph.resizeTo, ph.extractOnly);
+    const on = await P.readPages(ph.uris, ph.deps({ positions: true }));
+    check('positions: a two-page scan is read page by page and keeps the rebuilt lines',
+      on.reading.path === 'positions' && on.text === pages.map(rebuiltOf).join('\n') && ph.calls.recognize.length === 2,
+      JSON.stringify(on.reading));
+    check('positions: and reads the right figures', okFigures(on.text, r.expected), JSON.stringify(C.parseReceipt(on.text)));
+    check('positions: today\'s two-page text is still r61\'s', off === pages.map(textOf).join('\n'));
+  }
+
+  // Every way the module can fail leaves today's text, and never throws.
+  const failures = [
+    ['throws', () => { throw new Error('ERR_RECEIPT_OCR_IMAGE'); }, 'error'],
+    ['rejects', () => Promise.reject(new Error('The image could not be read')), 'error'],
+    ['never answers', () => new Promise(() => {}), 'timeout'],
+    ['answers with nothing', () => Promise.resolve({ width: 1600, height: 2000, fragments: [] }), 'empty'],
+    ['answers null', () => Promise.resolve(null), 'empty'],
+    ['answers a shape it does not know', () => Promise.resolve({ width: 1600, height: 2000, fragments: [{ text: 'TOTAL', quad: [[0, 0], [1, 0]] }] }), 'unreadable'],
+    ['answers without a size', () => Promise.resolve({ fragments: [{ text: 'TOTAL', quad: [[0, 0], [1, 0], [1, 1], [0, 1]] }] }), 'unreadable'],
+  ];
+  for (const [how, recognize, status] of failures) {
+    const r = vp('synth-01312-the-rusty-grill');   // a receipt the rebuilt lines WOULD fix
+    const ph = phone([r], recognize);
+    const off = await r61(ph.uris, ph.resizeTo, ph.extractOnly);
+    let got = null, threw = null;
+    try { got = await P.readPages(ph.uris, ph.deps({ positions: true, timeoutMs: 30 })); } catch (e) { threw = e; }
+    check(`positions: the module ${how}: today's text, recorded as ${status}, nothing thrown`,
+      !threw && got.text === off && got.reading.path === 'text' && got.reading.positions === status,
+      threw ? String(threw) : JSON.stringify(got.reading));
+  }
+  for (const [how, mod, status] of [['is not in this build', null, 'not in this build'],
+    ['is a newer version', { version: 2, recognize: () => { throw new Error('asked'); } }, 'unknown module version']]) {
+    const r = vp('synth-01312-the-rusty-grill');
+    const ph = phone([r]);
+    const off = await r61(ph.uris, ph.resizeTo, ph.extractOnly);
+    const got = await P.readPages(ph.uris, { ...ph.deps({ positions: true }), module: mod });
+    check(`positions: the module ${how}: today's text, recorded as ${status}`,
+      got.text === off && got.reading.positions === status && got.reading.ms === undefined, JSON.stringify(got.reading));
+  }
+  {
+    // Page two of three fails: the whole receipt is read today's way, and
+    // page three is not asked.
+    const pages = [...twoPages(vp('synth-01312-the-rusty-grill')), vp('pos-toast-0005')];
+    const ph = phone(pages, (u, n) => (n === 2 ? Promise.reject(new Error('page two')) : Promise.resolve({ ...pages[n - 1] })));
+    const off = await r61(ph.uris, ph.resizeTo, ph.extractOnly);
+    const got = await P.readPages(ph.uris, ph.deps({ positions: true }));
+    check('positions: one page failing means today\'s text for the whole receipt, and later pages are not asked',
+      got.text === off && got.reading.positions === 'error' && got.reading.error === 'page two' && ph.calls.recognize.length === 2,
+      JSON.stringify(got.reading));
+  }
+  {
+    // A blank page is blank both ways: positions still read the rest.
+    const r = vp('synth-01312-the-rusty-grill');
+    const blank = { width: 1600, height: 900, fragments: [] };
+    const ph = phone([r, blank]);
+    const off = await r61(ph.uris, ph.resizeTo, ph.extractOnly);
+    const got = await P.readPages(ph.uris, ph.deps({ positions: true }));
+    check('positions: a blank page is not a failure: the rebuilt lines are still kept',
+      off === textOf(r) + '\n' && got.reading.path === 'positions' && got.text === rebuiltOf(r) + '\n' && got.reading.same === true,
+      JSON.stringify(got.reading));
+    const ph2 = phone([r], () => Promise.resolve({ width: 1600, height: 900, fragments: [] }));
+    const got2 = await P.readPages(ph2.uris, ph2.deps({ positions: true }));
+    check('positions: but no fragments for a page that has text is a failure', got2.reading.positions === 'empty' && got2.text === textOf(r));
+  }
+  {
+    // A failing extractor is a failed scan, as in r61, with the switch on or off.
+    for (const on of [false, true]) {
+      const ph = phone([vp('pos-toast-0005')]);
+      let threw = false;
+      try { await P.readPages(ph.uris, ph.deps({ positions: on, extract: () => Promise.reject(new Error('vision')) })); } catch { threw = true; }
+      check(`positions: switch ${on ? 'on' : 'off'}, an expo-text-extractor failure still fails the scan, as in r61`, threw);
+    }
+  }
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -15,6 +15,8 @@ import { styled, useTheme } from '../lib/theme';
 import { Footnote, LedgerButton, LedgerField, LedgerRow, LedgerSection, LedgerTitle, LedgerSwitchRow, useLedgerInputStyle } from '../components/Ledger';
 import { addReceipt, updateReceipt, countAll, countThisMonth, type Allocation, type Receipt } from '../lib/db';
 import { processReceiptPages } from '../lib/ocr';
+import { isDevMode, readWithPositions } from '../lib/devSettings';
+import { withReading } from '../lib/positions';
 import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn, storeMemCues, storeMemLearn } from '../lib/memory';
 import TaxRateLine from '../components/TaxRateLine';
 import SelfCheckLine from '../components/SelfCheckLine';
@@ -280,7 +282,15 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
 
     setBusy(true);
     try {
-      const { text, imagePath, thumbPath } = await processReceiptPages(uris);
+      /*
+       * "Read with positions" (D-124), a developer switch, off by default.
+       * Off, this is exactly the scan r61 made. On, each page is read a second
+       * way and `text` is whichever reading the receipt allows; `reading`
+       * records which, for the diagnostics export, and nothing else uses it.
+       */
+      const positions = await readWithPositions();
+      const { text, imagePath, thumbPath, reading } = await processReceiptPages(uris,
+        positions ? { positions, keepPositions: await isDevMode() } : undefined);
       const parsed = C.parseReceipt(text);
       const remembered = await memLookup(text);
       const merchant = remembered || parsed.merchant || '';
@@ -332,8 +342,10 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         totalFromStore: offered.fromStore,
         // `parsed`, not the values above: the merchant-memory override and the
         // tax-rate fallbacks are the app being helpful, and folding them in
-        // would credit the parser with answers it did not produce.
-        parsedSnapshot: JSON.stringify(E.snapshotOf(parsed)),
+        // would credit the parser with answers it did not produce. With the
+        // positions switch on, how the text was read rides along (D-124);
+        // edited.js compares named fields only, so it changes nothing there.
+        parsedSnapshot: JSON.stringify(withReading(E.snapshotOf(parsed), reading)),
       });
       setNotes(''); setAllocs([]); setShowRaw(false); setShowSplits(false);
     } catch (e) {

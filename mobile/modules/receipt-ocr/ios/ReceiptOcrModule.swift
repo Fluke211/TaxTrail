@@ -16,6 +16,17 @@ import ExpoModulesCore
 import UIKit
 import Vision
 
+/*
+ * recognize() runs on a queue of its own (D-124). Without one, Expo runs every
+ * AsyncFunction on one shared serial queue (expo-modules-core 55,
+ * AsyncFunctionDefinition.swift), which also serves expo-text-extractor, the
+ * image manipulator and the file system. A slow read here then holds up the
+ * next page's resize and read too, so the JavaScript timeout in positions.js
+ * would give up on the answer and still make the user wait for it. Builds
+ * before this line (build 8) have exactly that behaviour.
+ */
+private let recognizeQueue = DispatchQueue(label: "receipt-ocr", qos: .userInitiated)
+
 public class ReceiptOcrModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ReceiptOcr")
@@ -64,5 +75,6 @@ public class ReceiptOcrModule: Module {
         promise.reject("ERR_RECEIPT_OCR", error.localizedDescription)
       }
     }
+    .runOnQueue(recognizeQueue)
   }
 }
