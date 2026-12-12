@@ -162,7 +162,7 @@ const makeStyles = styled((T) => ({
   inputBad: { borderColor: T.dangerLine },
   pct: { color: T.muted, fontSize: T.fs.body, fontWeight: '600' },
   use: {
-    backgroundColor: T.accent, paddingHorizontal: 18,
+    backgroundColor: T.accentSolid, paddingHorizontal: 18,
     minHeight: 44, justifyContent: 'center',
   },
   useText: { color: '#fff', fontSize: T.fs.body, fontWeight: '700' },

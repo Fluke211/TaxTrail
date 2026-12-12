@@ -6641,6 +6641,26 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-125
+
+**Light mode on a warm off-white, and a darker solid button in dark mode**
+(2026-12-12)
+
+Tyler's two calls from the pre-launch review (D-122), made from side-by-side
+renders of today's look against each option:
+
+- **Light mode's page is warm off-white** (`bg` #f6f3ed, `card2` #ebe6dc), the
+  ground D-113's Ledger canvas was drawn on. It waited until no screen was
+  made of white cards (D-119); that is now true. Every light pair passes:
+  links 5.18:1, hint text 5.08:1, green figures 5.37:1, hairlines 1.33:1.
+- **Solid buttons in dark mode fill with #2f5ae0** (a new `accentSolid` token)
+  instead of the link blue #4f7cff, so white button text goes from 3.71:1,
+  baselined as a known shortfall since D-080, to 5.74:1. Links stay the
+  brighter blue, which reads well on the dark page. `check-contrast` now
+  measures the pair actually used.
+
+Both ride in build 9's embedded bundle and the OTA after r62.
+
 ## D-124
 
 **"Read with positions": the receipt-ocr module wired into the scan, behind a
