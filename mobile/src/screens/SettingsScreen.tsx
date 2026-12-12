@@ -288,13 +288,13 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
       <LedgerSection n="01" title="Plan" style={{ marginTop: 18 }}>
         {pro ? (
           <>
-            <LedgerRow label="TaxTrail Pro" value="Active" valueTone="good" />
+            <LedgerRow label="TaxTrail Pro" value="Active" valueTone="good" mono={false} />
             <LedgerRow label="Manage subscription" chevron disabled={busy != null}
               onPress={() => { void manageSubscription(); }} />
           </>
         ) : (
           <>
-            <LedgerRow label="Free plan" value={`${FREE_SCANS_PER_MONTH} scans a month`} />
+            <LedgerRow label="Free plan" value={`${FREE_SCANS_PER_MONTH} scans a month`} mono={false} />
             <LedgerRow label="Upgrade to TaxTrail Pro" tone="accent" chevron disabled={busy != null}
               onPress={async () => { if (await presentPaywall()) onChanged(); }} />
           </>
@@ -330,6 +330,8 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         <LedgerRow label="On this phone" value={String(receipts.length)} valueTone="normal" />
         <LedgerRow label="Last archive"
           value={mark === undefined ? '' : lastArchive ?? 'None yet'}
+          // A date is a figure; "None yet" is words, set in the system face.
+          mono={!!lastArchive}
           valueTone={lastArchive ? 'normal' : receipts.length ? 'warn' : 'muted'} />
         {unarchived > 0 && (
           <LedgerRow label="Added since then" value={String(unarchived)} valueTone="warn" />
@@ -427,8 +429,12 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
       */}
       <LedgerSection n="05" title="Sales tax rates">
         <LedgerRow label="Learned"
-          value={cities == null ? '' : cities === 0 ? 'None' : `${cities} ${cities === 1 ? 'city' : 'cities'}`} />
-        <LedgerRow label="Forget learned rates" busy={busy === 'rates'} disabled={busy != null}
+          value={cities == null ? '' : cities === 0 ? 'None' : `${cities} ${cities === 1 ? 'city' : 'cities'}`}
+          mono={false} />
+        {/* Off while there is nothing to forget: the Learned line above says
+            None, and an Alert offering to forget it was a question with no
+            answer (pre-launch review). */}
+        <LedgerRow label="Forget learned rates" busy={busy === 'rates'} disabled={busy != null || !cities}
           onPress={confirmForgetRates} />
         <Footnote>To fix one city, change the rate on any of its receipts.</Footnote>
       </LedgerSection>
@@ -442,7 +448,7 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         {isFeedbackAvailable() && (
           <LedgerRow label="Send feedback" chevron disabled={busy != null} onPress={() => setFeedback(true)} />
         )}
-        <LedgerRow label="Email support" value={SUPPORT_EMAIL} disabled={busy != null}
+        <LedgerRow label="Email support" value={SUPPORT_EMAIL} mono={false} disabled={busy != null}
           onPress={() => { void Linking.openURL(`mailto:${SUPPORT_EMAIL}`); }} />
         <LedgerRow label="Privacy policy" external disabled={busy != null}
           onPress={() => { void Linking.openURL(`${SITE}/privacy`); }} />

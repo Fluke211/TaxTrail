@@ -232,7 +232,8 @@ function Root() {
           receipts={receipts} pro={pro} onProChanged={refresh} />}
         {tab === 'receipts' && <ReceiptsScreen
           receipts={receipts} onChanged={refresh}
-          openId={openReceiptId} onOpened={() => setOpenReceiptId(null)} />}
+          openId={openReceiptId} onOpened={() => setOpenReceiptId(null)}
+          onCapture={() => setTab('capture')} />}
         {tab === 'summary' && <SummaryScreen receipts={receipts} pro={pro} onChanged={refresh} />}
         {tab === 'settings' && <SettingsScreen receipts={receipts} pro={pro} onChanged={refresh} />}
       </View>

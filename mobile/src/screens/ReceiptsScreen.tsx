@@ -1,13 +1,16 @@
 // Receipts list + detail modal (image, fields, edit, delete, raw-text copy).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Image, Modal, Platform, Pressable, ScrollView, SectionList, Text, TextInput, View,
+  Alert, Modal, Pressable, ScrollView, SectionList, Text, TextInput, View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, styled, useTheme } from '../lib/theme';
 import Icon from '../components/Icon';
-import { Footnote, LedgerField, LedgerRow, LedgerSection, LedgerSwitchRow, LedgerTitle, useLedgerInputStyle } from '../components/Ledger';
+import {
+  Footnote, LedgerField, LedgerRow, LedgerSection, LedgerSheetHeader, LedgerSwitchRow, LedgerTitle,
+  useLedgerInputStyle,
+} from '../components/Ledger';
+import ReceiptLine from '../components/ReceiptLine';
 import MoneyInput from '../components/MoneyInput';
 import DateInput from '../components/DateInput';
 import { resolveImage } from '../lib/images';
@@ -16,22 +19,24 @@ import { CategoryPicker } from '../components/CategoryPicker';
 import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackComposer';
 import { deleteReceipt, updateReceipt, type Receipt } from '../lib/db';
 import { deleteReceiptFiles } from '../lib/ocr';
-import { SC_BY_NAME, allocationsOf } from '../lib/rows';
+import { SC_BY_NAME, SC_DISPLAY, allocationsOf } from '../lib/rows';
 import TaxRateLine from '../components/TaxRateLine';
 import { storeMemLearn, taxMemLearn, taxMemLookup } from '../lib/memory';
 import SelfCheckLine from '../components/SelfCheckLine';
 import { selfCheck } from '../lib/selfCheck';
 import { worthLearning } from '../lib/storeMemory';
-import { groupByMonth, money } from '../lib/receiptGroups';
+import { groupByMonth, money, shortDay, spokenDay } from '../lib/receiptGroups';
 const RS = require('../lib/rateSource.js');
 const C = require('../lib/classifier.js');
 const DI = require('../lib/dateInput.js');
 
 const CATEGORY_NAMES: string[] = (require('../lib/classifier.js').CATEGORIES as { name: string }[]).map((c) => c.name);
 
-export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }: {
+export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened, onCapture }: {
   receipts: Receipt[];
   onChanged: () => void;
+  /** Opens the Capture tab: where the empty list sends a first-time user. */
+  onCapture?: () => void;
   /** A receipt to open on arrival — set when the Capture tab's Recent list is tapped. */
   openId?: number | null;
   /** Called once the request has been honoured, so it cannot re-fire. */
@@ -40,7 +45,6 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
   const T = useTheme();
   const s = makeStyles(T);
   const ledgerInput = useLedgerInputStyle();
-  const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<Receipt | null>(null);
   const [showCats, setShowCats] = useState(false);
   // The receipt being reported, or null. Held separately from `selected` so the
@@ -152,7 +156,7 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
     if (!iso) {
       Alert.alert(
         'That date cannot be read',
-        `"${rawDate}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
+        `“${rawDate}” is not a date. Type it as 7/25/2026 or 2026-07-25.`,
       );
       return;
     }
@@ -196,40 +200,39 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
         // on a page with no card behind them.
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={<LedgerTitle>Receipts</LedgerTitle>}
+        /*
+          The empty page says what to do and goes there (pre-launch review: it
+          was one small grey line). A section like any other, so it is a page
+          of the same ledger rather than a placeholder.
+        */
         ListEmptyComponent={
-          <Footnote>No receipts yet. Scan your first one on the Capture tab.</Footnote>
+          <LedgerSection title="No receipts yet" style={{ marginTop: 18 }}>
+            {onCapture ? (
+              <LedgerRow label="Scan your first receipt" sub="On the Capture tab" tone="accent" chevron
+                onPress={onCapture} />
+            ) : null}
+            <Footnote>
+              Each receipt you save is filed here under its month, with the
+              month’s total. Tap one to correct it.
+            </Footnote>
+          </LedgerSection>
         }
         renderSectionHeader={({ section }) => (
           <LedgerSection title={section.title} aside={money(section.total)} />
         )}
-        renderItem={({ item }) => {
-          const allocs = allocationsOf(item);
-          const refund = item.total < 0;
-          // Branch on the RESOLVED path, not the stored one: a row can hold a
-          // path this launch cannot open, and the placeholder is the honest
-          // answer to that.
-          const thumb = resolveImage(item.thumbPath);
-          return (
-            <Pressable
-              style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}
-              onPress={() => setSelected({ ...item })}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.merchant}, ${refund ? 'refund ' : ''}${money(item.total)}, ${item.date}`}
-            >
-              {thumb
-                ? <Image source={{ uri: thumb }} style={s.thumb} />
-                : <View style={[s.thumb, s.noPhoto]}><Icon name="receipt-outline" size={18} color={T.muted2} /></View>}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.rowMerchant} numberOfLines={1}>{item.merchant}</Text>
-                <Text style={s.rowSub} numberOfLines={2}>
-                  {refund ? 'Refund · ' : ''}{item.date} · {item.category}
-                  {allocs.length > 1 ? ` +${allocs.length - 1} split${allocs.length > 2 ? 's' : ''}` : ''}
-                </Text>
-              </View>
-              <Text style={s.rowAmt}>{money(item.total)}</Text>
-            </Pressable>
-          );
-        }}
+        /*
+          Under its month's heading a date only needs the day: "Dec 3" under
+          "December 2026" (pre-launch review). Under "No date" the text stays as
+          typed, because that is what needs fixing.
+        */
+        renderItem={({ item, section }) => (
+          <ReceiptLine
+            receipt={item}
+            dateText={section.key === 'undated' ? item.date : shortDay(item.date)}
+            spokenDate={spokenDay(item.date)}
+            onPress={() => setSelected({ ...item })}
+          />
+        )}
       />
 
       <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>
@@ -242,18 +245,20 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
             line of the form, ruled in red, where it takes intent to reach.
             The bar is pinned for the same reason the footer was: on a long
             receipt with splits and a note, the way out never scrolls away.
+            It is the other sheets' header now, title and action placed the
+            same way, with the close button on the left (pre-launch review).
           */}
-          <View style={[s.titleBar, { paddingTop: insets.top + 8 }]}>
-            <Pressable onPress={() => setSelected(null)} hitSlop={6} style={s.barBtn}
-              accessibilityRole="button" accessibilityLabel="Close without saving">
-              <Icon name="close" size={22} color={T.text} />
-            </Pressable>
-            <Text style={s.barTitle}>RECEIPT</Text>
-            <Pressable onPress={saveEdits} hitSlop={6} style={[s.barBtn, { alignItems: 'flex-end' }]}
-              accessibilityRole="button">
-              <Text style={s.saveText}>Save</Text>
-            </Pressable>
-          </View>
+          <LedgerSheetHeader
+            title="Receipt"
+            actionLabel="Save"
+            onAction={saveEdits}
+            left={(
+              <Pressable onPress={() => setSelected(null)} hitSlop={6} style={s.closeBtn}
+                accessibilityRole="button" accessibilityLabel="Close without saving">
+                <Icon name="close" size={22} color={T.text} />
+              </Pressable>
+            )}
+          />
           <ScrollView
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 48 }}
@@ -334,13 +339,13 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
             </LedgerSection>
 
             <LedgerSection title="Tax category">
-              <LedgerRow label={selected.category} sub={SC_BY_NAME[selected.category] || undefined}
+              <LedgerRow label={selected.category} sub={SC_DISPLAY[selected.category] || undefined}
                 chevron onPress={() => setShowCats(true)}
                 accessibilityLabel={`Tax category, ${selected.category}. Change it`} />
               <CategoryPicker
                 visible={showCats}
                 categories={CATEGORY_NAMES}
-                lineFor={SC_BY_NAME}
+                lineFor={SC_DISPLAY}
                 selected={selected.category}
                 title="Tax category"
                 onSelect={(name) => setSelected({ ...selected, category: name, scheduleC: SC_BY_NAME[name] || '' })}
@@ -397,27 +402,10 @@ export default function ReceiptsScreen({ receipts, onChanged, openId, onOpened }
  */
 
 const makeStyles = styled((T) => ({
-  // One ledger line per receipt: hairline under it, no card around it (D-113).
-  row: {
-    minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8,
-    borderBottomWidth: 1, borderBottomColor: T.line,
-  },
-  // Receipt-shaped (taller than wide) and framed in ink, like the editor's.
-  thumb: { width: 38, height: 50, borderWidth: 1, borderColor: T.line, backgroundColor: T.bg2 },
-  rowMerchant: { color: T.text, fontSize: T.fs.body, fontWeight: '600' },
-  rowSub: { color: T.muted2, fontSize: T.fs.sm, marginTop: 2 },
-  rowAmt: { color: T.text, fontFamily: MONO, fontSize: T.fs.md },
   detail: { flex: 1, backgroundColor: T.bg },
-  // Pinned above the scroll area: close, a mono label, Save (D-113). The top
-  // padding, which clears the notch, comes from the safe area (r59).
-  titleBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 10, paddingBottom: 6,
-    borderBottomColor: T.text, borderBottomWidth: 1, backgroundColor: T.bg,
-  },
-  barBtn: { minWidth: 64, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  barTitle: { color: T.muted, fontFamily: MONO, fontSize: T.fs.xs, letterSpacing: 1 },
-  saveText: { color: T.accent, fontSize: T.fs.lg, fontWeight: '700' },
+  // A 44-point target, its icon flush with the page's left edge as the
+  // header's title would be.
+  closeBtn: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'flex-start' },
   top: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   overline: { color: T.muted2, fontSize: T.fs.xs, letterSpacing: 0.8, fontWeight: '700' },
   merchant: {

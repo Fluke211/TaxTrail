@@ -27,8 +27,10 @@ const G = require('../lib/gates.js');
 
 // Namespaced like the other stored keys (see memory.ts).
 const REVIEW_ASKED_KEY = 'rs.reviewAsked.v1';
-import { SC_BY_NAME } from '../lib/rows';
-import { money } from '../lib/receiptGroups';
+import { SC_BY_NAME, SC_DISPLAY } from '../lib/rows';
+import { dayLabel, money, spokenDay } from '../lib/receiptGroups';
+import { categoryNote } from '../lib/labels';
+import ReceiptLine from '../components/ReceiptLine';
 import { resolveImage } from '../lib/images';
 import { ZoomableImage } from '../components/ZoomableImage';
 import { CategoryPicker } from '../components/CategoryPicker';
@@ -193,6 +195,9 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
       : G.freeScanMeter({ isPro: pro, scansThisMonth, limit: FREE_SCANS_PER_MONTH })),
     [pro, scansThisMonth],
   );
+
+  // For Recent's dates: "Dec 3" this year, "Dec 3, 2025" otherwise.
+  const thisYear = new Date().getFullYear();
 
   // Sorted by createdAt, NOT by the list's own order. allReceipts() orders by
   // `date`, which is a field the user can type into — so a receipt scanned just
@@ -525,7 +530,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     if (!isoDate) {
       Alert.alert(
         'That date cannot be read',
-        `"${rawDate}" is not a date. Type it as 7/25/2026 or 2026-07-25.`,
+        `“${rawDate}” is not a date. Type it as 7/25/2026 or 2026-07-25.`,
       );
       return;
     }
@@ -639,8 +644,10 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     } else {
       Alert.alert(
         total < 0 ? 'Refund saved ✓' : 'Saved ✓',
+        // The app's own voice, not "I", and curly quotes like every other
+        // quoted name on screen (pre-launch review).
         learned
-          ? `I'll remember this store as "${merchant}"`
+          ? `TaxTrail will remember this store as “${merchant}”.`
           : `${merchant} · ${money(total)}`,
       );
     }
@@ -742,13 +749,9 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     return `$${amt.toFixed(2)} + $${tax.toFixed(2)} tax = $${(amt + tax).toFixed(2)}`;
   }, [pending, splitAmt, splitTax]);
 
-  const confidenceLine = pending == null ? '' : pending.category === 'Uncategorized'
-    ? 'No category could be chosen. Pick one.'
-    : pending.confidence === RC.CHOSEN
-    ? 'The category you chose'
-    : pending.confidence === RC.REMEMBERED
-    ? 'From a merchant name you saved'
-    : `Chosen automatically, ${pending.confidence} confidence`;
+  // Where the category came from, in words rather than the parser's
+  // "high/low confidence" (labels.js; pre-launch review).
+  const confidenceLine = pending == null ? '' : categoryNote(pending.category, pending.confidence);
 
   return (
     <ScrollView
@@ -815,15 +818,19 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
               onPress={() => startScan(true)} accessibilityLabel="Choose from photo library" />
           </View>
 
+          {/*
+            Drawn exactly as on the receipt list, photo and all (pre-launch
+            review: the two lists drew a receipt two ways). Compact: one line
+            for the date and category and a smaller photo, so the page still
+            fits an iPhone 14 without scrolling (D-082, D-084).
+          */}
           {recents.length > 0 && (
             <LedgerSection title="Recent">
               {recents.map((r) => (
-                <LedgerRow key={r.id} labelLines={1}
-                  label={r.merchant || 'Unnamed receipt'}
-                  sub={`${r.total < 0 ? 'Refund · ' : ''}${r.date} · ${r.category}`}
-                  value={money(r.total)} valueTone="normal"
-                  onPress={() => onSeeAll(r.id)}
-                  accessibilityLabel={`${r.merchant || 'Unnamed receipt'}, ${money(r.total)}, ${r.date}`} />
+                <ReceiptLine key={r.id} receipt={r} compact
+                  dateText={dayLabel(r.date, thisYear)}
+                  spokenDate={spokenDay(r.date)}
+                  onPress={() => onSeeAll(r.id)} />
               ))}
               <LedgerRow label="All receipts" chevron onPress={() => onSeeAll()} />
             </LedgerSection>
@@ -917,7 +924,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
             </LedgerSection>
 
             <LedgerSection title="Tax category">
-              <LedgerRow label={pending.category} sub={SC_BY_NAME[pending.category] || undefined}
+              <LedgerRow label={pending.category} sub={SC_DISPLAY[pending.category] || undefined}
                 chevron onPress={() => setShowCats(true)}
                 accessibilityLabel={`Tax category, ${pending.category}. Change it`} />
               <Text style={[s.note, pending.category === 'Uncategorized' && { color: T.text, fontWeight: '700' }]}>
@@ -926,7 +933,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
               <CategoryPicker
                 visible={showCats}
                 categories={CATEGORY_NAMES}
-                lineFor={SC_BY_NAME}
+                lineFor={SC_DISPLAY}
                 selected={pending.category}
                 title="Tax category"
                 // The confidence goes with it. Picking a category and leaving
@@ -961,7 +968,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
                   <CategoryPicker
                     visible={showSplitCats}
                     categories={CATEGORY_NAMES}
-                    lineFor={SC_BY_NAME}
+                    lineFor={SC_DISPLAY}
                     selected={splitCat}
                     title="Split category"
                     onSelect={setSplitCat}
