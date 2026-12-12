@@ -33,11 +33,6 @@ export async function resetReadWithPositions(): Promise<void> {
 /** The default, for a screen showing the switch before storage answers. */
 export const READ_WITH_POSITIONS_DEFAULT: boolean = P.READ_WITH_POSITIONS_DEFAULT;
 
-/** Whether this binary carries a positions module this JS can use. */
-export function positionsAvailable(): boolean {
-  return P.usableModule(receiptOcr()) != null;
-}
-
 /** Why it cannot be used, for the line under the switch; null when it can. */
 export function positionsUnavailableReason(): string | null {
   const m = receiptOcr();

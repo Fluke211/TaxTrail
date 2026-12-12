@@ -25,7 +25,7 @@ import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackCom
 import { readArchiveMark } from '../lib/backupMemory';
 import { nativeReceiptSummary } from '../lib/nativeReceipt';
 import {
-  DEV_MODE_KEY, READ_WITH_POSITIONS_DEFAULT, positionsAvailable, positionsUnavailableReason,
+  DEV_MODE_KEY, READ_WITH_POSITIONS_DEFAULT, positionsUnavailableReason,
   readWithPositions, resetReadWithPositions, setReadWithPositions,
 } from '../lib/devSettings';
 const DM = require('../lib/devMode.js');
@@ -94,17 +94,24 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
     AsyncStorage.getItem(DEV_MODE_KEY)
       .then((v) => { if (alive) setDev(v === '1'); })
       .catch(() => {});
-    readWithPositions().then((on) => { if (alive) setPositionsOn(on); });
     Promise.all([isLockEnabled(), isLockAvailable()])
       .then(([on, can]) => { if (alive) { setLockOn(on); setLockAvailable(can); } })
       .catch(() => {});
     return () => { alive = false; };
   }, []);
 
-  // Whether this binary carries the positions module. It cannot change while
-  // the app runs, and nativeReceipt.ts caches the answer.
-  const positionsReady = positionsAvailable();
-  const positionsReason = positionsUnavailableReason();
+  // The positions switch is read, and the module looked for, only once the
+  // Developer section is showing; nobody else pays for either.
+  useEffect(() => {
+    if (!dev) return;
+    let alive = true;
+    readWithPositions().then((on) => { if (alive) setPositionsOn(on); });
+    return () => { alive = false; };
+  }, [dev]);
+  // Null when this binary carries a positions module this JS can use. It
+  // cannot change while the app runs, and nativeReceipt.ts caches it.
+  const positionsReason = dev ? positionsUnavailableReason() : null;
+  const positionsReady = dev && positionsReason === null;
 
   const run = useCallback(async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
@@ -473,11 +480,13 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
             Both exports are useful to Tyler and misleading to everyone else.
             The JSON backup records image PATHS, which go stale on reinstall:
             it looks like a backup and is not one; the archive is. The
-            diagnostics dump is raw OCR text, useful only to somebody fixing the
+            diagnostics dump is the scanned text, useful only to somebody fixing the
             parser. Hidden rather than removed, because they are how parser bugs
             get fixed at all (D-057).
           */}
-          <LedgerRow label="Parser diagnostics (raw OCR text)" busy={busy === 'diag'} disabled={busy != null}
+          {/* "Scanned text", not "raw OCR text": a receipt read with positions
+              keeps the rebuilt lines (D-124). */}
+          <LedgerRow label="Parser diagnostics (scanned text)" busy={busy === 'diag'} disabled={busy != null}
             onPress={() => run('diag', () => exportDiagnostics(receipts))} />
           <LedgerRow label="Full JSON backup (data only, no images)" busy={busy === 'backup'} disabled={busy != null}
             onPress={() => run('backup', () => exportBackup(receipts))} />

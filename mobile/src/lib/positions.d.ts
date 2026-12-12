@@ -32,18 +32,26 @@ export const READ_WITH_POSITIONS_DEFAULT: boolean;
 export const SETTING_KEY: string;
 export const MODULE_VERSION: number;
 export const PAGE_TIMEOUT_MS: number;
+export const OCR_WIDTH: number;
+export const OCR_QUALITY: number;
 
 export function settingFrom(stored: string | null | undefined): boolean;
 export function usableModule(m: PositionsModule | null | undefined): PositionsModule | null;
 export function usableResult(res: unknown): boolean;
+export function readTodayPage(
+  uri: string,
+  resizeTo: (uri: string, width: number, quality: number) => Promise<string>,
+  extract: (uri: string) => Promise<(string | null)[] | null | undefined>,
+): Promise<{ ocrUri: string; text: string }>;
+export function withReading<S extends object>(snapshot: S, reading: ReadingRecord | undefined): S & { reading?: ReadingRecord };
 export function choose(todayText: string, rebuiltText: string | null, opts?: { rate?: number | null }): {
   path: 'text' | 'positions';
   text: string;
   tiers: { text: SelfCheckTier; positions: SelfCheckTier } | null;
 };
 export function readPages(uris: string[], deps: {
-  prepare: (uri: string) => Promise<string>;
-  extract: (uri: string) => Promise<string[] | null | undefined>;
+  resizeTo: (uri: string, width: number, quality: number) => Promise<string>;
+  extract: (uri: string) => Promise<(string | null)[] | null | undefined>;
   positions: boolean;
   module?: PositionsModule | null;
   keepPositions?: boolean;

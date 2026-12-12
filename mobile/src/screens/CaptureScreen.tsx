@@ -16,6 +16,7 @@ import { Footnote, LedgerButton, LedgerField, LedgerRow, LedgerSection, LedgerTi
 import { addReceipt, updateReceipt, countAll, countThisMonth, type Allocation, type Receipt } from '../lib/db';
 import { processReceiptPages } from '../lib/ocr';
 import { isDevMode, readWithPositions } from '../lib/devSettings';
+import { withReading } from '../lib/positions';
 import { memLookup, memLearn, memForget, taxMemLookup, taxMemLearn, storeMemCues, storeMemLearn } from '../lib/memory';
 import TaxRateLine from '../components/TaxRateLine';
 import SelfCheckLine from '../components/SelfCheckLine';
@@ -344,7 +345,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         // would credit the parser with answers it did not produce. With the
         // positions switch on, how the text was read rides along (D-124);
         // edited.js compares named fields only, so it changes nothing there.
-        parsedSnapshot: JSON.stringify(reading ? { ...E.snapshotOf(parsed), reading } : E.snapshotOf(parsed)),
+        parsedSnapshot: JSON.stringify(withReading(E.snapshotOf(parsed), reading)),
       });
       setNotes(''); setAllocs([]); setShowRaw(false); setShowSplits(false);
     } catch (e) {

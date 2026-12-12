@@ -65,11 +65,11 @@ export async function processReceiptPages(sourceUris: string[], opts?: ReadOptio
   await ensureDir();
   const stamp = Date.now();
 
+  // Today's path is positions.readTodayPage: the 1600px working copy (the OCR
+  // sweet spot, detail against speed) and expo-text-extractor, joined by lines.
   const positions = !!opts?.positions;
   const { text, reading } = await readPages(sourceUris, {
-    // Working copy: 1600px wide is the OCR sweet spot (detail vs speed).
-    prepare: (uri) => resizeTo(uri, 1600, 0.92),
-    // Apple Vision returns recognized strings in reading order.
+    resizeTo,
     extract: (uri) => extractTextFromImage(uri),
     positions,
     module: positions ? receiptOcr() : null,

@@ -14,11 +14,17 @@
  * byte for byte, whatever the rebuilt lines say. "Adds up" is never a reason to
  * switch (D-115).
  *
- * One guard on top of readings.pick, and it only ever keeps today's text: the
- * rebuilt reading must itself be free of a contradiction. That is the rule as
- * readings.js states it, and the store memory applies it too (D-117); pick's
- * code skips a reading with no total, so without the guard a rebuilt reading
- * the receipt disputes would fill a missing total.
+ * Two guards on top of readings.pick, both from the store memory (D-117), and
+ * both only ever keep today's text:
+ *   - the rebuilt reading must itself be free of a contradiction. That is the
+ *     rule as readings.js states it; pick's code skips a reading with no
+ *     total, so without the guard a disputed rebuilt total could fill one.
+ *   - a rebuilt reading that MOVES today's total, without proving itself
+ *     ("adds up"), must print its total on two lines at least. The self-check
+ *     never disputes a total below the subtotal (a coupon) or above it (a
+ *     tip), so lines paired one row off at the foot read "unconfirmed": the
+ *     tax figure becomes the total, printed once, and would replace a right
+ *     total the receipt only disputed for its missing tax (review of D-124).
  *
  * The store memory's other rule, that a refund is never touched, is NOT
  * carried over. It exists because the memory learns from purchases only. The
@@ -57,8 +63,17 @@ var MODULE_VERSION = 1;
  * How long one page may take before today's text is kept without it. Vision
  * has already read the same page once by then, so this is generous; the
  * diagnostics record how long it really took.
+ *
+ * On build 8 this bounds nothing the user feels: Expo runs every native async
+ * call on one shared serial queue there, so a slow read still holds up the
+ * next resize and read, and `ms` stops counting at the timeout. Build 9 gives
+ * recognize() a queue of its own (ReceiptOcrModule.swift).
  */
 var PAGE_TIMEOUT_MS = 8000;
+
+// r61's working copy for Vision: 1600 px wide (detail against speed), JPEG 0.92.
+var OCR_WIDTH = 1600;
+var OCR_QUALITY = 0.92;
 
 /** The switch's effective value from what is stored. */
 function settingFrom(stored) {
@@ -105,6 +120,18 @@ function recognizePage(mod, uri, ms) {
   );
 }
 
+/**
+ * Today's text for one page: r61's steps exactly, which every scan takes
+ * first, switch on or off. ocr.ts hands in its resizeTo and the extractor.
+ * @returns { ocrUri, text }
+ */
+async function readTodayPage(uri, resizeTo, extract) {
+  var ocrUri = await resizeTo(uri, OCR_WIDTH, OCR_QUALITY);
+  // Apple Vision returns recognized strings in reading order.
+  var lines = await extract(ocrUri);
+  return { ocrUri: ocrUri, text: (lines || []).join('\n') };
+}
+
 /** One page's lines rebuilt from its fragments, and the tilt that was used. */
 function rebuildPage(res) {
   var out = L.rebuildLines(res.fragments, res.width, res.height);
@@ -134,11 +161,27 @@ function choose(todayText, rebuiltText, opts) {
   if (rebuiltText == null) return { path: 'text', text: todayText, tiers: null };
   var rebuilt = readingOf('positions', rebuiltText);
   var tiers = { text: tierOf(today), positions: tierOf(rebuilt) };
+  var keep = { path: 'text', text: todayText, tiers: tiers };
   var win = R.pick([today, rebuilt], opts);
-  if (win && win.reading.source === 'positions' && win.verdict.tier !== SC.CHECK) {
-    return { path: 'positions', text: rebuiltText, tiers: tiers };
+  if (!win || win.reading.source !== 'positions' || win.verdict.tier === SC.CHECK) return keep;
+  if (today.total != null && !near(today.total, rebuilt.total) && win.verdict.tier !== SC.ADDS_UP) {
+    var times = SC.amountsIn(rebuiltText).filter(function (a) {
+      return !a.negative && near(Math.abs(a.v), Math.abs(rebuilt.total));
+    }).length;
+    if (times < 2) return keep;
   }
-  return { path: 'text', text: todayText, tiers: tiers };
+  return { path: 'positions', text: rebuiltText, tiers: tiers };
+}
+
+function near(a, b) { return Math.abs(a - b) < 0.005; }
+
+/** The snapshot to store: unchanged with the switch off, `reading` added with it on. */
+function withReading(snapshot, reading) {
+  if (!reading) return snapshot;
+  var out = {};
+  for (var k in snapshot) if (Object.prototype.hasOwnProperty.call(snapshot, k)) out[k] = snapshot[k];
+  out.reading = reading;
+  return out;
 }
 
 function round(v, places) {
@@ -147,8 +190,10 @@ function round(v, places) {
 }
 
 /* The fragments as recognize() gave them, rounded: a hundred-thousandth of
- * the page is under a fiftieth of a pixel at 1600 wide. Same shape as the bench's
- * read.json, so tools/ocr-bench can score an export as it is. */
+ * the page is under a fiftieth of a pixel at 1600 wide. The same
+ * { width, height, fragments } shape as one entry of the bench's read.json,
+ * which is what rebuildLines takes; scoring an export still needs the truth
+ * for each receipt, which the export does not carry. */
 function compactPage(res) {
   return {
     width: res.width,
@@ -168,7 +213,7 @@ function compactPage(res) {
  *
  * @param uris  the scanned pages, in order
  * @param deps  {
- *   prepare(uri) -> Promise<uri>     the 1600 px working copy (ocr.ts resizeTo)
+ *   resizeTo(uri, width, quality) -> Promise<uri>   ocr.ts's, for the working copy
  *   extract(uri) -> Promise<string[]> expo-text-extractor
  *   positions: boolean               the switch
  *   module: receipt-ocr or null      only looked at when the switch is on
@@ -193,16 +238,20 @@ async function readPages(uris, deps) {
   var results = [];
   for (var i = 0; i < uris.length; i++) {
     // Exactly r61's steps for today's text, first and unconditionally.
-    var ocrUri = await deps.prepare(uris[i]);
-    var lines = await deps.extract(ocrUri);
-    pages.push((lines || []).join('\n'));
+    var page = await readTodayPage(uris[i], deps.resizeTo, deps.extract);
+    var ocrUri = page.ocrUri;
+    pages.push(page.text);
     // One page without positions means none: a receipt is read one way or
     // the other, never half and half. Later pages are not asked.
     if (!mod || failed) continue;
     var started = now();
     try {
       var res = await recognizePage(mod, ocrUri, timeoutMs);
-      if (!res || !Array.isArray(res.fragments) || !res.fragments.length) failed = 'empty';
+      var none = !res || !Array.isArray(res.fragments) || !res.fragments.length;
+      // A blank page is blank both ways, not a failure.
+      if (none && res && Array.isArray(res.fragments) && page.text === '') {
+        results.push({ width: res.width || 0, height: res.height || 0, fragments: [] });
+      } else if (none) failed = 'empty';
       else if (!usableResult(res)) failed = 'unreadable';
       else results.push(res);
     } catch (e) {
@@ -251,9 +300,13 @@ module.exports = {
   SETTING_KEY: SETTING_KEY,
   MODULE_VERSION: MODULE_VERSION,
   PAGE_TIMEOUT_MS: PAGE_TIMEOUT_MS,
+  OCR_WIDTH: OCR_WIDTH,
+  OCR_QUALITY: OCR_QUALITY,
   settingFrom: settingFrom,
   usableModule: usableModule,
   usableResult: usableResult,
+  readTodayPage: readTodayPage,
   choose: choose,
+  withReading: withReading,
   readPages: readPages,
 };

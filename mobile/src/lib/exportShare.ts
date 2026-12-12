@@ -72,8 +72,11 @@ export async function exportXLSX(receipts: Receipt[], range: ExportRange = ALL):
 }
 
 /**
- * Parser diagnostics: the raw Apple Vision output for every receipt, next to
- * what the classifier made of it.
+ * Parser diagnostics: the text the parser read for every receipt, next to
+ * what the classifier made of it. That is Apple Vision's raw output, unless
+ * the receipt was read with positions and kept the rebuilt lines; then
+ * `reading.path` says so, and with developer options on `reading.otherText`
+ * holds the raw text (D-124).
  *
  * Parser bugs can only be found on real receipts — synthetic images do not
  * reproduce thermal fade, curl or glare. This is the handoff: one tap here
