@@ -559,8 +559,12 @@ replaces native-only modules (database, camera scanner, purchases, OCR, file
 system) with stubs, and renders each screen with invented receipts:
 `capture`, `review` (the form after a scan), `receipts`, `summary`,
 `settings`, and the sheets `picker`, `feedback`, `paywall` and `lock`, dark and
-light, 390 points wide. `SCREENS=picker,lock` renders only those; `SCALE=2
-HEIGHT=844` makes screenshots a person will look at. It also prints where
+light, 390 points wide. Not in the default set, but there to ask for: `editor`
+(a saved receipt open), `receipts-empty`, `summary-empty`, `review-auto` (a
+category the classifier chose, a rate worked out from the receipt),
+`feedback-general` and `feedback-photo`. `SCREENS=picker,lock` renders only
+those; `SCALE=2 HEIGHT=844` makes screenshots a person will look at, and
+`WIDTH=375 HEIGHT=667` is an iPhone SE, the smallest screen the app supports. It also prints where
 Capture ends, against the iPhone 14's room for it. **About 40 seconds, free**, and the
 app itself is never touched. Add a screen by adding a case to
 `tools/web-preview/harness.tsx`.

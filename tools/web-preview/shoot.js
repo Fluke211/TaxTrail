@@ -1,12 +1,13 @@
 // Screenshots each screen of the web preview, dark and light, at iPhone 14 width.
 //   node shoot.js <url> <outdir>
+// WIDTH=375 HEIGHT=667 is an iPhone SE (the fallback paywall's fold).
 const { chromium } = require('playwright');
 (async () => {
   const [url, out] = process.argv.slice(2);
   const browser = await chromium.launch();
   const errors = [];
   for (const scheme of ['dark', 'light']) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: Number(process.env.HEIGHT || 1400) }, deviceScaleFactor: Number(process.env.SCALE || 1), colorScheme: scheme });
+    const ctx = await browser.newContext({ viewport: { width: Number(process.env.WIDTH || 390), height: Number(process.env.HEIGHT || 1400) }, deviceScaleFactor: Number(process.env.SCALE || 1), colorScheme: scheme });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     // A missing favicon is the dev server's, not the app's.
