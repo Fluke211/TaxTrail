@@ -6,6 +6,7 @@
 #
 #   tools/web-preview/run.sh [outdir]        (from the repo root)
 #   SCALE=2 HEIGHT=844 tools/web-preview/run.sh dir   for screenshots a person will look at
+#   DEV=1 SCREENS=settings tools/web-preview/run.sh dir   with developer options unlocked
 #
 # It works on a throwaway copy of mobile/: installs react-native-web there,
 # replaces native-only modules with stubs (stub-native.js), lets the harness

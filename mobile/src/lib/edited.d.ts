@@ -1,3 +1,5 @@
+import type { ReadingRecord } from './positions';
+
 export interface ParsedSnapshot {
   merchant: string;
   date: string;
@@ -5,6 +7,8 @@ export interface ParsedSnapshot {
   salesTax: number | null;
   category: string;
   confidence: string;
+  /** How the text was read, on a scan made with the positions switch on (D-124). */
+  reading?: ReadingRecord;
 }
 
 export const COMPARED: string[];

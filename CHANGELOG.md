@@ -9,6 +9,35 @@ visible version, and it gets recorded here.
 
 ---
 
+## Unreleased (branch `positions-switch`): Read with positions, a developer switch
+
+Not published and not yet given a revision: the stamp still reads js r61.
+Bump `JS_REVISION` when this goes out. JS only; build 8 already carries the
+module (D-124).
+
+- **Read with positions**, in Settings > Developer, off by default. With it
+  on, each scanned page is also read by the `receipt-ocr` module, which keeps
+  where Vision found each word, and the lines are rebuilt from those positions.
+  The rebuilt lines are kept only when the receipt disputes the usual reading
+  and not theirs (`readings.pick`, D-114, D-115), and a total they move must
+  add up or be printed twice (D-117's rule); anything the module does wrong
+  leaves the usual reading in place. On the bench's 390 Vision-read
+  receipts: total and tax right 264 to 314, wrong figures that were warned
+  about 52 to 2, none made wrong.
+- On a build without the module the switch is off and disabled, with the
+  reason. Turning developer options off puts it back to the default.
+- With the switch off, a scan is exactly r61's.
+- Parser diagnostics gain a `reading` field on receipts scanned with the
+  switch on: which text was kept, why, how long the module took, and with
+  developer options on, the fragments with their positions and the raw text.
+  The row now reads "Parser diagnostics (scanned text)".
+- The `receipt-ocr` module reads on a queue of its own, so a slow read no
+  longer holds up the next page. Native: it arrives with build 9.
+- `score-bench.js` prints what the app does with the switch on; the web
+  preview takes `DEV=1` to open with developer options unlocked.
+
+---
+
 ## Unreleased (branch `polish-build9`): the pre-launch review's polish list
 
 Not published and not yet given a revision: the stamp still reads js r61.

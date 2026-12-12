@@ -6,8 +6,10 @@
  * (check-ota-safety.js). `requireOptionalNativeModule` returns null instead,
  * and every caller carries on with the path it has always used.
  *
- * Nothing in the app calls these yet. They ship switched off in build 8 and
- * are switched on over the air after a test on a phone.
+ * They ship switched off in build 8 and are switched on over the air after a
+ * test on a phone. After r61 the scan calls receiptOcr() when the developer
+ * switch "Read with positions" is on (positions.js, D-124), and only through
+ * this loader. Nothing calls the referee yet.
  */
 import { requireOptionalNativeModule } from 'expo';
 
