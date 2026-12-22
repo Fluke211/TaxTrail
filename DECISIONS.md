@@ -6641,6 +6641,47 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-129
+
+**Build 9 shares build 8's update stream, so the version stamp reads the
+binary** (2026-12-22)
+
+Build 9 ships as version 1.0.1. Under the `appVersion` runtime policy that would
+give it runtime "1.0.1", and every update published after it would stop
+reaching build 8 phones until their owners updated from the App Store. Build 9
+instead pins the string "1.0.0", the runtime builds 3 to 8 already have, so one
+publish reaches both. `check-ota-safety.js` keeps that safe: no update may
+import a native module a live binary lacks. Change the string only when a build
+adds native code older binaries' JS cannot run without.
+
+**The catch, and the fix.** `APP_VERSION` and `APP_BUILD` are JavaScript
+constants, so an update prepared for build 9 would tell a build 8 phone it was
+build 9: the misdirection that cost four days in D-070. The stamp now reads the
+running binary's own `CFBundleVersion` from the `ExponentConstants` native
+module (expo-constants, in every build; expo-modules-core exposes it as
+`platform.ios.buildNumber`), looks up that build's marketing version, and falls
+back to the constants only if it cannot read it. Merged now: on build 8 it
+reads "build 8", as before.
+
+**Build 9's native settings, held until Tyler approves the build** (a local
+commit; redo from this list if it is lost):
+
+- `app.json`: `version` 1.0.1, `ios.buildNumber` "9", `runtimeVersion` "1.0.0"
+  (a string, replacing the `appVersion` policy), and
+  `updates.fallbackToCacheTimeout` 5000.
+- `version.ts`: `APP_VERSION` '1.0.1', `APP_BUILD` 9, and `9: '1.0.1'` in
+  `VERSION_OF_BUILD`.
+- Checked by prebuild: Expo.plist carries `EXUpdatesLaunchWaitMs` 5000 and
+  `EXUpdatesRuntimeVersion` 1.0.0; Info.plist 1.0.1 (9); no entitlements.
+- `test:publishable` then refuses every publish until build 9 is in
+  `LIVE_BUILDS`, as designed.
+
+The launch wait: expo-updates holds the launch screen until a newer update
+finishes downloading, fails, or 5 seconds pass (`AppLoaderTask.swift`). With
+nothing newer, the check returns at once. So a fresh install's first screen is
+the newest code whenever the network allows, which is the fix for "first
+impression, then it changes" that Tyler asked about on 2026-12-11.
+
 ## D-125
 
 **Light mode on a warm off-white, and a darker solid button in dark mode**
