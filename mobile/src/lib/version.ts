@@ -12,13 +12,14 @@
 // shipped) exposes the binary's own CFBundleVersion as platform.ios.buildNumber.
 import { requireOptionalNativeModule } from 'expo';
 
-export const APP_VERSION = '1.0.0';
-export const APP_BUILD = 8;
+export const APP_VERSION = '1.0.1';
+export const APP_BUILD = 9;
 export const JS_REVISION = 62;
 
 /** The marketing version each native build was submitted with. */
 const VERSION_OF_BUILD: Record<number, string> = {
   3: '1.0.0', 4: '1.0.0', 5: '1.0.0', 6: '1.0.0', 7: '1.0.0', 8: '1.0.0',
+  9: '1.0.1',
 };
 
 /** The native build number of the running binary, or null when it cannot be read. */
