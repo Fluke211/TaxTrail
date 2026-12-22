@@ -73,7 +73,7 @@
 
     <div class="qa">
       <h3>App updates</h3>
-      <p>When it opens, TaxTrail asks Expo's update service whether a newer version of the app's own code is available, and downloads it if there is. That request carries the app's version, the platform and a random identifier for this installation. It carries no receipt data.</p>
+      <p>When it opens, TaxTrail asks Expo's update service whether a newer version of the app's own code is available, and downloads it if there is. That request carries the app's version, the platform and a random identifier for this installation, and, like any connection, your device's IP address, which Expo keeps with its record of the request. If an update ever fails to start, the next request also says which update failed and its error message, so a broken update can be withdrawn. It carries no receipt data. The App Store privacy label lists the identifier as Device ID and the failure report as Crash Data, neither linked to you and neither used for tracking.</p>
     </div>
 
     <div class="qa">

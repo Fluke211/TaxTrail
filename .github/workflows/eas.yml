@@ -31,6 +31,7 @@ on:
           - asc-builds
           - asc-review
           - asc-reports-check
+          - asc-analytics-on
           - asc-version
           - asc-resubmit
           - asc-testflight
@@ -851,27 +852,95 @@ jobs:
           # Sales reports need the vendor number. Without it the call is made
           # with a placeholder: a permission refusal and a bad-number answer
           # read differently, which is the point of the check.
-          day = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+          # With the vendor number, every daily SALES summary from launch day
+          # (2026-12-11) to yesterday is read; Apple answers 404 for a day with
+          # no sales. Only counts of days go to this public log; the rows are
+          # sealed (D-130).
           vendor = VENDOR or "0"
-          for version in ("1_1", "1_0"):
-              q = (f"/v1/salesReports?filter[frequency]=DAILY&filter[reportType]=SALES"
-                   f"&filter[reportSubType]=SUMMARY&filter[vendorNumber]={vendor}"
-                   f"&filter[reportDate]={day}&filter[version]={version}")
-              code, raw = get(q, accept="application/a-gzip")
-              if code == 200 or version == "1_0":
-                  break
-          what = "sales report, " + ("vendor number from secret" if VENDOR else "placeholder vendor number")
-          line(what, code, f"daily SALES report for {day} downloaded", raw)
-          if code != 200:
-              sealed["sales_error_detail"] = [x.get("detail") for x in (js(raw).get("errors") or [])]
-          else:
-              rows = gzip.decompress(raw).decode("utf-8", "replace").splitlines()
-              head = rows[0].split("\t") if rows else []
-              sealed["sales_header"] = head
-              sealed["sales_rows"] = [r.split("\t") for r in rows[1:200]]
+          first = datetime.date(2026, 12, 11)
+          last = datetime.date.today() - datetime.timedelta(days=1)
+          days = [first + datetime.timedelta(days=i) for i in range((last - first).days + 1)] if VENDOR else [last - datetime.timedelta(days=1)]
+          got, empty, other = 0, 0, []
+          for dday in days:
+              day = dday.isoformat()
+              for version in ("1_1", "1_0"):
+                  q = (f"/v1/salesReports?filter[frequency]=DAILY&filter[reportType]=SALES"
+                       f"&filter[reportSubType]=SUMMARY&filter[vendorNumber]={vendor}"
+                       f"&filter[reportDate]={day}&filter[version]={version}")
+                  code, raw = get(q, accept="application/a-gzip")
+                  if code == 200 or code == 404 or version == "1_0":
+                      break
+              if code == 200:
+                  got += 1
+                  rows = gzip.decompress(raw).decode("utf-8", "replace").splitlines()
+                  sealed.setdefault("sales_header", rows[0].split("\t") if rows else [])
+                  sealed.setdefault("sales_rows", []).extend(r.split("\t") for r in rows[1:500])
+              elif code == 404:
+                  empty += 1
+              else:
+                  other.append((day, code))
+                  sealed.setdefault("sales_error_detail", []).extend(
+                      [day] + [x.get("detail") for x in (js(raw).get("errors") or [])])
+          what = "sales reports, " + ("vendor number from secret" if VENDOR else "placeholder vendor number")
+          code = 200 if got or (empty and not other) else (other[0][1] if other else 0)
+          line(what, code, f"{len(days)} day(s): {got} with sales, {empty} with none", raw)
+          for day, c in other[:5]:
+              print(f"    {day}: HTTP {c}")
 
           seal(sealed)
           print("\nRead-only. Nothing was changed, and no report request was created.")
+          PYEOF
+
+      # Switch on App Analytics through the API (Tyler's yes, 2026-12-22): one
+      # ONGOING analytics report request for the app, the documented one-time
+      # write. Skipped if one already exists. Reports arrive a day or two
+      # later and are read by asc-reports-check. (D-130)
+      - name: Apple API · switch on App Analytics (one report request)
+        if: inputs.step == 'asc-analytics-on'
+        env:
+          ASC_APP_ID: "6797163508"
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPO_ASC_API_KEY_PATH:-}" ]; then
+            echo "::error::No Apple API key. Needs ASC_API_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID."
+            exit 1
+          fi
+          pip install --quiet "pyjwt[crypto]" >/dev/null
+          python3 - <<'PYEOF'
+          import json, os, sys, time, urllib.request, urllib.error, jwt
+          KEY = open(os.environ["EXPO_ASC_API_KEY_PATH"]).read()
+          APP = os.environ["ASC_APP_ID"]
+          now = int(time.time())
+          token = jwt.encode({"iss": os.environ["EXPO_ASC_ISSUER_ID"], "iat": now, "exp": now + 900,
+                              "aud": "appstoreconnect-v1"}, KEY, algorithm="ES256",
+                             headers={"kid": os.environ["EXPO_ASC_KEY_ID"], "typ": "JWT"})
+          def call(method, path, body=None):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, method=method,
+                  data=json.dumps(body).encode() if body is not None else None,
+                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      raw = r.read(); return r.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as e:
+                  raw = e.read()
+                  try: return e.code, json.loads(raw or b"{}")
+                  except Exception: return e.code, {}
+          def errs(d):
+              return "; ".join(f"{x.get('code')}: {x.get('title')}. {x.get('detail')}" for x in d.get("errors") or [])
+          code, d = call("GET", f"/v1/apps/{APP}/analyticsReportRequests?limit=50")
+          if code != 200:
+              print(f"::error::Reading report requests: HTTP {code}. {errs(d)}"); sys.exit(1)
+          ongoing = [r for r in d.get("data", []) if r["attributes"].get("accessType") == "ONGOING"
+                     and not r["attributes"].get("stoppedDueToInactivity")]
+          if ongoing:
+              print(f"Already on: ongoing request {ongoing[0]['id'][:8]}. Nothing was changed."); sys.exit(0)
+          code, d = call("POST", "/v1/analyticsReportRequests", {"data": {
+              "type": "analyticsReportRequests", "attributes": {"accessType": "ONGOING"},
+              "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
+          if code >= 300:
+              print(f"::error::Creating the report request: HTTP {code}. {errs(d)}"); sys.exit(1)
+          print(f"App Analytics switched on: ongoing request {d['data']['id'][:8]} (HTTP {code}).")
+          print("Reports start arriving in a day or two. Nothing else was changed.")
           PYEOF
 
       # Version 1.0.1 through the API (D-126, D-129): text from

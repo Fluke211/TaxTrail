@@ -23,7 +23,7 @@ Pro: an Excel workbook, TXF for TurboTax Desktop and H&R Block software, and a C
 
 PRIVATE BY DESIGN
 No account. No cloud. No ads. No trackers. Your receipts and their photos live in a database on your iPhone, and leave it only when you export or share them, or in your own iPhone backup. An optional lock asks for Face ID, Touch ID or your passcode when the app opens.
-The App Store privacy label reads Data Not Linked to You, for purchase history only: our subscription provider keeps a record of Pro purchases under an anonymous ID, and nothing from a receipt.
+The App Store privacy label reads Data Not Linked to You: purchase history, a random install ID and crash data. Our subscription provider keeps a record of Pro purchases under an anonymous ID, and our update service sees a random ID made for this install. Nothing from a receipt is on that list.
 
 FREE AND PRO
 Free: 10 scans a month, with the CSV and archive exports.
