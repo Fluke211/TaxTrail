@@ -50,6 +50,7 @@ jobs:
           KEY: ${{ secrets.REVENUECAT_API_KEY }}
           MODE: ${{ inputs.step }}
           RESULT_PUBKEY: ${{ inputs.result_pubkey }}
+          METRICS_KEY: ${{ secrets.REVENUECAT_METRICS_KEY }}
         run: |
           set -euo pipefail
           if [ -z "${KEY:-}" ]; then
@@ -160,6 +161,13 @@ jobs:
                   extra = note if code == 200 else f"{d.get('type', '')} {why(d)}"
                   print(f"  {what:<34} HTTP {code}  {verdict}  {extra}")
 
+              # The metrics key (REVENUECAT_METRICS_KEY, Charts and metrics read
+              # only) when it is set; otherwise the configuration key, which
+              # was refused every metrics read on 2026-12-22.
+              MK = (os.environ.get("METRICS_KEY") or "").strip()
+              if MK:
+                  KEY = MK
+                  print("\nUsing REVENUECAT_METRICS_KEY (value never printed).")
               print("\n=== what this key can read ===")
               code, d = call("GET", f"/projects/{PROJ}/metrics/overview")
               mets = d.get("metrics", []) if code == 200 else []
