@@ -885,6 +885,40 @@ nothing and promises nothing.
 
 ---
 
+## Read downloads, revenue and reviews without publishing them
+
+**Cost: free. Read-only.** Two steps test what the existing keys can read and,
+where they can, bring the figures back encrypted (D-130):
+
+- `eas.yml`, `step: asc-reports-check`: customer reviews, App Analytics report
+  requests, a daily sales report, and whether the key can list users (only an
+  Admin key can).
+- `revenuecat.yml`, `step: metrics-check`: the metrics overview, the customer
+  list and the revenue chart.
+
+The repository is public, so its logs are too. Make a key pair in the
+session's scratchpad, pass the public half as `result_pubkey`, then decrypt
+the `SEALED-BEGIN` block from the log with the private half:
+
+```
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out priv.pem
+openssl pkey -in priv.pem -pubout -out pub.pem
+base64 -w0 pub.pem        # this string is result_pubkey
+```
+
+The blob is base64 JSON `{k, n, c}`: `k` is the AES key wrapped with RSA-OAEP
+(SHA-256), `n` the AES-GCM nonce, `c` the ciphertext. Never commit `priv.pem`
+and never paste figures into a PR, an issue or a log. They go to Tyler's
+private brief only.
+
+Sales reports also need the vendor number, from repository secret
+`ASC_VENDOR_NUMBER`. Without it the step calls with a placeholder, and the
+answer still shows whether the key is allowed sales reports at all. The step
+never creates the App Analytics report request: that is a write, and it waits
+for Tyler's yes.
+
+---
+
 ## Resubmit after a rejection
 
 `step: asc-resubmit`, in two runs. **Free.**

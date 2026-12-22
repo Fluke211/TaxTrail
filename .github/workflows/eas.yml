@@ -30,6 +30,7 @@ on:
           - asc-iap
           - asc-builds
           - asc-review
+          - asc-reports-check
           - asc-resubmit
           - asc-testflight
           - submit
@@ -57,6 +58,11 @@ on:
           - add-tester
       beta_tester_id:
         description: 'step: asc-testflight, add-tester. An opaque betaTester ID printed by a read run. Never a name or email: run inputs are public here.'
+        required: false
+        type: string
+        default: ""
+      result_pubkey:
+        description: 'steps: asc-reports-check and RevenueCat metrics-check. A base64 PEM public key; figures are encrypted to it so this public log shows none. Empty = no figures printed.'
         required: false
         type: string
         default: ""
@@ -730,6 +736,136 @@ jobs:
 
           print("\nRead-only. Nothing was changed.")
           print("App Review MESSAGES are not available through the API; check the web page for those.")
+          PYEOF
+
+      # Read-only check of what the build key can read beyond builds and
+      # review: customer reviews, App Analytics report requests, sales
+      # reports, and whether it can list users (a sign of the Admin role).
+      # It changes nothing: every call is a GET, and it never creates the
+      # analytics report request. The repository is public, so the log shows
+      # only which reads were allowed. Any figures are encrypted to
+      # result_pubkey, a public key held by the session that dispatched the
+      # run; with no key given, no figures are printed at all. (D-130)
+      - name: Apple API · what the key can read (reports, reviews, analytics)
+        if: inputs.step == 'asc-reports-check'
+        env:
+          ASC_APP_ID: "6797163508"
+          ASC_VENDOR_NUMBER: ${{ secrets.ASC_VENDOR_NUMBER }}
+          RESULT_PUBKEY: ${{ inputs.result_pubkey }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPO_ASC_API_KEY_PATH:-}" ]; then
+            echo "::error::No Apple API key. Needs ASC_API_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID."
+            exit 1
+          fi
+          pip install --quiet "pyjwt[crypto]" >/dev/null
+          python3 - <<'PYEOF'
+          import base64, datetime, gzip, json, os, time, urllib.request, urllib.error, jwt
+
+          KEY  = open(os.environ["EXPO_ASC_API_KEY_PATH"]).read()
+          KID  = os.environ["EXPO_ASC_KEY_ID"]
+          ISS  = os.environ["EXPO_ASC_ISSUER_ID"]
+          APP  = os.environ["ASC_APP_ID"]
+          BASE = "https://api.appstoreconnect.apple.com"
+          VENDOR = (os.environ.get("ASC_VENDOR_NUMBER") or "").strip()
+
+          now = int(time.time())
+          token = jwt.encode(
+              {"iss": ISS, "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+              KEY, algorithm="ES256", headers={"kid": KID, "typ": "JWT"})
+
+          def get(path, accept="application/json"):
+              req = urllib.request.Request(BASE + path, headers={
+                  "Authorization": f"Bearer {token}", "Accept": accept})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      return r.status, r.read()
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read()
+
+          def js(raw):
+              try: return json.loads(raw or b"{}")
+              except Exception: return {}
+
+          def errs(raw):
+              d = js(raw)
+              return "; ".join(f"{x.get('code')}: {x.get('title')}"
+                               for x in (d.get("errors") or [])) or "(no error body)"
+
+          sealed = {}
+          def seal(obj):
+              pk = (os.environ.get("RESULT_PUBKEY") or "").strip()
+              if not pk:
+                  print("\nNo result_pubkey given, so no figures are printed.")
+                  return
+              from cryptography.hazmat.primitives import serialization, hashes
+              from cryptography.hazmat.primitives.asymmetric import padding
+              from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+              pub = serialization.load_pem_public_key(base64.b64decode(pk))
+              k = AESGCM.generate_key(bit_length=256); n = os.urandom(12)
+              c = AESGCM(k).encrypt(n, json.dumps(obj).encode(), None)
+              ek = pub.encrypt(k, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),
+                                               algorithm=hashes.SHA256(), label=None))
+              blob = base64.b64encode(json.dumps({"k": base64.b64encode(ek).decode(),
+                  "n": base64.b64encode(n).decode(), "c": base64.b64encode(c).decode()}).encode()).decode()
+              print("\nSEALED-BEGIN")
+              for i in range(0, len(blob), 4000): print(blob[i:i+4000])
+              print("SEALED-END")
+
+          def line(what, code, ok_note="", raw=b""):
+              verdict = "CAN read" if code == 200 else ("NOT ALLOWED" if code in (401, 403) else "other")
+              print(f"  {what:<44} HTTP {code}  {verdict}  {ok_note if code == 200 else errs(raw)}")
+
+          print("=== what this key can read ===")
+
+          code, raw = get(f"/v1/apps/{APP}")
+          line("the app record", code, "", raw)
+
+          # Listing users is open only to Admin keys, so it is the nearest
+          # thing to reading the key's own role. Nothing from it is printed.
+          code, raw = get("/v1/users?limit=1")
+          line("users (Admin-only)", code, "the key looks like an Admin key", raw)
+
+          code, raw = get(f"/v1/apps/{APP}/customerReviews?limit=200&sort=-createdDate")
+          d = js(raw)
+          line("customer reviews", code, f"{len(d.get('data', []))} review(s)", raw)
+
+          code, raw = get(f"/v1/apps/{APP}/analyticsReportRequests?limit=50")
+          d = js(raw)
+          reqs = d.get("data", []) if code == 200 else []
+          line("App Analytics report requests", code, f"{len(reqs)} request(s) exist", raw)
+          for r in reqs:
+              at = r.get("attributes", {})
+              print(f"    request: {at.get('accessType')}  stopped for inactivity: {at.get('stoppedDueToInactivity')}")
+              c2, raw2 = get(f"/v1/analyticsReportRequests/{r['id']}/reports?limit=200")
+              names = [x.get("attributes", {}).get("name") for x in js(raw2).get("data", [])]
+              print(f"    its reports: HTTP {c2}, {len(names)} report(s)")
+              sealed.setdefault("analytics_report_names", []).extend(n for n in names if n)
+
+          # Sales reports need the vendor number. Without it the call is made
+          # with a placeholder: a permission refusal and a bad-number answer
+          # read differently, which is the point of the check.
+          day = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+          vendor = VENDOR or "0"
+          for version in ("1_1", "1_0"):
+              q = (f"/v1/salesReports?filter[frequency]=DAILY&filter[reportType]=SALES"
+                   f"&filter[reportSubType]=SUMMARY&filter[vendorNumber]={vendor}"
+                   f"&filter[reportDate]={day}&filter[version]={version}")
+              code, raw = get(q, accept="application/a-gzip")
+              if code == 200 or version == "1_0":
+                  break
+          what = "sales report, " + ("vendor number from secret" if VENDOR else "placeholder vendor number")
+          line(what, code, f"daily SALES report for {day} downloaded", raw)
+          if code != 200:
+              sealed["sales_error_detail"] = [x.get("detail") for x in (js(raw).get("errors") or [])]
+          else:
+              rows = gzip.decompress(raw).decode("utf-8", "replace").splitlines()
+              head = rows[0].split("\t") if rows else []
+              sealed["sales_header"] = head
+              sealed["sales_rows"] = [r.split("\t") for r in rows[1:200]]
+
+          seal(sealed)
+          print("\nRead-only. Nothing was changed, and no report request was created.")
           PYEOF
 
       - name: Apple API — in-app purchase state
