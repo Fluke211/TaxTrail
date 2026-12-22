@@ -38,8 +38,16 @@ export function runningBuild(): number {
   return nativeBuild() ?? APP_BUILD;
 }
 
+/**
+ * The marketing version of the binary this JS is running on. The rating
+ * prompt asks at most once per version (D-128), and that has to be the
+ * version the App Store sees, not APP_VERSION: an update prepared for 1.0.1
+ * also runs on 1.0.0 phones (D-129).
+ */
+export function runningVersion(): string {
+  return VERSION_OF_BUILD[runningBuild()] ?? APP_VERSION;
+}
+
 export function versionStamp(): string {
-  const build = runningBuild();
-  const version = VERSION_OF_BUILD[build] ?? APP_VERSION;
-  return `TaxTrail v${version} (build ${build}) · js r${JS_REVISION}`;
+  return `TaxTrail v${runningVersion()} (build ${runningBuild()}) · js r${JS_REVISION}`;
 }
