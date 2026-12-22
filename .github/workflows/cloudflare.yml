@@ -362,7 +362,7 @@ jobs:
       # and the step proves that by comparing the production deployment before
       # and after. The URL is https://preview.<project subdomain>, which is
       # taxtrail-arf.pages.dev (D-033), not taxtrail.pages.dev (someone else's).
-      - name: Preview — deploy site-next/ to the preview branch (never taxtrail.app)
+      - name: Preview · deploy site-next/ to the preview branch (never taxtrail.app)
         if: inputs.step == 'preview'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -6703,6 +6703,136 @@ nothing newer, the check returns at once. So a fresh install's first screen is
 the newest code whenever the network allows, which is the fix for "first
 impression, then it changes" that Tyler asked about on 2026-12-11.
 
+## D-127
+
+**The new taxtrail.app waits in `site-next/` and goes out as a preview first;
+the email capture is a `mailto:`** (2026-12-22)
+
+Asked for a better landing page on a preview URL only, with the live site left
+alone, for $0 and nothing that needs a new account.
+
+**What exists, checked on 2026-12-22** (the `verify` step, run 50961749250,
+plus direct fetches):
+
+- **Domain and DNS.** `taxtrail.app` on Cloudflare Registrar. A proxied CNAME
+  at the apex to `taxtrail-arf.pages.dev` (flattened to Cloudflare addresses),
+  three Email Routing MX records, SPF and DKIM. No `www` record. The token is
+  account-owned and can read DNS, Email Routing and Pages.
+- **Hosting.** Pages project `taxtrail`, Direct Upload of `site/` from the
+  `pages` step, production branch `main` (D-029, D-031, D-033). The last
+  Cloudflare run of any kind before today was 2026-08-12, so `site/` has not
+  been deployed since.
+- **The pages say:** a dark, card-style home page under "Coming to the App
+  Store", eleven days after launch; a privacy policy dated 7 August 2026 that
+  still lists a Location permission build 7 removed (D-085); a support page
+  that sends people to "Summary, Export, Parser diagnostics", an export that
+  moved behind developer options when Report a scanning problem replaced it,
+  and asks for "the Apple ID email", which Apple never gives a developer. The
+  live HTML matches `site/` except for Cloudflare's email obfuscation. axe-core
+  finds five serious colour-contrast failures on the home page (indigo links
+  on navy) and no landmarks.
+- **`taxtrail.pages.dev` is somebody else's**: "TaxTrail, guided, step-by-step
+  self-filing for Canadians", in development. Under CLAUDE.md's naming rule a
+  taken name is a competitive-research trigger: a search finds nothing indexed
+  for it, and it is Canadian personal filing, not US receipts, so it is a name
+  collision to know about rather than a competitor. The practical consequence
+  is the preview URL: never `preview.taxtrail.pages.dev`.
+
+**Why `site-next/`, not `site/`.** The `pages` step deploys `site/` from
+whatever ref it runs on. Building in `site/` would mean the next production
+deploy for any reason ships the new page unapproved. `site-next/` can merge to
+`main` and wait; going live is one PR (`git rm -rq site && git mv site-next
+site`) and one `pages` run, after Tyler says yes. RUNBOOK, "Preview the
+website".
+
+**The preview step.** `step: preview` in `cloudflare.yml` deploys `site-next/`
+with `wrangler@4.172.1 pages deploy --branch preview`. It never creates the
+project, attaches a domain or writes DNS. It refuses if `preview` were the
+production branch, and fails if the production deployment id moves. Cloudflare
+documents that preview deployments carry `X-Robots-Tag: noindex` and are
+public by default, and that the branch alias is `<branch>.<project>.pages.dev`.
+**Preview URL: `https://preview.taxtrail-arf.pages.dev`**, to be confirmed by
+the first run's log; this session may not push, so it wrote and dry-ran the
+step (stubbed network: the normal path, the production-branch refusal and the
+moved-deployment failure) and actionlint and shellcheck pass, but it did not
+dispatch it. `status` now also prints the project's subdomain, production
+branch and deployment, and probes Workers KV.
+
+**The page.** Ledger, the app's own look (D-113, D-119): numbered sections
+over a double rule, hairline rows, figures in a monospaced face, no cards, on
+the app's tokens, warm off-white light (D-125) and the dark ground. Five
+sections: the problem, how it works, privacy, pricing, get it. System fonts and
+no JavaScript of its own, so nothing is fetched from another origin. A
+`_headers` CSP (`default-src 'none'`, scripts, styles and images from the site
+only) keeps it that way, and was tested locally against Cloudflare's real
+email-decode script under that policy: no violations, addresses restored.
+
+- **Screens** are the app's, from `tools/web-preview` at 2x, cropped to
+  780x1400 and served as WebP (light ones in light mode, dark in dark). The
+  stock `review` sample is a deliberately disputed total (132.41 against
+  132.23, for D-117), which would contradict the $132.23 on the other screens,
+  so it was rendered from a scratch copy of the harness with the total
+  agreeing. The repo's harness is unchanged. Captioned "with sample receipts".
+- **Badge**: Apple's black "Download on the App Store" artwork, unmodified,
+  from Apple's marketing toolbox API (`toolbox.marketingtools.apple.com`; the
+  older `tools.applemarketingtools.com` host could not be reached from here). Apple's
+  rules followed: the preferred black badge, 48 px tall (minimum 40), a quarter
+  of its height clear on every side, **one badge per page** (the lower call to
+  action is a text link), and the outside-US credit line in the footer, since a
+  website is not US-only distribution.
+- **Claims**, each checked: 29 categories (the `test:cats` count); prices
+  $6.99, $39.99 with a 7-day trial, $99.99, all three read from the live App
+  Store page; free is 10 scans a month with CSV and archive exports, and only
+  scans and the Excel, TXF and QuickBooks exports are gated (`gates.js`,
+  `SummaryScreen.tsx`; splitting is not); TXF "for TurboTax Desktop and H&R
+  Block software" (D-122); the label "Data Not Linked to You · Purchases only"
+  (D-022); "Requires iOS 15.1 or later" from the store page. No comparative or
+  market claim: the old page's "every other receipt app uploads" was never
+  checkable, and MyTaxTrail (docs/NAMING_2026-08.md) is also on-device.
+- **Meta**: description, canonical, Open Graph and Twitter card with a
+  1200x630 image composed from the real review screen, the Smart App Banner
+  (`app-id=6797163508`), favicon and touch icon from the app icon, light and
+  dark `theme-color`, a real `404.html` (without one Pages answers unknown
+  paths with the home page and a 200). A visible stamp: "site v2 · 2026-12-22".
+- Checked locally with `tools/site-preview` (new): every page at phone and
+  desktop width, light and dark, with no errors, no CSP violations, no sideways
+  scrolling, no em or en dashes and no axe-core findings at WCAG 2 A and AA.
+  Rendered in Chromium with Inter; an iPhone shows SF Pro.
+
+**Privacy and support, restyled and corrected. Tyler should read the policy
+before it goes live, because its wording changed:**
+
+- the Location permission row is gone (no location permission since build 7);
+- "Feedback, only when you send it": the Mail composer route of D-059, with
+  what it can attach and that it reaches the support inbox;
+- "App updates": at launch the app asks Expo's update service for new code,
+  sending the app version, the platform and a random per-install identifier
+  (`EAS-Client-ID`, read in expo-updates' iOS source), and no receipt data;
+- "Apple ID" is "Apple Account", and the date is 22 December 2026.
+
+The App Review notes already named the Expo update check; the policy did not.
+**Open for Tyler, not decided here:** D-022 settled the label for RevenueCat
+only, and nothing in the canon weighs that per-install identifier against the
+label. Support now points at Settings, Help, Send feedback (which adds the
+version itself) and at Report a scanning problem, says where Restore purchases
+and the archive live, and no longer asks for an Apple Account email.
+
+**The email capture is a `mailto:`.** "Email me when there's news" opens Mail
+to `support@taxtrail.app` with the subject "Keep me posted". Rejected: a Pages
+Function writing addresses to Workers KV. The RUNBOOK's token has four
+permissions and none is Workers KV, so it most likely cannot create or bind a
+namespace. That is the documented scope, not a measurement: the new `status`
+probe settles it on its next run. It would not change the answer, though: a
+stored list makes taxtrail.app a server holding personal data, which the
+privacy policy would have to disclose, and Tyler would need a way to read it
+and to delete from it. The app is already on sale, so the page's job is the
+badge; a news list is a nice-to-have that his inbox already does for free. Any
+third-party form service needs a signup, which was ruled out.
+
+**Would change it:** a launch announcement worth a real list (then a list
+service is a privacy-label and policy decision, made on purpose), or Tyler
+preferring to edit `site/` directly once there is only one version to keep.
+
 ## D-125
 
 **Light mode on a warm off-white, and a darker solid button in dark mode**

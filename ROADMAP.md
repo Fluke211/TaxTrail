@@ -522,6 +522,11 @@ that touches `Info.plist` or entitlements should ride along in the same one.
       reason to keep the app installed)
 - [ ] Year-end summary polish
 - [ ] Tax-season metadata and screenshots submitted by mid-December
+- [ ] taxtrail.app for launch: **site v2 built in `site-next/`, preview only**
+      (D-127). Left: Tyler looks at `https://preview.taxtrail-arf.pages.dev`
+      and reads the corrected privacy policy, then one PR moves `site-next/`
+      over `site/` and `step: pages` puts it live (RUNBOOK, "Preview the
+      website"). Until then the live page still says "Coming to the App Store"
 - [ ] Creator campaign booked; Product Hunt scheduled for January
 
 ## Jan 1 – Apr 15 2027 — the revenue window
