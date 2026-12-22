@@ -20,6 +20,8 @@ import { formHeading } from '../lib/labels';
 import { presentPaywall } from '../lib/purchases';
 import { versionStamp } from '../lib/version';
 import { readArchiveMark } from '../lib/backupMemory';
+import { shouldOfferShare } from '../lib/growth';
+import { markShareOffered, shareWasOffered, tellAFriend } from '../lib/growthActions';
 const BS = require('../lib/backupState.js');
 const C = require('../lib/classifier.js');
 
@@ -180,6 +182,20 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
     return { forms, bizTotal, personalTotal, taxBiz, taxPersonal };
   }, [scoped]);
 
+  /*
+   * "Know someone who does their own taxes?" (D-128). One quiet line under the
+   * exports, after the first tax export that worked, and never again: it is
+   * recorded as offered the moment it appears, and sharing from Settings
+   * counts too. Not a dialog, so it never stands between the user and the
+   * file they just made; the cross puts it away.
+   */
+  const [offerShare, setOfferShare] = useState(false);
+  const maybeOfferShare = useCallback(async (key: string) => {
+    if (!shouldOfferShare({ exportKey: key, succeeded: true, offered: await shareWasOffered() })) return;
+    await markShareOffered();
+    setOfferShare(true);
+  }, []);
+
   const gated = async (name: string, fn: () => Promise<void>, needsPro: boolean) => {
     if (needsPro && !pro) {
       const unlocked = await presentPaywall();
@@ -187,9 +203,11 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
       onChanged();
     }
     setBusyExport(name);
-    try { await fn(); }
+    let done = false;
+    try { await fn(); done = true; }
     catch (e) { console.warn(e); Alert.alert('Export failed', String(e)); }
     finally { setBusyExport(null); }
+    if (done) void maybeOfferShare(name);
   };
 
   const showHelp = useCallback((key: string) => {
@@ -308,6 +326,22 @@ export default function SummaryScreen({ receipts, pro, onChanged }: {
             </View>
           );
         })}
+        {offerShare && (
+          <View style={s.tellLine}>
+            <Pressable style={s.tellBody} onPress={() => { setOfferShare(false); void tellAFriend(); }}
+              accessibilityRole="button"
+              accessibilityLabel="Know someone who does their own taxes? Tell them about TaxTrail">
+              <Text style={s.tellText}>
+                Know someone who does their own taxes?{'\n'}
+                <Text style={s.tellLink}>Tell them about TaxTrail</Text>
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setOfferShare(false)} hitSlop={10} style={s.infoBtn}
+              accessibilityRole="button" accessibilityLabel="Dismiss">
+              <Icon name="close" size={18} color={T.muted} />
+            </Pressable>
+          </View>
+        )}
         {!pro && (
           <LedgerRow label="Upgrade to TaxTrail Pro" tone="accent" chevron
             sub="Unlimited scans and every export"
@@ -344,5 +378,11 @@ const makeStyles = styled((T) => ({
   nudge: { color: T.text, fontSize: T.fs.sm, lineHeight: T.lh.sm, fontWeight: '600', marginTop: 10, marginBottom: 2 },
   exportLine: { flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: T.line },
   infoBtn: { padding: 8 },
+  // The one-time share line: secondary text with one link in it, ruled like
+  // the export rows above it so it reads as part of the list, not a banner.
+  tellLine: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 52, borderBottomWidth: 1, borderBottomColor: T.line },
+  tellBody: { flex: 1, paddingVertical: 8 },
+  tellText: { color: T.muted, fontSize: T.fs.sm, lineHeight: T.lh.sm },
+  tellLink: { color: T.accent, fontWeight: '600' },
   version: { color: T.muted2, fontSize: T.fs.xs, textAlign: 'center', marginTop: 24, letterSpacing: 0.3, fontFamily: MONO },
 }));

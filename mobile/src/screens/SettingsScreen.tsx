@@ -23,6 +23,7 @@ import { isLockAvailable, isLockEnabled, setLockEnabled } from '../lib/appLockNa
 import { Footnote, LedgerRow, LedgerSection, LedgerSegment, LedgerSwitchRow, LedgerTitle } from '../components/Ledger';
 import FeedbackComposer, { isFeedbackAvailable } from '../components/FeedbackComposer';
 import { readArchiveMark } from '../lib/backupMemory';
+import { openWriteReview, tellAFriend } from '../lib/growthActions';
 import { nativeReceiptSummary } from '../lib/nativeReceipt';
 import {
   DEV_MODE_KEY, READ_WITH_POSITIONS_DEFAULT, positionsUnavailableReason,
@@ -301,7 +302,7 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
       {/*
         Order, top to bottom (D-113): the plan, the safety of the receipts, the
         lock on the app, how it looks, what it has learned, where to get help,
-        and the one destructive control last. Each section keeps its controls
+        a way to pass it on (D-128), and the one destructive control last. Each section keeps its controls
         and status in view; explanation is a one-line footnote, and anything
         longer sits behind a link.
       */}
@@ -474,8 +475,24 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
           onPress={() => { void Linking.openURL(`${SITE}/privacy`); }} />
       </LedgerSection>
 
+      {/*
+        The two ways a person who likes the app can help it, both theirs to
+        start (D-128). The share sheet gets one line and the plain App Store
+        link: no referral code, no tracking parameter, and the app never learns
+        whether or to whom it went. The rating row is Apple's documented
+        persistent link to the write-a-review page, which is the allowed way to
+        offer a rating from a button; the system prompt itself never is.
+      */}
+      <LedgerSection n="07" title="Pass it on">
+        <LedgerRow label="Tell a friend about TaxTrail" chevron disabled={busy != null}
+          onPress={() => { void tellAFriend(); }} />
+        <LedgerRow label="Rate TaxTrail on the App Store" external disabled={busy != null}
+          onPress={() => { void openWriteReview(); }} />
+        <Footnote>Shares one line and the App Store link. Nothing about you or your receipts goes with it.</Footnote>
+      </LedgerSection>
+
       {dev && (
-        <LedgerSection n="07" title="Developer">
+        <LedgerSection n="08" title="Developer">
           {/*
             Both exports are useful to Tyler and misleading to everyone else.
             The JSON backup records image PATHS, which go stale on reinstall:

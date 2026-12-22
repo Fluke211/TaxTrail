@@ -2,18 +2,16 @@
 // at the top (scan controls hidden until Save or Discard — same UX as PWA v5.5).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Image, Linking, Platform, Pressable,
+  ActivityIndicator, Alert, AppState, Image, Linking, Platform, Pressable,
   ScrollView, Text, TextInput, View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import DocumentScanner, { ResponseType } from 'react-native-document-scanner-plugin';
 import Icon from '../components/Icon';
 import * as Clipboard from 'expo-clipboard';
-import * as StoreReview from 'expo-store-review';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styled, useTheme } from '../lib/theme';
 import { Footnote, LedgerButton, LedgerField, LedgerRow, LedgerSection, LedgerTitle, LedgerSwitchRow, useLedgerInputStyle } from '../components/Ledger';
-import { addReceipt, updateReceipt, countAll, countThisMonth, type Allocation, type Receipt } from '../lib/db';
+import { addReceipt, updateReceipt, countThisMonth, type Allocation, type Receipt } from '../lib/db';
 import { processReceiptPages } from '../lib/ocr';
 import { isDevMode, readWithPositions } from '../lib/devSettings';
 import { withReading } from '../lib/positions';
@@ -24,11 +22,10 @@ import { selfCheck } from '../lib/selfCheck';
 import { offerTotal, worthLearning } from '../lib/storeMemory';
 const RS = require('../lib/rateSource.js');
 import { isPro, presentPaywall } from '../lib/purchases';
-import { FREE_SCANS_PER_MONTH, ASK_REVIEW_AFTER_SCANS } from '../lib/config';
+import { FREE_SCANS_PER_MONTH } from '../lib/config';
+import { REVIEW, firstUsedAt, isRoughScan } from '../lib/growth';
+import { askForReviewIfDue, noteSaveForReview } from '../lib/growthActions';
 const G = require('../lib/gates.js');
-
-// Namespaced like the other stored keys (see memory.ts).
-const REVIEW_ASKED_KEY = 'rs.reviewAsked.v1';
 import { SC_BY_NAME, SC_DISPLAY } from '../lib/rows';
 import { dayLabel, money, spokenDay } from '../lib/receiptGroups';
 import { categoryNote } from '../lib/labels';
@@ -131,6 +128,23 @@ interface Pending {
   parsedSnapshot: string;
 }
 
+/*
+ * The five figures edited.js compares, as save() would store them from this
+ * form. Taken once when a scan lands, so the save can tell what the user had
+ * to correct, which decides whether this was a misread (D-128).
+ */
+function figuresOf(p: Pending) {
+  const sign = p.refund ? -1 : 1;
+  const tax = Math.abs(parseFloat(p.salesTax)) * sign;
+  return {
+    merchant: p.merchant.trim() || 'Unknown merchant',
+    date: p.date,
+    total: (parseFloat(p.total) || 0) * sign,
+    salesTax: Number.isFinite(tax) && tax !== 0 ? Math.round(tax * 100) / 100 : null,
+    category: p.category,
+  };
+}
+
 export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProChanged }: {
   onSaved: () => void;
   /** Opens the Receipts tab. With an id, that receipt's detail opens too. */
@@ -172,6 +186,14 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
   const dateDraft = useRef<string | null>(null);
   const ratePending = useRef<(() => { ok: boolean; rate?: number; error?: string }) | null>(null);
   const typedRate = useRef<number | null>(null);
+  /*
+   * For the rating prompt (D-128): what the form first showed, and whether the
+   * self-check's "Check this" line appeared at any point. Refs, because only
+   * save() reads them and nothing renders them.
+   */
+  const shownAtScan = useRef<ReturnType<typeof figuresOf> | null>(null);
+  const sawCheck = useRef(false);
+  const reviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealNotes = useCallback(() => {
     // After the keyboard's own inset animation, or the scroll is computed
     // against the pre-keyboard content size and lands short.
@@ -324,7 +346,7 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         || (parsed.taxTotal != null && parsed.taxTotal < 0);
       dateDraft.current = null;
       typedRate.current = null;
-      setPending({
+      const next: Pending = {
         imagePath, thumbPath, ocrText: text,
         merchant,
         date: parsed.date || new Date().toISOString().slice(0, 10),
@@ -346,7 +368,10 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         // positions switch on, how the text was read rides along (D-124);
         // edited.js compares named fields only, so it changes nothing there.
         parsedSnapshot: JSON.stringify(withReading(E.snapshotOf(parsed), reading)),
-      });
+      };
+      shownAtScan.current = figuresOf(next);
+      sawCheck.current = false;
+      setPending(next);
       setNotes(''); setAllocs([]); setShowRaw(false); setShowSplits(false);
     } catch (e) {
       console.warn(e);
@@ -383,6 +408,32 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
 
   const discard = useCallback(() => {
     setPending(null); dupOkRef.current = false; dateDraft.current = null; typedRate.current = null;
+    shownAtScan.current = null; sawCheck.current = false;
+  }, []);
+
+  /*
+   * The rating prompt, if it is due, after a save (D-128).
+   *
+   * Apple's own sample asks only once the person has paused on the completion
+   * screen for a couple of seconds, and Apple says never to ask "in response
+   * to a button tap". So closing "Saved" asks for nothing: it starts a quiet
+   * period, and the prompt is requested at its end only if nothing has started
+   * meanwhile (no scan under way, no receipt on the form, the app in front).
+   * Leaving the tab unmounts this screen and the timer goes with it, so
+   * nothing is asked or recorded. Whether it is due at all is growth.js.
+   */
+  const pendingNow = useRef<Pending | null>(null);
+  useEffect(() => { pendingNow.current = pending; }, [pending]);
+  useEffect(() => () => { if (reviewTimer.current) clearTimeout(reviewTimer.current); }, []);
+  const reviewAfterPause = useCallback((firstUse: string | null) => {
+    if (reviewTimer.current) clearTimeout(reviewTimer.current);
+    reviewTimer.current = setTimeout(() => {
+      reviewTimer.current = null;
+      void askForReviewIfDue({
+        firstUsedAt: firstUse,
+        idle: () => !scanning.current && pendingNow.current == null && AppState.currentState === 'active',
+      });
+    }, REVIEW.PAUSE_MS);
   }, []);
 
   /*
@@ -596,6 +647,19 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
     };
     const id = await addReceipt(row);
     /*
+     * Was this a misread? What the form first showed against what was saved,
+     * and whether "Check this" ever appeared (D-128). It feeds the rating
+     * prompt's run of clean saves and nothing else: asking for a rating right
+     * after the app got a receipt wrong is the worst moment there is.
+     */
+    const rough = isRoughScan({
+      checkShown: sawCheck.current,
+      changed: E.changedFields(shownAtScan.current, row),
+    });
+    shownAtScan.current = null;
+    sawCheck.current = false;
+    await noteSaveForReview(rough);
+    /*
      * Learn the name ONLY when the user changed it.
      *
      * Accepting what was offered is not a correction, and storing it as one did
@@ -654,6 +718,14 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         ],
       );
     } else {
+      /*
+       * A purchase is the one save the rating prompt may follow, and only once
+       * this confirmation is closed and the screen has then stayed quiet
+       * (D-128). Never after a refund, and never on top of a question. The
+       * first receipt's date comes from the list as it was before this save,
+       * so the very first save has none and is never asked after.
+       */
+      const firstUse = firstUsedAt(receipts.map((r) => r.createdAt));
       Alert.alert(
         total < 0 ? 'Refund saved ✓' : 'Saved ✓',
         // The app's own voice, not "I", and curly quotes like every other
@@ -661,25 +733,10 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
         learned
           ? `TaxTrail will remember this store as “${merchant}”.`
           : `${merchant} · ${money(total)}`,
+        [{ text: 'OK', onPress: total > 0 ? () => reviewAfterPause(firstUse) : undefined }],
       );
     }
-    // Ratings flywheel: ask once, ever, after the Nth successful scan. Keyed on
-    // the LIFETIME count with a persisted flag — the old `countThisMonth() === 3`
-    // re-fired every month and could be skipped entirely (see gates.js).
-    try {
-      const asked = await AsyncStorage.getItem(REVIEW_ASKED_KEY);
-      if (G.shouldAskForReview({
-        lifetimeScans: await countAll(),
-        alreadyAsked: asked === '1',
-        askAfter: ASK_REVIEW_AFTER_SCANS,
-      }) && (await StoreReview.hasAction())) {
-        // Record BEFORE asking: if the dialog throws or iOS silently declines
-        // to show it, we still do not pester on every subsequent save.
-        await AsyncStorage.setItem(REVIEW_ASKED_KEY, '1');
-        StoreReview.requestReview();
-      }
-    } catch {}
-  }, [pending, notes, allocs, onSaved, duplicateOf, originalPurchaseFor, linkRefund]);
+  }, [pending, notes, allocs, onSaved, duplicateOf, originalPurchaseFor, linkRefund, receipts, reviewAfterPause]);
 
   // Declared here rather than just above the render, because addSplit needs the
   // receipt total to cap a split against it.
@@ -704,6 +761,10 @@ export default function CaptureScreen({ onSaved, onSeeAll, receipts, pro, onProC
       taxTotal: pending.salesTax.trim() === '' ? null : pending.salesTax,
     }, { rate: independent ? pending.taxRate : null });
   }, [pending, totalNum]);
+
+  // Remembered for the rating prompt: a receipt that showed "Check this" at
+  // any point is not a moment to ask for a rating (D-128).
+  useEffect(() => { if (verdict && verdict.tier === 'check') sawCheck.current = true; }, [verdict]);
 
   const addSplit = useCallback(() => {
     if (!pending) return;
