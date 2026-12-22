@@ -565,7 +565,8 @@ category the classifier chose, a rate worked out from the receipt),
 `feedback-general` and `feedback-photo`. `SCREENS=picker,lock` renders only
 those; `SCALE=2 HEIGHT=844` makes screenshots a person will look at, and
 `WIDTH=375 HEIGHT=667` is an iPhone SE, the smallest screen the app supports.
-`DEV=1` opens with developer options unlocked, so `settings` shows the
+The `store-*` screens are the App Store slides' captures (D-126, and the
+screenshots section below). `DEV=1` opens with developer options unlocked, so `settings` shows the
 Developer section (on the web the positions module is absent, so its switch
 shows disabled with the reason). It also prints where
 Capture ends, against the iPhone 14's room for it. **About 40 seconds, free**, and the
@@ -763,8 +764,30 @@ make two or three at once and save the passwords immediately.
 
 ## Make App Store screenshots and the preview video
 
-Full procedure in [`MAC_SETUP.md`](MAC_SETUP.md). The constraints that decide
-the shape of it, so nobody re-derives them:
+**The screenshots no longer need the phone or a Mac (D-126).** The 1.0.1 set
+was rendered from the real screens in a cloud session:
+
+    SCALE=3 HEIGHT=844 SCREENS=store-review,store-capture,store-picker,store-summary,store-export,store-split \
+      tools/web-preview/run.sh /tmp/caps
+    cp /tmp/caps/*.png tools/screenshots/captures/
+    node tools/screenshots/build.js
+    node tools/screenshots/measure-lines.js
+
+The `store-*` screens are iPhone 14 screenshots in all but origin: 1170x2532,
+an iOS status bar, the app's header and tab bar, the 47/34 pt safe area, and an
+invented Austin business's receipts (no real brand on a store slide). Slide 1's
+form is the app's own parser run over an invented receipt's text, not typed
+values. `slots.json` names which capture and which scheme each slide uses.
+**Cost: about two minutes, free.** What differs from a phone grab (font, switch,
+a drawn status bar) is listed in `tools/screenshots/README.md`; retake a slide
+on the phone if one of those matters.
+
+**Read the upload size off the iPhone tab in App Store Connect** (1179x2556
+today, D-106), not the 6.9-inch sizes in the older note below.
+
+The preview video is a different matter: full procedure in
+[`MAC_SETUP.md`](MAC_SETUP.md). The constraints that decide the shape of it, so
+nobody re-derives them:
 
 - **Apple requires iPhone screenshots taken on iOS**, and a **6.9-inch** set is
   mandatory for an iPhone app (1260×2736, 1290×2796 or 1320×2868 portrait).

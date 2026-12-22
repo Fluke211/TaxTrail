@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="392" viewBox="0 0 300 392">
+<!-- An invented receipt, drawn for tools/web-preview's store captures. Not a real business. -->
+<defs><linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f5f0"/><stop offset="1" stop-color="#e9e5dc"/></linearGradient></defs>
+<rect width="300" height="392" fill="url(#p)"/>
+<g font-family="DejaVu Sans Mono, Menlo, monospace" fill="#2a2a2a">
+<text x="150" y="34" text-anchor="middle" font-size="14" font-weight="700">HILL COUNTRY WHOLESALE CLUB</text>
+<text x="150" y="55" text-anchor="middle" font-size="12" font-weight="400">8800 Research Blvd</text>
+<text x="150" y="70" text-anchor="middle" font-size="12" font-weight="400">Austin, TX 78758</text>
+<line x1="22" x2="278" y1="87" y2="87" stroke="#555" stroke-dasharray="3 3"/>
+<text x="22" y="101" font-size="12">12/19/2026  4:17 PM</text>
+<text x="22" y="135" font-size="12">SHOP TOWELS 12PK</text>
+<text x="278" y="135" text-anchor="end" font-size="12">21.49</text>
+<text x="22" y="152" font-size="12">CLEANING WIPES 3PK</text>
+<text x="278" y="152" text-anchor="end" font-size="12">18.99</text>
+<text x="22" y="169" font-size="12">CONTRACTOR BAGS 50CT</text>
+<text x="278" y="169" text-anchor="end" font-size="12">17.92</text>
+<text x="22" y="186" font-size="12">COPY PAPER 5 REAM</text>
+<text x="278" y="186" text-anchor="end" font-size="12">24.99</text>
+<text x="22" y="203" font-size="12">BATH TOWEL SET</text>
+<text x="278" y="203" text-anchor="end" font-size="12">31.75</text>
+<text x="22" y="237" font-size="12">SUBTOTAL</text>
+<text x="278" y="237" text-anchor="end" font-size="12">115.14</text>
+<text x="22" y="254" font-size="12">SALES TAX 8.25%</text>
+<text x="278" y="254" text-anchor="end" font-size="12">9.50</text>
+<text x="22" y="271" font-size="12" font-weight="700">TOTAL</text>
+<text x="278" y="271" text-anchor="end" font-size="12" font-weight="700">124.64</text>
+<text x="22" y="305" font-size="12">VISA</text>
+<text x="278" y="305" text-anchor="end" font-size="12">124.64</text>
+<text x="22" y="322" font-size="12">ITEMS SOLD 5</text>
+<line x1="22" x2="278" y1="339" y2="339" stroke="#555" stroke-dasharray="3 3"/>
+<text x="150" y="357" text-anchor="middle" font-size="11">MEMBERS SAVE EVERY DAY</text>
+</g>
+</svg>
