@@ -17,7 +17,7 @@ import { deleteAllData, type Receipt } from '../lib/db';
 import { taxMemCityCount, taxMemForgetAll } from '../lib/memory';
 import { manageSubscription, presentPaywall, restorePurchases } from '../lib/purchases';
 import { exportArchive, exportBackup, exportDiagnostics, restoreArchive, isRestoreAvailable } from '../lib/exportShare';
-import { APP_BUILD, versionStamp } from '../lib/version';
+import { runningBuild, versionStamp } from '../lib/version';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../lib/appearance';
 import { isLockAvailable, isLockEnabled, setLockEnabled } from '../lib/appLockNative';
 import { Footnote, LedgerRow, LedgerSection, LedgerSegment, LedgerSwitchRow, LedgerTitle } from '../components/Ledger';
@@ -432,7 +432,7 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
         />
         {/* "System" explains itself on a build that honours it. Only an older
             binary, where it cannot follow the phone yet, needs a sentence. */}
-        {APP_BUILD < 7 && (
+        {runningBuild() < 7 && (
           <Footnote>
             Light and Dark work now. System will follow your phone's setting after
             the next app update from the App Store.
