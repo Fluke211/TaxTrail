@@ -7,54 +7,64 @@
     "the frame from the top, so a tall iPhone 14 grab (1170x2532) is fine.",
     "",
     "`kind` is 'device' for a normal caption-over-app slot, or 'statement' for one",
-    "that carries a large claim with the app dimmed behind it."
+    "that carries a large claim with the app dimmed behind it.",
+    "",
+    "`scheme` is 'dark' or 'light': the slide's ground and type. Take its capture",
+    "in the same scheme. Since 1.0.1 the captures come from tools/web-preview's",
+    "store-* screens (D-126); the capture names say which screen and scheme."
   ],
   "slots": [
     {
       "file": "1-capture",
       "kind": "device",
-      "capture": "capture.png",
+      "scheme": "light",
+      "capture": "store-review-light.png",
       "caption": "Photograph a receipt.\nYour phone reads it.",
-      "sub": "Merchant, date, total and tax category, in about a second"
+      "sub": "Merchant, date, total, sales tax and tax category, ready for you to check"
     },
     {
       "file": "2-privacy",
       "kind": "statement",
-      "capture": "capture.png",
-      "caption": "Nothing leaves\nthis device.",
+      "scheme": "dark",
+      "capture": "store-capture-dark.png",
+      "caption": "No account.\nNothing uploaded.",
       "claims": [
+        "Read and sorted on your iPhone",
+        "Never uploaded to a server",
         "No account to create",
-        "No cloud, no sync, no server",
-        "No ads and no trackers",
-        "Read and categorized by your iPhone"
+        "No ads and no trackers"
       ],
-      "sub": "Your receipts are a database on this phone. The only way anything leaves is an export you perform."
+      "sub": "Your receipts leave this phone only when you export or share them, or in your own iPhone backup."
     },
     {
       "file": "3-categories",
       "kind": "device",
-      "capture": "categories.png",
+      "scheme": "light",
+      "capture": "store-picker-light.png",
       "caption": "29 categories,\nmapped to IRS lines.",
-      "sub": "Schedule C, Schedule A, Form 8829, 4562 and cost of goods sold"
+      "sub": "Schedule C, Schedule A, Form 8829, 4562 and cost of goods sold"
     },
     {
       "file": "4-summary",
       "kind": "device",
-      "capture": "summary.png",
-      "caption": "Your year,\nby Schedule C line.",
+      "scheme": "light",
+      "capture": "store-summary-light.png",
+      "caption": "Your year,\nby tax form.",
       "sub": "Business and personal kept apart, with sales tax tracked separately"
     },
     {
       "file": "5-export",
       "kind": "device",
-      "capture": "export.png",
+      "scheme": "light",
+      "capture": "store-export-light.png",
       "caption": "Hand your CPA\na file they can open.",
-      "sub": "CSV, Excel, TXF for tax software, QuickBooks Online, or a full archive"
+      "sub": "CSV and a photo archive free.\nExcel, TXF and QuickBooks Online with Pro."
     },
     {
       "file": "6-split",
       "kind": "device",
-      "capture": "split.png",
+      "scheme": "light",
+      "capture": "store-split-light.png",
       "caption": "One receipt,\nmany categories.",
       "sub": "Sales tax divided the way the amounts were, down to the cent"
     }

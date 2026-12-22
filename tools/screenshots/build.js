@@ -80,19 +80,32 @@ const OUT_W = 1179;
 const OUT_H = 2556;
 const SCALE = OUT_W / DESIGN_W;
 
-/* The app's own palette, so the store page and the app agree. Copied rather
- * than imported: theme.ts is TypeScript and this is a standalone script. */
-const T = {
-  bg: '#0a0e14',
-  bg2: '#121a26',
-  accent: '#4f7cff',
-  text: '#e8edf5',
-  muted: '#b3bcca',
-  good: '#35c88a',
+/* The app's own palettes, so the store page and the app agree. Copied rather
+ * than imported: theme.ts is TypeScript and this is a standalone script.
+ *
+ * Two of them since the 1.0.1 set (D-126): a slot's `scheme` picks the ground,
+ * and its capture should be taken in the same scheme so the phone and the page
+ * around it read as one. `ground` is the page, `card` the inset surface, and
+ * the rest are theme.ts's tokens of the same name (D-125 for the warm light
+ * page). The frame, wash and claims-card values are this script's own. */
+const PALETTES = {
+  dark: {
+    ground: '#0a0e14', card: '#121a26', accent: '#4f7cff', text: '#e8edf5', muted: '#b3bcca', good: '#35c88a',
+    frameLine: 'rgba(255,255,255,0.13)', frameShadow: '0 50px 110px rgba(0,0,0,0.55)',
+    wash: 'rgba(79,124,255,0.22)', claimsBg: '#0b1019', claimsLine: 'rgba(255,255,255,0.10)',
+    claimsShadow: '0 34px 80px rgba(0,0,0,0.55)', dim: 0.55,
+  },
+  light: {
+    ground: '#f6f3ed', card: '#ebe6dc', accent: '#2f5ae0', text: '#131924', muted: '#4b5566', good: '#147249',
+    frameLine: 'rgba(16,24,40,0.16)', frameShadow: '0 40px 100px rgba(60,48,24,0.22)',
+    wash: 'rgba(47,90,224,0.10)', claimsBg: '#ffffff', claimsLine: 'rgba(16,24,40,0.12)',
+    claimsShadow: '0 30px 70px rgba(60,48,24,0.20)', dim: 0.45,
+  },
 };
 
 function chromium() {
   const candidates = [
+    '/opt/pw-browsers/chromium',
     '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
     '/opt/pw-browsers/chromium/chrome-linux/chrome',
     process.env.CHROME_PATH,
@@ -130,7 +143,8 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** Newlines in a caption are deliberate line breaks, not accidents. */
+/** Newlines in a caption are deliberate line breaks, not accidents. A sub-line
+ *  may carry one too, where balance alone would split a list mid-thought. */
 function lines(s) {
   return esc(s).split('\n').join('<br>');
 }
@@ -138,6 +152,8 @@ function lines(s) {
 function html(slot) {
   const uri = captureUri(slot.capture);
   const statement = slot.kind === 'statement';
+  const T = PALETTES[slot.scheme || 'dark'];
+  if (!T) throw new Error(`${slot.file}: scheme must be dark or light, not ${slot.scheme}`);
 
   const claims = (slot.claims || [])
     .map((c) => `<li>${esc(c)}</li>`)
@@ -149,19 +165,19 @@ function html(slot) {
    * html, and a body that does not reach the full 2796 leaves a white band at
    * the bottom of the PNG, which is invisible on screen and obvious on a store
    * page. Caught by looking at the render rather than trusting the CSS. */
-  html { background: ${T.bg}; }
+  html { background: ${T.ground}; }
   /* The output canvas. The composition inside it is a fixed-size stage that
      is scaled to fit, so the ground colour has to be here too: scaling by
      width leaves a sub-pixel sliver at the bottom, and it must not be white. */
   body {
     width: ${OUT_W}px; height: ${OUT_H}px; overflow: hidden;
-    background: ${T.bg};
+    background: ${T.ground};
   }
   .stage {
     width: ${DESIGN_W}px; height: ${DESIGN_H}px; overflow: hidden;
     transform: scale(${SCALE}); transform-origin: top left;
     position: relative;
-    background: linear-gradient(170deg, ${T.bg2} 0%, ${T.bg} 55%);
+    background: linear-gradient(170deg, ${T.card} 0%, ${T.ground} 55%);
     color: ${T.text};
     font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Inter, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -173,7 +189,7 @@ function html(slot) {
   .stage::before {
     content: ''; position: absolute; top: -340px; left: 50%;
     width: 1500px; height: 900px; transform: translateX(-50%);
-    background: radial-gradient(closest-side, rgba(79,124,255,0.22), transparent 70%);
+    background: radial-gradient(closest-side, ${T.wash}, transparent 70%);
     pointer-events: none;
   }
   h1 {
@@ -200,14 +216,18 @@ function html(slot) {
   }
   .frame {
     position: relative;
-    margin-top: 62px; width: 900px; height: 1948px; flex: none;
+    /* 990 wide since the 1.0.1 set (D-126), from 900: at 900 the phone ended
+       about 330px above the bottom edge, a band that the dark gradient hid and
+       the warm light ground does not. The height keeps a 1170x2532 capture's
+       aspect, so an iPhone 14 grab fills it with no crop. */
+    margin-top: 62px; width: 990px; height: 2142px; flex: none;
     border-radius: 58px; overflow: hidden;
-    background: ${T.bg};
-    border: 2px solid rgba(255,255,255,0.13);
-    box-shadow: 0 50px 110px rgba(0,0,0,0.55);
+    background: ${T.ground};
+    border: 2px solid ${T.frameLine};
+    box-shadow: ${T.frameShadow};
   }
   .frame img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
-  .frame.dim img { opacity: 0.55; }
+  .frame.dim img { opacity: ${T.dim}; }
   .missing {
     width: 100%; height: 100%; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 18px;
@@ -225,18 +245,25 @@ function html(slot) {
    * of the app in use (2.3.3) rather than a poster.
    */
   .claims {
-    position: absolute; left: 52px; right: 52px; top: 50%;
+    /* Centred a little below the middle (D-126): at 50% the card's top edge
+       sat just under Capture's own privacy line, which showed through faintly
+       above it as clutter. Lower, that line reads whole above the card, the
+       app's claim and the slide's in one picture. Opaque, because the receipt
+       rows behind it ghosted through the old 94% fill. */
+    position: absolute; left: 36px; right: 36px; top: 60.5%;
     transform: translateY(-50%);
-    display: flex; flex-direction: column; gap: 40px;
-    padding: 62px 56px; list-style: none;
-    background: rgba(8, 12, 19, 0.94);
-    border: 2px solid rgba(255,255,255,0.10);
+    display: flex; flex-direction: column; gap: 36px;
+    padding: 56px 56px; list-style: none;
+    background: ${T.claimsBg};
+    border: 2px solid ${T.claimsLine};
     border-radius: 40px;
-    box-shadow: 0 34px 80px rgba(0,0,0,0.55);
+    box-shadow: ${T.claimsShadow};
   }
   .claims li {
     position: relative; padding-left: 76px;
     font-size: 44px; line-height: 1.26; font-weight: 600;
+    /* A claim that wraps must not leave one word alone (D-106). */
+    text-wrap: balance;
   }
   .claims li::before {
     content: ''; position: absolute; left: 0; top: 8px;
@@ -248,7 +275,7 @@ function html(slot) {
 </style>
 <div class="stage">
 <h1>${lines(slot.caption)}</h1>
-${slot.sub ? `<p class="sub">${esc(slot.sub)}</p>` : ''}
+${slot.sub ? `<p class="sub">${lines(slot.sub)}</p>` : ''}
 ${statement
     ? frame(uri, true).replace('</div>', `<ul class="claims">${claims}</ul></div>`)
     : frame(uri, false)}

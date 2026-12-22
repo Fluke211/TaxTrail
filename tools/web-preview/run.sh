@@ -7,6 +7,7 @@
 #   tools/web-preview/run.sh [outdir]        (from the repo root)
 #   SCALE=2 HEIGHT=844 tools/web-preview/run.sh dir   for screenshots a person will look at
 #   DEV=1 SCREENS=settings tools/web-preview/run.sh dir   with developer options unlocked
+#   SCALE=3 HEIGHT=844 SCREENS=store-review,... tools/web-preview/run.sh dir   App Store captures (D-126)
 #
 # It works on a throwaway copy of mobile/: installs react-native-web there,
 # replaces native-only modules with stubs (stub-native.js), lets the harness
@@ -36,6 +37,10 @@ node -e '
   fs.writeFileSync(p, s);'
 node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json"));p.main="harness.tsx";fs.writeFileSync("package.json",JSON.stringify(p,null,2))'
 npx expo export --platform web --output-dir dist >/dev/null
+# The store captures' invented receipt "scans". With no documents directory on
+# the web, a stored path `receipts/x.svg` resolves to `/receipts/x.svg`, so the
+# app's own image code finds them here.
+cp -R "$HERE/receipts" dist/receipts
 # A free port, and the server started directly (no wrapper shell) so that $!
 # is the server itself: killing a wrapper left it running on the port,
 # serving a deleted folder to the next run (found the second time this ran).
