@@ -6641,6 +6641,27 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-130
+
+**Business figures read in CI are encrypted in the log** (2026-12-22)
+
+The repository is public, so its Actions logs are public too. Downloads,
+proceeds, trials and revenue are Tyler's private figures and must never be
+printed there. The read-only checks (`asc-reports-check` in `eas.yml`,
+`metrics-check` in `revenuecat.yml`) therefore print only which reads each key
+is allowed, and seal any figures with a public key passed as `result_pubkey`:
+AES-GCM for the data, its key wrapped with RSA-OAEP. The matching private key
+lives only in the session that dispatched the run (its scratchpad), which
+decrypts the `SEALED-BEGIN` block and writes the figures to Tyler's private
+brief. With no `result_pubkey`, no figures are printed at all.
+
+Both checks are GET-only. In particular the App Analytics report request is
+never created by the check: that is a write to the account, and it waits for
+Tyler's yes.
+
+**Would change it:** the repository going private, or a reporting service
+Tyler signs into himself.
+
 ## D-129
 
 **Build 9 shares build 8's update stream, so the version stamp reads the
