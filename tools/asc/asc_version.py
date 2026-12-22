@@ -255,9 +255,18 @@ if MODE == "PREPARE":
         code, d = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
         need(code, d, "Reading the age rating")
         aid = d["data"]["id"]
-        need(*call("PATCH", f"/v1/ageRatingDeclarations/{aid}", {"data": {
-            "type": "ageRatingDeclarations", "id": aid, "attributes": AGE}}), "Answering the age rating")
-        print(f"  age rating answered: {', '.join(AGE)}")
+        # Apple's reference does not yet say whether these new descriptors are
+        # booleans or the NONE / INFREQUENT_OR_MILD / FREQUENT_OR_INTENSE enum
+        # the older ones use. "No" is false for one and NONE for the other, so
+        # a type refusal is retried once with NONE, and the log says which.
+        code, d = call("PATCH", f"/v1/ageRatingDeclarations/{aid}", {"data": {
+            "type": "ageRatingDeclarations", "id": aid, "attributes": AGE}})
+        if code == 409 and all(v is False for v in AGE.values()):
+            print(f"  false was refused ({errors(d)}); retrying with NONE")
+            code, d = call("PATCH", f"/v1/ageRatingDeclarations/{aid}", {"data": {
+                "type": "ageRatingDeclarations", "id": aid, "attributes": {k: "NONE" for k in AGE}}})
+        need(code, d, "Answering the age rating")
+        print(f"  age rating answered No: {', '.join(AGE)}")
 
     # Screenshots: replace every iPhone screenshot in the set the new version
     # carries (copied from 1.0), then upload the six in order.
