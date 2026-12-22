@@ -488,7 +488,7 @@ export default function SettingsScreen({ receipts, pro, onChanged }: {
           onPress={() => { void tellAFriend(); }} />
         <LedgerRow label="Rate TaxTrail on the App Store" external disabled={busy != null}
           onPress={() => { void openWriteReview(); }} />
-        <Footnote>Shares one line and the App Store link. Nothing about you or your receipts goes with it.</Footnote>
+        <Footnote>Tell a friend shares one line and the App Store link. Nothing about you or your receipts goes with it.</Footnote>
       </LedgerSection>
 
       {dev && (
