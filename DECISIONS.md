@@ -1567,7 +1567,7 @@ assumed away.
 **Gating decisions are pure functions, because both were quietly wrong and
 neither was testable.**
 
-Date: 2026-08-29 · Status: accepted
+Date: 2026-08-29 · Status: accepted · The review prompt's rule is replaced by D-128
 
 The free-tier limit and the review prompt both lived inline in `CaptureScreen`.
 Neither is complicated; both are the kind of rule that stays wrong for months,
@@ -6702,6 +6702,123 @@ finishes downloading, fails, or 5 seconds pass (`AppLoaderTask.swift`). With
 nothing newer, the check returns at once. So a fresh install's first screen is
 the newest code whenever the network allows, which is the fix for "first
 impression, then it changes" that Tyler asked about on 2026-12-11.
+
+## D-128
+
+**A gentler rating prompt, and a way to tell a friend** (2026-12-22)
+
+Tyler asked for growth at no cost, with the app live since 2026-12-11 and no
+ratings yet: "a gentle rating prompt after a few successful scans", and a way
+to share that needs no server, no tracking and no referral code. Both ride in
+build 9 (1.0.1).
+
+**What the audit found in the prompt D-043 left.** It did fire only after a
+save, and D-043's two fixes held (a lifetime count, a flag written before
+asking). Against the ask and Apple's guidance it still fell short five ways:
+
+1. **It asked on top of the confirmation.** The request ran as the "Saved"
+   alert appeared, so two dialogs stacked; after a refund, on top of "Is this
+   a return against ...?", a question waiting for an answer.
+2. **It did not care whether the scan went well.** The third save qualified
+   even if its "Check this" line had shown (D-115) or the user had just retyped
+   the total. Right after a misread is the worst moment to ask.
+3. **It could ask in the first session.** Three receipts in the first sitting
+   was enough. Apple: not "on first launch or during onboarding".
+4. **Once, ever.** A user who tapped Not Now, or whose prompt iOS suppressed,
+   was never asked again, not even on a new version. Apple's own sample asks
+   once per version.
+5. Smaller: `requestReview()` was not awaited, so its one throw (no foreground
+   window) escaped the `try`; and the gate was `hasAction()`, which would say
+   yes in TestFlight, where the prompt does nothing, the moment app.json gained
+   a store URL. It has none today.
+
+**The rule now** (`src/lib/growth.js`, pure, 58 tests in
+`__tests__/growth.test.js`). All of these must hold:
+
+- **Three clean saves in a row.** A save is a misread if "Check this" showed
+  at any point, if the total was corrected, or if two or more of merchant,
+  date, total, sales tax and category were. Corrections are measured against
+  what the form first showed, through `edited.js`. One tidied name or one
+  re-picked category is a preference, not a misread. A misread resets the run.
+- **Not within a day of the first saved receipt.** Read from the oldest
+  receipt's `createdAt`, so there is no new state to migrate. No session lasts
+  a day, so this is "never in the first session" without defining a session.
+- **Once per app version,** the running binary's marketing version
+  (`runningVersion()` in version.ts). Not `APP_VERSION`: from build 9 an update
+  prepared for 1.0.1 also runs on 1.0.0 phones (D-129).
+- **At least 122 days after the last ask,** which is 365 / 3 rounded up. Our
+  asks can then never exceed what iOS will show in a year, so none is spent on
+  a dialog iOS suppresses. A three-year test, with a clean save every day and a
+  new version every week, asks at most three times in any 365 days.
+
+**When it is requested.** Never with the "Saved" alert. Closing it starts a
+two-second quiet period, as Apple's sample waits on its completion screen, and
+the prompt is requested at the end only if no scan has started, no receipt is
+on the form and the app is in front. Leaving the tab cancels it, and nothing is
+recorded. Never after a refund. Apple says never to call it "in response to a
+button tap", because the prompt may not appear; closing a confirmation is not
+a request for anything, and the pause keeps the two apart.
+
+**Kept from D-043:** the ask is recorded before it is requested, so a throw or
+a silent decline never becomes asking on every save. Now gated on
+`isAvailableAsync()`, so TestFlight never spends it. A phone that answered
+1.0.0's prompt is read as asked on 1.0.0 the first time 1.0.1 runs, so it waits
+the full 122 days. `ASK_REVIEW_AFTER_SCANS` is gone from config.ts and the old
+`shouldAskForReview` from gates.js.
+
+**No pre-prompt.** Nothing asks "Do you like TaxTrail?" first and sends only
+the happy ones on: Guideline 5.6.1 disallows custom review prompts, and gating
+who sees Apple's is manipulation of the kind the guidelines expel developers
+for.
+
+**Settings, 07 Pass it on** (Developer is 08 now):
+
+- **Tell a friend about TaxTrail** opens the iOS share sheet (React Native's
+  own `Share`) with one line and the App Store link.
+- **Rate TaxTrail on the App Store** opens Apple's write-review deep link,
+  which Apple documents as the way to offer a rating from a settings screen. It
+  counts as that version's ask, so nobody is prompted after rating on their
+  own.
+
+**After an export, once ever.** After the first CSV, Excel, TXF or QuickBooks
+export that finished, one quiet line under the exports: "Know someone who does
+their own taxes? Tell them about TaxTrail", with a cross to close it. Not a
+dialog, and not after an archive, which is a backup. It is recorded as offered
+the moment it appears, and sharing from Settings counts as offered too.
+
+**Privacy.** The link is the plain product page, with no query string: no
+referral code, no `pt` or `ct` campaign token. The app does not read what the
+share sheet did, and stores only "offered". No new native module:
+expo-store-review is in every live binary, and `Share` and `Linking` are React
+Native core (`test:ota` passes).
+
+**Apple's rules, read 2026-12-22:**
+
+- `requestReview(in:)`: "a maximum of three times within a 365-day period" for
+  a person who has not rated; "don't call ... in response to a button tap or
+  other user action"; a persistent link with `action=write-review` "in your
+  app's settings" is allowed.
+  <https://developer.apple.com/documentation/storekit/skstorereviewcontroller/requestreview(in:)>
+- Requesting App Store reviews (Apple's sample): once per app version, after
+  the task is completed several times, after a pause of a few seconds; "Avoid
+  requesting a review as the result of a user action."
+  <https://developer.apple.com/documentation/storekit/requesting-app-store-reviews>
+- HIG, Ratings and reviews: ask after "demonstrated engagement", not "on first
+  launch or during onboarding", at "natural breaks", and "at least a week or
+  two between requests, prompting again after people demonstrate additional
+  engagement".
+  <https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews>
+- App Review Guideline 5.6.1: "Use the provided API to prompt users to review
+  your app ... we will disallow custom review prompts."
+  <https://developer.apple.com/app-store/review/guidelines/>
+
+**What would change it.** The app cannot see how often the prompt fires, by
+design. If installs grow through the season and ratings stay near zero, lower
+the run from three to two first. The misread and first-session rules stay.
+
+**Shipping.** Inside build 9's embedded bundle. Because builds 8 and 9 share
+one update stream (D-129), the first update published after build 9 brings it
+to 1.0.0 phones too, which is safe: nothing here needs a module build 8 lacks.
 
 ## D-125
 

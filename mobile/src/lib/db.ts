@@ -247,8 +247,8 @@ export async function allReceipts(): Promise<Receipt[]> {
   return rows.map(rowToReceipt);
 }
 
-// Lifetime scans — the review prompt keys off this, not the monthly count,
-// so it cannot re-fire every month (see gates.js / shouldAskForReview).
+// Every receipt stored, whatever its date. The review prompt used to key off
+// this (D-043); it counts clean saves in a row now (growth.js, D-128).
 export async function countAll(): Promise<number> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM receipts');

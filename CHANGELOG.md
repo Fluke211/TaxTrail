@@ -10,6 +10,32 @@ visible version, and it gets recorded here.
 ---
 
 
+## Unreleased (rides in 1.0.1): a gentler rating prompt, and Tell a friend (D-128)
+
+Embedded in build 9. JS only, no new native module, so the first update after
+build 9 also brings it to 1.0.0 phones (D-129), safely.
+
+- **The rating prompt waits for a good moment.** Apple's own prompt, after
+  three clean saves in a row, where a save whose "Check this" line showed, or
+  whose total (or any two fields) the user corrected, counts as a misread and
+  starts the count again. Never within a day of the first receipt, at most once
+  per app version, and at least 122 days apart, so never more than iOS allows
+  in a year.
+- **It no longer stacks on the "Saved" alert.** Closing the alert starts a
+  two-second pause, and the prompt appears only if the screen is still quiet.
+  Never after a refund.
+- **Settings has 07 Pass it on**: "Tell a friend about TaxTrail" opens the
+  share sheet with one line and the App Store link, and "Rate TaxTrail on the
+  App Store" opens Apple's write-a-review page. Developer is 08.
+- **After the first tax export, once**: a quiet line under the exports, "Know
+  someone who does their own taxes? Tell them about TaxTrail", with a cross to
+  close it.
+- No referral code, no tracking parameter, nothing recorded about who shared
+  what. The rating rules are unit-tested (`__tests__/growth.test.js`, in
+  `npm run test:unit`).
+
+---
+
 ## Unreleased: warm light page, darker dark-mode button (D-125)
 
 - **Light mode reads on a warm off-white page** instead of cool grey, as the

@@ -1,10 +1,11 @@
 /*
- * TaxTrail — the two gating decisions, as pure functions.
+ * TaxTrail: the free-tier gating decisions, as pure functions.
  *
- * Both used to live inline in CaptureScreen, where they were untestable: the
+ * They used to live inline in CaptureScreen, where they were untestable: the
  * only way to exercise "what happens on the 11th scan" was to scan eleven
  * receipts on a phone. Neither rule is complicated, but both are the kind that
- * are quietly wrong for months — one costs revenue, the other costs goodwill.
+ * are quietly wrong for months. The review prompt that once sat beside them is
+ * in growth.js now (D-128).
  *
  * Plain CommonJS so the Node test harness can require it directly, matching
  * classifier.js / exporters.js / restorePlan.js.
@@ -29,32 +30,12 @@ function isOverFreeLimit(opts) {
   return used >= limit;
 }
 
-/**
- * Should we show the App Store review prompt?
- *
- * Asked once, ever, after the Nth successful scan — on a LIFETIME count, not a
- * monthly one. The original used `countThisMonth() === 3`, which had two
- * defects:
- *
- *   1. It re-fired on the third scan of every month. iOS throttles the dialog
- *      to three a year so nothing visibly broke, but the app was asking again
- *      and again and burning that quota on users it had already asked.
- *   2. Exact equality against a live count is fragile. Delete a receipt and the
- *      count revisits 3; save two receipts before the check runs and it skips
- *      3 entirely and never asks at all.
- *
- * Using `>=` against a lifetime count with a persisted "asked" flag fixes both:
- * it cannot be skipped, and it cannot repeat.
+/*
+ * The App Store review prompt used to be decided here (D-043: a lifetime count
+ * with an "asked once, ever" flag). It moved to growth.js with D-128, which
+ * adds the rest of what "gentle" means: never after a misread, never in the
+ * first session, and once per app version at most.
  */
-function shouldAskForReview(opts) {
-  var o = opts || {};
-  if (o.alreadyAsked) return false;
-  var scans = Number(o.lifetimeScans);
-  if (!isFinite(scans)) return false;
-  var after = Number(o.askAfter);
-  if (!isFinite(after) || after < 1) after = 3;
-  return scans >= after;
-}
 
 /**
  * The free-tier scan meter shown on the capture screen.
@@ -98,4 +79,4 @@ function freeScanMeter(opts) {
   };
 }
 
-module.exports = { isOverFreeLimit, shouldAskForReview, freeScanMeter };
+module.exports = { isOverFreeLimit, freeScanMeter };

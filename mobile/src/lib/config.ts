@@ -13,11 +13,9 @@ export const ENTITLEMENT_PRO = 'pro';
 // Free-tier limit: scans per calendar month.
 export const FREE_SCANS_PER_MONTH = 10;
 
-// Ask for an App Store review once, after this many successful scans (lifetime).
-// iOS throttles the dialog to three a year, so the moment it is spent matters:
-// asking a user who has scanned three receipts is a far better bet than asking
-// one who has scanned their first.
-export const ASK_REVIEW_AFTER_SCANS = 3;
+// When to ask for an App Store rating is decided in src/lib/growth.js (REVIEW),
+// with its tests (D-128): three clean saves in a row, never in the first
+// session, never after a misread, at most once per app version.
 
 // Display-only fallback pricing (real prices always come from StoreKit at runtime).
 export const DISPLAY_PRICES = {
