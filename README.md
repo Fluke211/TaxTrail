@@ -7,7 +7,7 @@ with receipt splitting, tax-aware math, sales-tax tracking, and CPA-ready export
 (CSV / XLSX / TXF / QuickBooks CSV).
 
 The differentiator is the App Store privacy label. TaxTrail ships
-**"Data Not Linked to You — Purchases only"** while every meaningful competitor
+**"Data Not Linked to You"** (Purchases, plus the random install ID and crash data of Expo's update check, D-131) while every meaningful competitor
 requires an account and cloud processing and carries identity-linked financial
 data used for advertising.
 

@@ -71,7 +71,7 @@ Swap it as the season turns; none of these needs a review or a version:
 Promotional text does not affect search ranking (Apple says so), so it is
 written to convert, not to carry keywords.
 
-### Description · 3,181 of 4,000
+### Description · 3,283 of 4,000
 
 ```
 Photograph a receipt and TaxTrail files it under the right IRS line. It all happens on your iPhone: no account, no cloud, nothing uploaded.
@@ -99,7 +99,7 @@ Pro: an Excel workbook, TXF for TurboTax Desktop and H&R Block software, and a C
 
 PRIVATE BY DESIGN
 No account. No cloud. No ads. No trackers. Your receipts and their photos live in a database on your iPhone, and leave it only when you export or share them, or in your own iPhone backup. An optional lock asks for Face ID, Touch ID or your passcode when the app opens.
-The App Store privacy label reads Data Not Linked to You, for purchase history only: our subscription provider keeps a record of Pro purchases under an anonymous ID, and nothing from a receipt.
+The App Store privacy label reads Data Not Linked to You: purchase history, a random install ID and crash data. Our subscription provider keeps a record of Pro purchases under an anonymous ID, and our update service sees a random ID made for this install. Nothing from a receipt is on that list.
 
 FREE AND PRO
 Free: 10 scans a month, with the CSV and archive exports.
@@ -133,7 +133,7 @@ Checked claim by claim against `mobile/src` and the canon:
 | Restores from its own archive | Settings, Restore from an archive |
 | Leaves only by export, share or your own backup | no network code of ours; iCloud Backup carries app files (D-097) |
 | Lock: Face ID, Touch ID or passcode | Settings, Require unlock to open (r61) |
-| Data Not Linked to You, purchase history only | D-022; read off the live product page 2026-12-22 |
+| Data Not Linked to You: purchase history, a random install ID, crash data | D-022 and D-131 (Tyler's yes 2026-12-22 to the two Expo rows); the live label says Purchases until he publishes the edit |
 | 10 scans a month | `FREE_SCANS_PER_MONTH = 10` |
 | $6.99, $39.99 with 7-day trial, $99.99 | D-002; `ONE_WEEK` trial on annual verified 2026-08-02 (STATUS). **Not rechecked since: confirm the introductory offer is still on the annual product before pasting** |
 | No ads, no trackers | D-001; no ad, analytics or attribution SDK |
@@ -268,10 +268,10 @@ claims the position is TaxTrail's alone.
       below).
 - [ ] The description ends with the EULA and privacy links, which the 3.1.2
       rejection made mandatory (D-108). Keep them.
-- [ ] Settle the privacy-label question first (STATUS, Website row): Expo's
-      guidance is to declare Identifiers, Device ID and Diagnostics, Crash
-      Data, both not linked, for its update check. If Tyler adds them, the
-      description's "for purchase history only" changes with it.
+- [ ] Publish the two App Privacy rows first (D-131): Identifiers, Device ID
+      and Diagnostics, Crash Data, both not linked and not for tracking. The
+      description already names them, so it must not go up before the label
+      does.
 
 ---
 

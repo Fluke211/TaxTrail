@@ -6641,6 +6641,29 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-131
+
+**The privacy label declares Expo's update check: Device ID and Crash Data,
+not linked** (2026-12-22)
+
+Every update check sends Expo a random per-install ID in the `EAS-Client-ID`
+header (expo-updates `FileDownloader.swift`), and Expo stores it with the IP
+address on each request record. After a failed launch the next request also
+carries the failed update IDs and the error text. Expo's own guidance (its
+"store privacy declarations" page, updated 2026-12-04) is to declare
+**Identifiers, Device ID** (App Functionality, Analytics) and **Diagnostics,
+Crash Data** (App Functionality), neither linked to the user nor used for
+tracking. The label had listed Purchases only since 2026-11-06 (D-022).
+
+Tyler said yes on 2026-12-22. Apple publishes no API for App Privacy answers,
+so he makes the edit in App Store Connect; the clicks are in his brief. The
+label keeps its "Data Not Linked to You" heading. The 1.0.1 description, the
+new site and its privacy policy, README and CLAUDE.md say so now; the 1.0.1
+description must not go up before the label does.
+
+**Would change it:** dropping EAS Update for a self-hosted update server, or
+Expo changing what it stores.
+
 ## D-130
 
 **Business figures read in CI are encrypted in the log** (2026-12-22)
