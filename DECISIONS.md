@@ -6703,6 +6703,86 @@ nothing newer, the check returns at once. So a fresh install's first screen is
 the newest code whenever the network allows, which is the fix for "first
 impression, then it changes" that Tyler asked about on 2026-12-11.
 
+## D-126
+
+**The 1.0.1 listing: a subtitle and keywords chosen from Apple's own search
+hints, copy checked claim by claim, and screenshots rendered from the real
+screens** (2026-12-22)
+
+TaxTrail went live on 2026-12-11 with zero ratings, and Tyler asked for a
+growth push at no cost. The listing is the one lever that costs nothing and
+ships with 1.0.1 (build 9, D-129). Everything is in the repo, nothing is
+uploaded: the fields in `docs/APP_STORE_LISTING.md` ("1.0.1 package"), the six
+slides in `store/1.0.1/screenshots/`.
+
+**Keywords come from what people type, measured, not from what the copy
+says.** Apple's search-hint endpoint answers from a cloud session when it is
+given a US storefront header, and it returns Apple's own suggestions in
+order; the iTunes Search API says who ranks and with how many ratings. Over
+191 hint queries and 38 searches, three things decided it:
+
+- **"schedule c" has no search presence.** Apple suggests calendar apps for
+  it. The 1.0 subtitle, "Categorization for Schedule C", spent 29 of its
+  30 characters on a phrase nobody types. It is now **"Private Tax & Expense
+  Tracker"** (29), four words that each appear in Apple's suggestions
+  (receipt tracker, tax receipt scanner, expense tracker, private receipt
+  scanner), led by the reason to choose this app.
+- **The 1.0 keyword field repeated the name** ("receipt", "scanner", "tax")
+  and carried "mileage", a feature the app does not have. The new field has
+  15 words and none of the name's, the subtitle's or the categories' (Business
+  and Utilities are indexed on their own, Apple's search page says so), aimed
+  at hint phrases with weak top results: receipt organizer, tax write off,
+  tax deduction, and the self-employed and 1099 audience.
+- **TaxTrail ranks in none of these, not even "receipt scanner".** Apple ranks
+  on behaviour as well as text, and zero ratings is the floor. Metadata only
+  decides which searches it may appear in. The review prompt after the third
+  scan (D-043) is the other half, and the reason no keyword invites a download
+  the app would disappoint (no "mileage", no "gig").
+
+**The position is contested again, and the copy says so by omission.** At
+least seven apps launched in 2026 on the private, offline or Schedule C ground
+(Airtight, Snapledgr, LedgerSnap, Tally, Receipt Vault and others), all with
+zero or one rating, five of them labelled "Data Not Collected", which TaxTrail
+cannot be (D-022). The large competitors (SimplyWise, Smart Receipts, Keeper)
+all link or track, so the contrast holds. But no line claims to be the only,
+first or most private, and the description states the label exactly: Data Not
+Linked to You, purchase history only. This is D-023's lesson applied: a crowded
+niche is a fact to write around, not one to assert past.
+
+**Every claim was checked against `mobile/src`, and four old ones failed.**
+"In about a second" (slide 1) is measured nowhere. "Nothing leaves this
+device" (slide 2) is contradicted by the RevenueCat purchase record and by
+iCloud Backup, which carries the app's files (D-097); the slide now says
+"No account. Nothing uploaded." and its sub-line names the backup. "By Schedule
+C line" (slide 4) is not what Summary shows; it shows tax forms. And slide 5
+now says which exports are free and which are Pro, which guideline 2.3.2 asks
+screenshots to make clear.
+
+**Screenshots are rendered from the real screens, not grabbed on the phone.**
+`tools/web-preview` gained `store-*` screens: the app's components at 390x844
+and 3x, so exactly an iPhone 14 screenshot's 1170x2532, with the iPhone 14
+safe area, a copy of App.tsx's header and tab bar, an iOS status bar, and an
+invented Austin business (no real brand on a store slide). Slide 1 is the
+app's parser run over an invented receipt's text, so the form shows what the
+parser really produces. It took about two minutes, against a phone session
+for Tyler and the risk of something personal in a public image (the 1.0 set
+showed real receipts and one of his own notes). Apple's screenshot specification does
+not require on-device captures. What differs from iOS, the font (Inter for SF
+Pro), the switch and a drawn status bar, is written down beside the slides so
+Tyler can retake any slide on the phone.
+
+`build.js` gained a palette per slide. Five slides are light, on the warm page
+the Ledger design was drawn on (D-113, D-125), and the privacy slide is dark,
+so the pitch is the one image that breaks the row. The phone frame grew from
+900 to 990 wide, because on the light ground the old frame left a visible empty
+band under the phone. Captions still pass `measure-lines.js` (D-106).
+
+**Would change it:** search data showing "schedule c" has volume after all;
+a mileage feature (then "mileage" earns its place back); the
+annual product losing its introductory offer (the description names the 7-day
+trial, last verified 2026-08-02, and must be checked before pasting); or a
+device retake that shows a rendered slide misleads.
+
 ## D-125
 
 **Light mode on a warm off-white, and a darker solid button in dark mode**

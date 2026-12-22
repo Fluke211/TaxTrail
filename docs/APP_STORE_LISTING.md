@@ -11,6 +11,261 @@ Bare "TaxTrail" and "Tax Trail" were also refused. Bundle
 
 ---
 
+## 1.0.1 package (D-126): paste these
+
+Prepared 2026-12-22. **Nothing here has been uploaded or submitted.** Every
+field below replaces the 1.0 field of the same name further down this file,
+which stays as the record of what 1.0 carried.
+
+Where each goes, in App Store Connect, TaxTrail, the 1.0.1 version page:
+subtitle, keywords, description, What's New and screenshots are fixed when the
+version is submitted and change only with a version. **Promotional text** can be
+changed at any time without review, so it carries the season.
+
+The name stays **TaxTrail: Receipt Scanner** (25).
+
+### Subtitle · 29 of 30
+
+```
+Private Tax & Expense Tracker
+```
+
+"Categorization for Schedule C" had the sharpest wording, but "schedule c" has
+no search-hint presence at all (Apple's suggestions for it are calendar apps),
+and it spent the subtitle on words almost nobody types. This one adds four
+indexed words that people do type, and the first of them is the reason to
+choose this app. Evidence below.
+
+### Keywords · 99 of 100
+
+```
+organizer,keeper,write,off,deduction,1099,self,employed,freelance,small,report,scan,log,saver,vault
+```
+
+No word here repeats the name (taxtrail, receipt, scanner), the subtitle
+(private, tax, expense, tracker) or the categories (Business, Utilities, which
+Apple indexes on its own). Apple treats a plural as a duplicate, so none are
+plural. No trademark and no competitor name (guideline 2.3.7 and Apple's own
+keyword page). "mileage" is gone: the app has no mileage feature, and a
+download that came for one would be a one-star review waiting to happen.
+
+### Promotional text · 146 of 170 (January, tax season)
+
+```
+Tax season is here. Scan last year's receipts, see them sorted by Schedule C line, and hand your CPA one clean file. No account. Nothing uploaded.
+```
+
+Swap it as the season turns; none of these needs a review or a version:
+
+| When | Text | Count |
+|---|---|---|
+| Now to Dec 31 | Before the year closes, scan December's receipts while you still have them. Each one sorted to its Schedule C line, on your iPhone, with no account. | 148 |
+| Jan 1 to mid-March | the block above | 146 |
+| Mid-March to Apr 15 | Filing by April 15? Scan what's left in the shoebox, check the totals by tax form, and send your CPA one clean file. No account. Nothing uploaded. | 146 |
+| After Apr 15 | Scan a receipt, get the right Schedule C line. Everything stays on your iPhone: no account, no cloud, nothing uploaded. 10 free scans a month. | 142 |
+
+Promotional text does not affect search ranking (Apple says so), so it is
+written to convert, not to carry keywords.
+
+### Description · 3,181 of 4,000
+
+```
+Photograph a receipt and TaxTrail files it under the right IRS line. It all happens on your iPhone: no account, no cloud, nothing uploaded.
+
+Made for sole proprietors, freelancers and side businesses who file Schedule C and would rather hand their accountant a clean file than a shoebox.
+
+READ ON YOUR IPHONE
+Apple's document scanner finds the receipt's edges, flattens it and sharpens the print. TaxTrail then reads the merchant, date, total and sales tax and suggests a tax category, all on the phone. Long receipts can be captured across several pages and read as one. Check every field before you save, and change anything.
+
+29 CATEGORIES, MAPPED TO IRS LINES
+Each category says where it goes: Schedule C lines such as Line 22 Supplies and Line 24b Deductible meals, plus Schedule A, Form 8829, Form 4562 and cost of goods sold. Personal purchases are kept apart from business ones.
+
+ONE RECEIPT, SEVERAL CATEGORIES
+Office supplies, materials and something for home on one receipt? Split it, and the sales tax is divided with the amounts, to the cent.
+
+SALES TAX, TRACKED
+TaxTrail reads the tax rate when the receipt prints one, works it out from the tax and subtotal when it does not, and remembers rates by city. Summary totals the sales tax you paid on business and on personal purchases separately.
+
+YOUR YEAR AT A GLANCE
+Summary adds up business and personal spending by tax form, for all your receipts, this year, or a past year.
+
+EXPORTS YOUR ACCOUNTANT CAN OPEN
+Free: a CPA spreadsheet (CSV) grouped by IRS form, and a receipt archive (.zip) with every photo and the data. TaxTrail can restore from its own archive.
+Pro: an Excel workbook, TXF for TurboTax Desktop and H&R Block software, and a CSV for QuickBooks Online's bank import.
+
+PRIVATE BY DESIGN
+No account. No cloud. No ads. No trackers. Your receipts and their photos live in a database on your iPhone, and leave it only when you export or share them, or in your own iPhone backup. An optional lock asks for Face ID, Touch ID or your passcode when the app opens.
+The App Store privacy label reads Data Not Linked to You, for purchase history only: our subscription provider keeps a record of Pro purchases under an anonymous ID, and nothing from a receipt.
+
+FREE AND PRO
+Free: 10 scans a month, with the CSV and archive exports.
+TaxTrail Pro: unlimited scans, plus the Excel, TXF and QuickBooks Online exports.
+$6.99 a month, $39.99 a year with a 7-day free trial for new subscribers, or $99.99 once for lifetime access.
+
+NO ADS. EVER.
+An app that reads your receipts should not be in the advertising business.
+
+TaxTrail is a record-keeping tool, not tax advice. Check with your tax professional about your situation.
+
+TaxTrail Pro is an auto-renewing subscription. Payment is charged to your Apple Account at confirmation of purchase. The subscription renews automatically unless auto-renew is turned off at least 24 hours before the end of the current period. Manage or cancel in your Apple Account settings. TaxTrail Pro Lifetime is a one-time purchase and does not renew.
+
+Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://taxtrail.app/privacy
+```
+
+Checked claim by claim against `mobile/src` and the canon:
+
+| Claim | Where it is true |
+|---|---|
+| 29 categories, Line 22 Supplies, Line 24b Deductible meals | `classifier.js` `CATEGORIES`, less Uncategorized; `npm run test:cats` |
+| Reads merchant, date, total, sales tax; suggests a category | `CaptureScreen` after OCR: `parseReceipt`, `resolveCategory`, `pickRate` |
+| Multi-page receipts read as one | document scanner plugin, js r3; r37 asks whether pages are one receipt |
+| Split, with tax divided to the cent | `prorate.js` (largest remainder), the review form's Add split |
+| Rate printed, worked out, remembered by city | `rateSource.js`, `memory.ts` |
+| Sales tax paid, business and personal | Summary section 03 |
+| All, this year, a past year | Summary's range (`exportRange.js`) |
+| Free: CSV and archive. Pro: Excel, TXF, QuickBooks Online | `SummaryScreen` `EXPORTS`, `pro` flags |
+| TXF for TurboTax Desktop and H&R Block software | D-122, the export's own row |
+| Restores from its own archive | Settings, Restore from an archive |
+| Leaves only by export, share or your own backup | no network code of ours; iCloud Backup carries app files (D-097) |
+| Lock: Face ID, Touch ID or passcode | Settings, Require unlock to open (r61) |
+| Data Not Linked to You, purchase history only | D-022; read off the live product page 2026-12-22 |
+| 10 scans a month | `FREE_SCANS_PER_MONTH = 10` |
+| $6.99, $39.99 with 7-day trial, $99.99 | D-002; `ONE_WEEK` trial on annual verified 2026-08-02 (STATUS). **Not rechecked since: confirm the introductory offer is still on the annual product before pasting** |
+| No ads, no trackers | D-001; no ad, analytics or attribution SDK |
+
+Nothing on mileage. No "only", "first" or "best": the private, offline and
+Schedule C positions all have other occupants now (D-126).
+
+### What's New in 1.0.1 · 1,199 of 4,000
+
+```
+A new look, and receipts read more accurately.
+
+• Every screen is redesigned as a clean ledger: amounts line up in columns, and the receipt list is grouped by month, with each month's total.
+• Summary's year choice is at the top, and it now changes the totals as well as the exports.
+• Restaurant receipts with suggested-tip lines read right: a suggested tip is no longer taken for the total.
+• Refunds printed as a column keep their minus sign and their sales tax.
+• Fixed: opening a receipt's tax rate just to look at it could teach that rate to the app.
+• A date still being typed is no longer lost when you save a new scan.
+• Large amounts read $18,452.90, with the comma.
+• Categories are no longer cut off in the receipt list.
+• The TXF export names the software that imports it: TurboTax Desktop and H&R Block software.
+• Restore Purchases tells you what it found.
+• The lock switch reads “Require unlock to open”, for Face ID, Touch ID or a passcode.
+• If camera or photo access was refused, TaxTrail offers a way to Settings.
+• Plain words instead of jargon, and empty screens that say what to do next.
+• Light mode sits on a warm off-white page, and dark mode's buttons are easier to read.
+```
+
+From CHANGELOG r58 to r62 and D-125. "Read with positions" is left out: it is
+a developer switch, off by default, and its default is undecided. No brand
+names: the restaurant line is D-121's Square and Toast fix, the refund line
+r60's AutoZone fix.
+
+### Screenshots · six at 1179x2556, in `store/1.0.1/screenshots/`
+
+Upload in this order to the iPhone tab (Apple: "iPhone with Dynamic Island
+(medium display)", 1179x2556, no alpha channel, which these have none of):
+
+| File | Ground | Caption |
+|---|---|---|
+| `1-capture.png` | light | Photograph a receipt. / Your phone reads it. |
+| `2-privacy.png` | dark | No account. / Nothing uploaded. |
+| `3-categories.png` | light | 29 categories, / mapped to IRS lines. |
+| `4-summary.png` | light | Your year, / by tax form. |
+| `5-export.png` | light | Hand your CPA / a file they can open. |
+| `6-split.png` | light | One receipt, / many categories. |
+
+Light for five, because the Ledger design was drawn on the warm page (D-113,
+D-125) and no competitor's slides look like it; dark for the privacy slide, so
+the pitch is the one image that breaks the row. Captions changed where the old
+ones could not be backed: slide 1 dropped "in about a second", which nothing
+measures; slide 2 dropped "Nothing leaves this device", which iCloud Backup and
+the RevenueCat purchase record both contradict; slide 4 says "by tax form",
+which is what Summary shows; slide 5 says which exports are free and which are
+Pro (guideline 2.3.2 asks screenshots to make that clear).
+
+They are renders of the real screens (`tools/web-preview`, the `store-*`
+screens), not phone grabs. **What differs from iOS:** the system font is Inter,
+not SF Pro; the figure font is DejaVu Sans Mono, Menlo's parent; the Refund
+switch is the browser's, a thinner track than iOS draws (slides 1 and 6); the
+status bar is drawn (9:41). Everything else, words, figures, layout, is the
+app's own code. Apple's specification page does not require on-device
+captures. If the switch or the font bothers you, retake slides 1 and 6 on the
+phone and drop them into `tools/screenshots/captures/`.
+
+### Keyword evidence (2026-12-22, US store)
+
+Two free sources: Apple's search hints
+(`search.itunes.apple.com/.../MZSearchHints.woa/wa/hints`, which answers only
+with a US storefront header, `X-Apple-Store-Front: 143441-1,29`) for what
+people type, and the iTunes Search API for who ranks. Hints come back without
+volumes, so "presence" means the phrase is one of Apple's own suggestions.
+
+| Word | Hint presence | Top results (ratings) | Read |
+|---|---|---|---|
+| tracker (subtitle) | receipt tracker, expense tracker, tax receipt tracker, 1099 tracker, tax write off tracker | SimplyWise 39,176; Smart Receipts 12,894 | strongest combiner |
+| expense (subtitle) | expense tracker, expense report, business expense tracker, small business expense tracker | budget apps lead "expense tracker" | crowded alone, good in combinations |
+| tax (subtitle) | tax receipt scanner, tax receipt tracker, tax receipts, tax deduction | Smart Receipts, Keeper 12,797 | kept: Apple is not known to split "TaxTrail" |
+| private (subtitle) | private receipt scanner, private expense tracker | only zero-rating apps | the differentiator, and a real query |
+| organizer | receipt organizer (2nd suggestion for "receipt o") | SimplyWise, then 25, 0, 0 ratings | winnable |
+| keeper | receipt keeper | SimplyWise, Fetch, then small | mid |
+| write, off | tax write off tracker, write off | Keeper, Stride, then zero-rating | winnable |
+| deduction | tax deduction | Keeper, then 0, 4, 0 ratings | winnable |
+| 1099 | 1099 expense tracker, 1099 tracker | Expensify, Hurdlr, Keeper | crowded, high intent |
+| self, employed | self employed (QuickBooks), self employed tax (8 apps) | Self Employed 2,105; BossTax 36 | mid |
+| freelance | freelance tax (4 apps) | job marketplaces for "freelancer" | audience word |
+| small | small business expense tracker | QuickBooks, SimplyWise | combines with Business, a category |
+| report | expense report | Expensify, Concur | crowded, cheap to hold |
+| scan | scan receipts | rewards apps (Fetch) | cheap |
+| log, saver, vault | receipt log, receipt saver, receipt vault | many small apps | cheap long tail |
+| schedule c | none | Snapledgr, Airtight, both 0 ratings | dropped |
+| cpa | CPA exam prep only | exam apps | dropped |
+| irs | IRS2Go, the agency | IRS 22,341 | dropped |
+| mileage | mileage tracker (MileIQ 117,742) | | dropped: no feature |
+
+**TaxTrail is not in the top 50 of the Search API for any of these terms,
+"receipt scanner" included**, though both words are in its name. With zero
+ratings that is expected: Apple ranks on behaviour (downloads, ratings) as
+well as text. Metadata decides which searches it can appear in; ratings decide
+how high. The review prompt after the third scan (`ASK_REVIEW_AFTER_SCANS`) is
+the other half of this push.
+
+Competitor subtitles and labels, from each product page:
+
+| App | Subtitle | Ratings | Label |
+|---|---|---|---|
+| SimplyWise: Receipts, Expenses | Business Tax Report & Tracker | 39,166 | Used to Track You |
+| Smart Receipts: Expenses & Tax | Finance Tracking & Scanner | 12,893 | Used to Track You |
+| Keeper: Tax Filing & Expenses | Powered by AI | 12,797 | Used to Track You |
+| Foreceipt Receipt Tracker App | Expense Report, IRS Tax Tool | 6,668 | Not Linked to You |
+| Receipt Scanner・Track Expenses | OCR Scanning・PDF Reports | 3,860 | Used to Track You |
+| Shoeboxed: Mileage Tracker | Business Receipts & Paper | 1,839 | Not Collected |
+| LedgerSnap: Offline Receipts (2026-12-16) | Expense & Tax Scanner, CSV/PDF | 1 | Not Collected |
+| Airtight: Schedule C Receipts (2026-09) | Mileage & 1099 Tax Write-Offs | 0 | Not Collected |
+| Snapledgr: Schedule C Taxes (2026-05) | 1099 write-offs & mileage log | 0 | Not Linked to You |
+| Tally: Private Receipt Scanner (2026-07) | Warranty & Expense Tracker | 0 | Not Collected |
+| Receipt Vault: Private Scanner (2026-06) | Offline Receipt OCR & Export | 0 | Not Collected |
+| Private Receipt Scanner (2026-05) | Local Receipt Organizer | 0 | Not Collected |
+
+The big names all link data or track; that contrast holds. But at least seven
+apps launched in 2026 on the same private, offline or Schedule C ground, and
+five show "Data Not Collected", which TaxTrail cannot (D-022). So nothing here
+claims the position is TaxTrail's alone.
+
+### Before pasting
+
+- [ ] Confirm the annual product still has its 7-day introductory offer
+      (Subscriptions, Pro Annual). If not, take "with a 7-day free trial for
+      new subscribers" out of the description.
+- [ ] Answer the two new age-rating questions, both **No** (RELEASED note
+      below).
+- [ ] The description ends with the EULA and privacy links, which the 3.1.2
+      rejection made mandatory (D-108). Keep them.
+
+---
+
 ## Name (30 max)
 
 ```

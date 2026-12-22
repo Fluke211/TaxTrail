@@ -292,10 +292,10 @@ what blocks what, not by size.
       is verified, receipt categories no longer cut off, a restore that says
       what it found, the paywall footer, thousands separators, a lock label true
       on every phone, and a way back after a refused camera permission
-- [ ] **Left from the pre-launch review** (D-122). The JS polish is done
-      (D-123, in js r62); left is the App Store screenshots:
+- [x] **Left from the pre-launch review** (D-122). The JS polish is done
+      (D-123, in js r62), and the App Store screenshots are redone (D-126):
       - [x] Dark-mode button text: a darker solid fill, 5.74:1 (Tyler, D-125)
-      - **The App Store screenshots predate Ledger** and show the card design
+      - [x] The App Store screenshots predate Ledger: redone for 1.0.1 (D-126)
       - [x] Words set in the figure font: `LedgerRow` takes `mono={false}`
       - [x] Jargon: "high/low confidence", "Derived from receipt", "NONE
         (PERSONAL)", "SCHEDULE C PART III (COGS)", "(L22)", "parsing bug"
@@ -315,8 +315,16 @@ what blocks what, not by size.
       the newest update (`updates.fallbackToCacheTimeout`), so later updates
       reach a fresh install's first launch too. Ship with the new screenshots and
       the two new age-rating answers (both No). Needs Tyler's go for one build
-- [ ] **New App Store screenshots** in the Ledger look: the six slides, with
-      new screens dropped into the same captions (`tools/screenshots`)
+- [x] **New App Store screenshots** in the Ledger look (D-126): six slides at
+      1179x2556 in `store/1.0.1/screenshots/`, rendered from the real screens
+      by `tools/web-preview`'s `store-*` screens, five light and the privacy
+      slide dark, captions corrected where the old ones overclaimed
+- [ ] **Upload the 1.0.1 listing with build 9** (D-126): subtitle, keywords,
+      description, What's New and the six screenshots, from "1.0.1 package" in
+      `docs/APP_STORE_LISTING.md`. First confirm the annual product still has
+      its 7-day introductory offer, which the description names. Promotional
+      text can go up now, without a version: the December line, then January's
+      on Jan 1
 - [ ] **Import a `.txf` into TurboTax Desktop once** (STATUS item 8): still
       the only way to know the export works, and now the only TXF claim the
       app makes
@@ -335,7 +343,8 @@ what blocks what, not by size.
       working as D-072 predicted. First binary whose embedded bundle runs
       unaided, so the first that is submittable (D-074). Its first attempt died
       on a CocoaPods CDN 400, not the diff (D-073)
-- [ ] Screenshots. Slot 2 is the privacy claim, and it **no longer names
+- [x] Screenshots (uploaded 2026-11-07 with 1.0; redone for 1.0.1, D-126).
+      Slot 2 is the privacy claim, and it **no longer names
       competitors** (D-086): 2.3.3 wants the app in use rather than a poster,
       and 2.3.7 does not want trademarks in metadata. The contrast survives as
       claims about this app. `tools/screenshots/` composes all six at 1290x2796
