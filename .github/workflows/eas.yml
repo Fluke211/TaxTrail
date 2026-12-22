@@ -31,6 +31,7 @@ on:
           - asc-builds
           - asc-review
           - asc-reports-check
+          - asc-version
           - asc-resubmit
           - asc-testflight
           - submit
@@ -63,6 +64,11 @@ on:
         default: ""
       result_pubkey:
         description: 'steps: asc-reports-check and RevenueCat metrics-check. A base64 PEM public key; figures are encrypted to it so this public log shows none. Empty = no figures printed.'
+        required: false
+        type: string
+        default: ""
+      confirm_version:
+        description: 'step: asc-version. Empty = a read-only plan. PROMO = promotional text on the live version only. PREPARE = create 1.0.1, set its text, age rating and screenshots, no submit. SUBMIT = attach the build and submit for review.'
         required: false
         type: string
         default: ""
@@ -867,6 +873,27 @@ jobs:
           seal(sealed)
           print("\nRead-only. Nothing was changed, and no report request was created.")
           PYEOF
+
+      # Version 1.0.1 through the API (D-126, D-129): text from
+      # store/1.0.1/metadata/, screenshots from store/1.0.1/screenshots/,
+      # age-rating answers from store/1.0.1/age_rating.json. Empty
+      # confirm_version prints a read-only plan; PROMO, PREPARE and SUBMIT
+      # each need Tyler's yes. Release stays MANUAL.
+      - name: Apple API · version 1.0.1 (plan, PROMO, PREPARE or SUBMIT)
+        if: inputs.step == 'asc-version'
+        env:
+          ASC_APP_ID: "6797163508"
+          CONFIRM: ${{ inputs.confirm_version }}
+          WANT_VERSION: "1.0.1"
+          WANT_BUILD: "9"
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPO_ASC_API_KEY_PATH:-}" ]; then
+            echo "::error::No Apple API key. Needs ASC_API_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID."
+            exit 1
+          fi
+          pip install --quiet "pyjwt[crypto]" >/dev/null
+          python3 tools/asc/asc_version.py
 
       - name: Apple API — in-app purchase state
         if: inputs.step == 'asc-iap'

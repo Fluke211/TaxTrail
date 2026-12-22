@@ -1,0 +1,17 @@
+A new look, and receipts read more accurately.
+
+• Every screen is redesigned as a clean ledger: amounts line up in columns, and the receipt list is grouped by month, with each month's total.
+• Summary's year choice is at the top, and it now changes the totals as well as the exports.
+• Restaurant receipts with suggested-tip lines read right: a suggested tip is no longer taken for the total.
+• Refunds printed as a column keep their minus sign and their sales tax.
+• Fixed: opening a receipt's tax rate just to look at it could teach that rate to the app.
+• A date still being typed is no longer lost when you save a new scan.
+• Large amounts read $18,452.90, with the comma.
+• Categories are no longer cut off in the receipt list.
+• The TXF export names the software that imports it: TurboTax Desktop and H&R Block software.
+• Restore Purchases tells you what it found.
+• The lock switch reads “Require unlock to open”, for Face ID, Touch ID or a passcode.
+• If camera or photo access was refused, TaxTrail offers a way to Settings.
+• Plain words instead of jargon, and empty screens that say what to do next.
+• Light mode sits on a warm off-white page, and dark mode's buttons are easier to read.
+• Settings can share TaxTrail with a friend, or take you to rate it on the App Store.

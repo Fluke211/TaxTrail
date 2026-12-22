@@ -13,7 +13,7 @@ Bare "TaxTrail" and "Tax Trail" were also refused. Bundle
 
 ## 1.0.1 package (D-126): paste these
 
-Prepared 2026-12-22. **Nothing here has been uploaded or submitted.** Every
+Prepared 2026-12-22. **Nothing here has been uploaded or submitted.** The same text is in `store/1.0.1/metadata/`, one file per field, which `step: asc-version` reads; change both together. Every
 field below replaces the 1.0 field of the same name further down this file,
 which stays as the record of what 1.0 carried.
 
@@ -141,7 +141,7 @@ Checked claim by claim against `mobile/src` and the canon:
 Nothing on mileage. No "only", "first" or "best": the private, offline and
 Schedule C positions all have other occupants now (D-126).
 
-### What's New in 1.0.1 · 1,199 of 4,000
+### What's New in 1.0.1 · 1,285 of 4,000
 
 ```
 A new look, and receipts read more accurately.
@@ -160,6 +160,7 @@ A new look, and receipts read more accurately.
 • If camera or photo access was refused, TaxTrail offers a way to Settings.
 • Plain words instead of jargon, and empty screens that say what to do next.
 • Light mode sits on a warm off-white page, and dark mode's buttons are easier to read.
+• Settings can share TaxTrail with a friend, or take you to rate it on the App Store.
 ```
 
 From CHANGELOG r58 to r62 and D-125. "Read with positions" is left out: it is
