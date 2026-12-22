@@ -16,6 +16,7 @@ because the expensive ones are worth avoiding.
 | Publish an EAS Update | Free | No |
 | **EAS build** | **1 of 30/month** | **Yes — explicit approval** |
 | Apple credential work | Free, but a Codespace trip | Yes — types Apple password + 2FA |
+| Website preview (`cloudflare.yml`, `step: preview`) | Free | No; putting it live does |
 
 **JS-only changes never need a build.** Anything in `src/`, including the
 classifier, screens, and exporters, ships over the air.
@@ -690,6 +691,83 @@ redirects `fluke211.github.io/TaxTrail/` to it, which moves the origin. The
 retired PWA's `localStorage` — holding Tyler's unexported receipts — is scoped to
 `https://fluke211.github.io`, so the data would survive but nothing would be able
 to read it. See D-029.
+
+---
+
+## Preview the website
+
+The next version of taxtrail.app is built in **`site-next/`**, never in `site/`
+(D-127). The production `pages` step uploads `site/` only, so `site-next/` can
+sit on `main` for as long as it takes Tyler to look, and nothing a visitor sees
+changes until he says yes. **Free**: a Pages preview deployment costs nothing,
+and the workflow runs on a public repo's Actions minutes. Under two minutes.
+
+### 1. Look at it locally first (free, about a minute)
+
+```bash
+tools/site-preview/run.sh site-next /path/to/outdir
+```
+
+It serves the folder the way Pages does (extensionless URLs, `_headers`, a real
+404), renders every page at 390 pt and 1440 px in light and dark, and fails on
+page errors, CSP violations, broken images, sideways scrolling, em or en dashes
+and axe-core accessibility findings. Read the screenshots; a clean run is not a
+look. `CF_DECODE=<file> node tools/site-preview/serve.js site-next <port>` also
+imitates the zone's email obfuscation (D-033) with Cloudflare's own decoder, to
+check the CSP does not break the support address on taxtrail.app.
+
+Screens for the page come from `tools/web-preview` ("See a layout change before
+it ships"): `SCALE=2 WIDTH=390 HEIGHT=844`, cropped to 780x1400 and written as
+WebP at 780 and 390 wide. Check the sample receipts agree from one screen to
+the next before using them: the stock `review` sample is a disputed total
+(132.41 against 132.23) on purpose, for D-117.
+
+### 2. Deploy the preview
+
+Commit `site-next/` on a branch that is on GitHub, then:
+
+```bash
+gh api -X POST repos/Fluke211/TaxTrail/actions/workflows/cloudflare.yml/dispatches \
+  -f ref=<branch> -f "inputs[step]=preview"
+```
+
+The step reads the project, **refuses** if `preview` would be the production
+branch, deploys `site-next/` with `wrangler pages deploy --branch preview`,
+then **fails** if the production deployment id changed, which a branch
+deployment cannot do. It prints the URL as a notice and in the run summary,
+and checks the pages, the assets and a real 404.
+
+**The URL is `https://preview.taxtrail-arf.pages.dev`.** The project's
+subdomain is `taxtrail-arf`, read from the API. `taxtrail.pages.dev` is
+somebody else's site (a Canadian tax project), so do not send anyone there.
+Every deployment also gets its own hash URL, in the log.
+
+Pages marks preview deployments `noindex`; the step prints the header so that
+is checked rather than assumed. A preview is public to anyone with the link,
+and it is unlisted, not private.
+
+### 3. Put it live, only after Tyler says yes
+
+One PR on a branch reset from `main`:
+
+```bash
+git rm -rq site && git mv site-next site
+```
+
+Merge it, then dispatch `step: pages` from `main` (production), then
+`step: verify`. After that, `step: preview` reports that there is nothing to
+preview until the next `site-next/` exists, which is correct.
+
+Checks after it is live, on Tyler's iPhone if he is there: the Smart App
+Banner shows at the top of Safari; tapping "Email me when there's news" opens
+Mail with the subject "Keep me posted" (Cloudflare's obfuscation rewrites that
+link, and its decoder keeps a subject if the encoder put it in the payload,
+which has not been seen yet); and a link pasted into Messages shows the card
+from `assets/og.png`. Optionally, App Store Connect's Marketing URL can then
+be set to `https://taxtrail.app`.
+
+**Never** dispatch `pages` from a branch: it deploys whatever `site/` holds on
+that branch to production.
 
 ---
 

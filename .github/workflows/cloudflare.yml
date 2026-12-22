@@ -25,6 +25,7 @@ on:
           - email
           - pages
           - verify
+          - preview
       forward_to:
         description: "Destination inbox for email routing (step: email). Must already be a VERIFIED destination address."
         required: false
@@ -157,6 +158,20 @@ jobs:
 
           echo; echo "=== Pages (account-scoped — likely needs its own permission) ==="
           probe "acct   /pages/projects"          "$CF_API/accounts/$ACC/pages/projects"
+          probe "acct   /pages/projects/$PAGES_PROJECT" "$CF_API/accounts/$ACC/pages/projects/$PAGES_PROJECT"
+          python3 -c "
+          import json
+          try: r=json.load(open('/tmp/last.json')).get('result') or {}
+          except Exception: r={}
+          if r:
+              cd=r.get('canonical_deployment') or {}
+              print(f\"    subdomain={r.get('subdomain')} production_branch={r.get('production_branch')} domains={r.get('domains')}\")
+              print(f\"    production deployment {str(cd.get('id'))[:8]} created {cd.get('created_on')}\")"
+
+          # Read-only. A Pages Function + KV email capture would need Workers KV
+          # access on this token; a 200 here means at least read (D-127).
+          echo; echo "=== Workers KV (would an email capture be possible?) ==="
+          probe "acct   /storage/kv/namespaces"   "$CF_API/accounts/$ACC/storage/kv/namespaces?per_page=5"
 
           echo; echo "Reading the codes: 200 = allowed. 403 or a 'Authentication"
           echo "failed' 400 on ONE resource while others return 200 means the"
@@ -338,6 +353,101 @@ jobs:
               r=d['result']; print(f\"  {r['type']} {r['name']} -> {r['content']} (proxied={r.get('proxied')})\")
           else:
               print('  ', [e.get('message') for e in d.get('errors',[])])"
+
+      # A non-production deployment of site-next/, for looking at before it
+      # replaces site/ (D-127). It never creates or changes the project, never
+      # attaches a domain and never writes DNS: it uploads one branch
+      # deployment and reads back. taxtrail.app serves the project's production
+      # branch (main) only, so a deployment on another branch cannot reach it,
+      # and the step proves that by comparing the production deployment before
+      # and after. The URL is https://preview.<project subdomain>, which is
+      # taxtrail-arf.pages.dev (D-033), not taxtrail.pages.dev (someone else's).
+      - name: Preview · deploy site-next/ to the preview branch (never taxtrail.app)
+        if: inputs.step == 'preview'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_DIR: site-next
+          PREVIEW_BRANCH: preview
+        run: |
+          set -euo pipefail
+          T=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')
+          export CLOUDFLARE_API_TOKEN="$T"
+          ACC="$CLOUDFLARE_ACCOUNT_ID"
+
+          if [ ! -f "$PREVIEW_DIR/index.html" ]; then
+            echo "::error::$PREVIEW_DIR/index.html is not on $GITHUB_REF_NAME, so there is nothing to preview."
+            exit 1
+          fi
+
+          read_project() {  # $1 = output file; prints nothing, fails loudly
+            code=$(curl -sS -o "$1" -w '%{http_code}' -H "Authorization: Bearer $T" \
+              "$CF_API/accounts/$ACC/pages/projects/$PAGES_PROJECT")
+            if [ "$code" != "200" ]; then
+              echo "::error::Reading project '$PAGES_PROJECT' returned HTTP $code. The preview uses the existing project and never creates one."
+              exit 1
+            fi
+          }
+          field() {  # $1 = file, $2 = python expression over r (the project)
+            python3 -c "
+          import json,sys
+          r=json.load(open(sys.argv[1])).get('result') or {}
+          print($2 or '')" "$1"
+          }
+
+          echo "==> Project '$PAGES_PROJECT', before"
+          read_project /tmp/before.json
+          PROD_BRANCH=$(field /tmp/before.json "r.get('production_branch')")
+          SUB=$(field /tmp/before.json "r.get('subdomain')")
+          PROD_BEFORE=$(field /tmp/before.json "(r.get('canonical_deployment') or {}).get('id')")
+          echo "  production branch: $PROD_BRANCH (this is what taxtrail.app serves)"
+          echo "  pages.dev subdomain: $SUB"
+          echo "  production deployment: ${PROD_BEFORE:0:8}"
+          if [ -z "$PROD_BRANCH" ] || [ -z "$SUB" ] || [ "$PREVIEW_BRANCH" = "$PROD_BRANCH" ]; then
+            echo "::error::Refusing to deploy: branch '$PREVIEW_BRANCH' against production branch '$PROD_BRANCH'."
+            exit 1
+          fi
+
+          echo; echo "==> Deploying $PREVIEW_DIR/ to branch '$PREVIEW_BRANCH'"
+          npx --yes wrangler@4.172.1 pages deploy "$PREVIEW_DIR" \
+            --project-name "$PAGES_PROJECT" --branch "$PREVIEW_BRANCH" \
+            --commit-hash "$GITHUB_SHA" --commit-message "preview of $PREVIEW_DIR from $GITHUB_REF_NAME" \
+            --commit-dirty=true
+
+          echo; echo "==> Production must be unchanged"
+          read_project /tmp/after.json
+          PROD_AFTER=$(field /tmp/after.json "(r.get('canonical_deployment') or {}).get('id')")
+          if [ "$PROD_AFTER" != "$PROD_BEFORE" ]; then
+            echo "::error::The production deployment changed (${PROD_BEFORE:0:8} -> ${PROD_AFTER:0:8}). Investigate before anything else."
+            exit 1
+          fi
+          echo "  unchanged: ${PROD_AFTER:0:8}"
+
+          URL="https://$PREVIEW_BRANCH.$SUB"
+          echo; echo "==> Preview: $URL"
+          echo "::notice title=Preview URL::$URL"
+          echo "Preview URL: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+          # A new branch alias can take a few seconds to answer. Expect 200 for
+          # the pages and assets, and a real 404 for a page that does not exist.
+          fails=0
+          for spec in "/ 200" "/privacy 200" "/support 200" "/privacy.html 200" \
+                      "/assets/site.css 200" "/assets/app-store-badge.svg 200" \
+                      "/assets/og.png 200" "/no-such-page 404"; do
+            read -r path want <<< "$spec"; got=000
+            for _ in 1 2 3 4 5 6; do
+              got=$(curl -sSL --max-time 20 -o /dev/null -w '%{http_code}' "$URL$path" || true)
+              [ "$got" = "$want" ] && break
+              sleep 10
+            done
+            printf '  %-32s want %s  got %s\n' "$path" "$want" "$got"
+            [ "$got" = "$want" ] || fails=$((fails+1))
+          done
+          echo; echo "==> Headers on /"
+          curl -sSI --max-time 20 "$URL/" | grep -i -E '^(content-security-policy|x-robots-tag|referrer-policy|permissions-policy):' || true
+          echo; echo "==> taxtrail.app itself (should still be the old page)"
+          curl -sSL --max-time 20 "https://$ZONE/" | grep -o '<title>[^<]*' || true
+          [ "$fails" = "0" ] || { echo "::error::$fails preview check(s) failed."; exit 1; }
 
       - name: Verify — what the outside world sees
         if: inputs.step == 'verify' || inputs.step == 'pages' || inputs.step == 'email'
