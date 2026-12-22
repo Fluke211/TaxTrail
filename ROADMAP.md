@@ -285,6 +285,12 @@ what blocks what, not by size.
       `countThisMonth() === 3`, so it re-fired on the third scan of every month
       and could be skipped entirely. Now a lifetime count with a persisted
       "asked" flag (D-043)
+- [x] **Rating prompt made gentle** (D-128, rides in 1.0.1): three clean
+      saves in a row, never after a misread or in the first session, once per
+      app version, and never on top of the "Saved" alert
+- [x] **Tell a friend** (D-128, rides in 1.0.1): a Settings row that shares
+      one line and the plain App Store link, a "Rate on the App Store" row, and
+      one quiet line after the first tax export. No referral code, no tracking
 - [x] Free-tier gate covered by tests at the boundary — the decision moved to
       `src/lib/gates.js`, where "what happens on the 11th scan" is a unit test
       rather than eleven scans on a phone
@@ -314,7 +320,8 @@ what blocks what, not by size.
       screens. Also, in the same build, a short wait on the launch screen for
       the newest update (`updates.fallbackToCacheTimeout`), so later updates
       reach a fresh install's first launch too. Ship with the new screenshots and
-      the two new age-rating answers (both No). Needs Tyler's go for one build
+      the two new age-rating answers (both No). Needs Tyler's go for one build.
+      Also carries the gentler rating prompt and Tell a friend (D-128)
 - [ ] **New App Store screenshots** in the Ledger look: the six slides, with
       new screens dropped into the same captions (`tools/screenshots`)
 - [ ] **Import a `.txf` into TurboTax Desktop once** (STATUS item 8): still
@@ -511,7 +518,8 @@ that touches `Info.plist` or entitlements should ride along in the same one.
       (D-086)
 - [ ] App Review notes explaining on-device OCR, so the "no data" claim isn't
       challenged
-- [ ] `SKStoreReviewController` prompt after the 3rd successful scan
+- [x] `SKStoreReviewController` prompt after the 3rd successful scan (D-043;
+      gentler in D-128, rides in 1.0.1)
 - [ ] Targets: crash-free ≥ 99.5%, 50+ ratings at 4.7+ before January
 
 ## Nov–Dec 2026 — stage the season
