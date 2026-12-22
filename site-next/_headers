@@ -1,0 +1,13 @@
+# Cloudflare Pages response headers for taxtrail.app (D-127).
+#
+# The page has no scripts of its own and loads nothing from another origin,
+# and this policy keeps it that way: an analytics beacon, a font service or an
+# embedded widget added later is refused by the browser rather than shipped
+# quietly. 'self' for scripts covers Cloudflare's own email-decode script
+# (/cdn-cgi/...), which the zone's Email Address Obfuscation injects on
+# taxtrail.app (D-033) and which pages.dev previews never get.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()
+  X-Content-Type-Options: nosniff
