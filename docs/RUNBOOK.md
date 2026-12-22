@@ -1020,6 +1020,32 @@ for Tyler's yes.
 
 ---
 
+## Put 1.0.1 on the App Store through the API
+
+`step: asc-version` in `eas.yml`. **Free.** One run per mode, each needing
+Tyler's yes except the plan:
+
+1. Empty `confirm_version`: a read-only plan. It prints the versions, what
+   each field would change from, the screenshot set (1.0's is
+   `APP_IPHONE_61`, six slides), the unanswered age-rating questions and
+   whether build 9 is valid.
+2. `PROMO`: the season's promotional text on the live version only. Apple
+   allows that any time, without review.
+3. `PREPARE`: creates 1.0.1 (release MANUAL), sets subtitle, keywords,
+   description, What's New and promotional text from
+   `store/1.0.1/metadata/`, answers the age-rating questions in
+   `store/1.0.1/age_rating.json`, and replaces the six screenshots from
+   `store/1.0.1/screenshots/`. No build, no submission. Safe to re-run.
+4. `SUBMIT`, after build 9 is processed and checked on TestFlight: attaches
+   build 9, sets the review notes from `docs/app-review-notes.txt` and
+   submits. Release stays MANUAL.
+
+The metadata files are the source; `docs/APP_STORE_LISTING.md` shows the same
+text with its reasoning, so change both together. The step refuses a field
+over Apple's limit or with an em dash (D-076).
+
+---
+
 ## Resubmit after a rejection
 
 `step: asc-resubmit`, in two runs. **Free.**

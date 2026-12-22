@@ -1,0 +1,5 @@
+{
+  "_note": "Answers to the age-rating questions Apple added (due 2027-01-15), sent by step asc-version in PREPARE mode. The keys are the API's own names, read from a plan run on 2026-12-22. TaxTrail answers No to both. Apple's reference does not yet give their type; the step sends false and retries with NONE if that is refused. Keys starting with _ are ignored.",
+  "sharedLocation": false,
+  "datingAndRelationships": false
+}

@@ -1,0 +1,41 @@
+Photograph a receipt and TaxTrail files it under the right IRS line. It all happens on your iPhone: no account, no cloud, nothing uploaded.
+
+Made for sole proprietors, freelancers and side businesses who file Schedule C and would rather hand their accountant a clean file than a shoebox.
+
+READ ON YOUR IPHONE
+Apple's document scanner finds the receipt's edges, flattens it and sharpens the print. TaxTrail then reads the merchant, date, total and sales tax and suggests a tax category, all on the phone. Long receipts can be captured across several pages and read as one. Check every field before you save, and change anything.
+
+29 CATEGORIES, MAPPED TO IRS LINES
+Each category says where it goes: Schedule C lines such as Line 22 Supplies and Line 24b Deductible meals, plus Schedule A, Form 8829, Form 4562 and cost of goods sold. Personal purchases are kept apart from business ones.
+
+ONE RECEIPT, SEVERAL CATEGORIES
+Office supplies, materials and something for home on one receipt? Split it, and the sales tax is divided with the amounts, to the cent.
+
+SALES TAX, TRACKED
+TaxTrail reads the tax rate when the receipt prints one, works it out from the tax and subtotal when it does not, and remembers rates by city. Summary totals the sales tax you paid on business and on personal purchases separately.
+
+YOUR YEAR AT A GLANCE
+Summary adds up business and personal spending by tax form, for all your receipts, this year, or a past year.
+
+EXPORTS YOUR ACCOUNTANT CAN OPEN
+Free: a CPA spreadsheet (CSV) grouped by IRS form, and a receipt archive (.zip) with every photo and the data. TaxTrail can restore from its own archive.
+Pro: an Excel workbook, TXF for TurboTax Desktop and H&R Block software, and a CSV for QuickBooks Online's bank import.
+
+PRIVATE BY DESIGN
+No account. No cloud. No ads. No trackers. Your receipts and their photos live in a database on your iPhone, and leave it only when you export or share them, or in your own iPhone backup. An optional lock asks for Face ID, Touch ID or your passcode when the app opens.
+The App Store privacy label reads Data Not Linked to You, for purchase history only: our subscription provider keeps a record of Pro purchases under an anonymous ID, and nothing from a receipt.
+
+FREE AND PRO
+Free: 10 scans a month, with the CSV and archive exports.
+TaxTrail Pro: unlimited scans, plus the Excel, TXF and QuickBooks Online exports.
+$6.99 a month, $39.99 a year with a 7-day free trial for new subscribers, or $99.99 once for lifetime access.
+
+NO ADS. EVER.
+An app that reads your receipts should not be in the advertising business.
+
+TaxTrail is a record-keeping tool, not tax advice. Check with your tax professional about your situation.
+
+TaxTrail Pro is an auto-renewing subscription. Payment is charged to your Apple Account at confirmation of purchase. The subscription renews automatically unless auto-renew is turned off at least 24 hours before the end of the current period. Manage or cancel in your Apple Account settings. TaxTrail Pro Lifetime is a one-time purchase and does not renew.
+
+Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://taxtrail.app/privacy

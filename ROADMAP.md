@@ -331,7 +331,8 @@ what blocks what, not by size.
       `docs/APP_STORE_LISTING.md`. First confirm the annual product still has
       its 7-day introductory offer, which the description names. Promotional
       text can go up now, without a version: the December line, then January's
-      on Jan 1
+      on Jan 1. `step: asc-version` does it: PREPARE, then SUBMIT once build 9 is
+      checked (RUNBOOK, "Put 1.0.1 on the App Store through the API")
 - [ ] **Import a `.txf` into TurboTax Desktop once** (STATUS item 8): still
       the only way to know the export works, and now the only TXF claim the
       app makes
