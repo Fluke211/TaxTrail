@@ -1,5 +1,41 @@
 {
   "_note": "Reels queue for .github/workflows/social.yml (D-134). live is the master switch: while false, every run is a dry run. A post goes out only on its date, with approved true, which is set only after Tyler's yes on that post. Videos live in site/media/reels/ and are served from https://taxtrail.app/media/reels/ (noindex).",
   "live": false,
-  "posts": []
+  "posts": [
+    {
+      "id": "launch-1",
+      "date": "2026-12-28",
+      "video": "launch-1.mp4",
+      "caption": "Scan a receipt, get the IRS line. No account, no cloud, no ads. Free for 10 scans a month. TaxTrail: Receipt Scanner on the App Store.\n\n#selfemployed #1099 #taxtok #smallbusiness",
+      "approved": false
+    },
+    {
+      "id": "launch-2",
+      "date": "2026-12-29",
+      "video": "launch-2.mp4",
+      "caption": "Thermal paper fades. A photo doesn't. Scan it the day you get it. TaxTrail: Receipt Scanner, free on the App Store.\n\n#taxtips #receipts #freelancer",
+      "approved": false
+    },
+    {
+      "id": "launch-3",
+      "date": "2026-12-30",
+      "video": "launch-3.mp4",
+      "caption": "Coffee with a client lands on Schedule C line 24b, and generally only half of it is deductible. Comment the next receipt you want me to file. Not tax advice.\n\n#schedulec #taxtok #selfemployedtaxes",
+      "approved": false
+    },
+    {
+      "id": "launch-4",
+      "date": "2026-12-31",
+      "video": "launch-4.mp4",
+      "caption": "Every receipt you find today is one you won't hunt for in April. Takes about 10 seconds each with TaxTrail: Receipt Scanner.\n\n#newyear #taxseason #smallbusinessowner",
+      "approved": false
+    },
+    {
+      "id": "launch-5",
+      "date": "2027-01-02",
+      "video": "launch-5.mp4",
+      "caption": "Only the business-use part counts, and keep the receipt. TaxTrail files each one to its IRS line, right on your iPhone. Not tax advice.\n\n#writeoffs #freelancelife #1099",
+      "approved": false
+    }
+  ]
 }
