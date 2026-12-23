@@ -6641,6 +6641,43 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-133
+
+**Read with positions is on for everyone from build 9** (2026-12-23)
+
+Tyler ran the phone test on build 8 with js r62 and the switch on: a Costco
+and a Safeway receipt, both totals right, no slowdown he could notice on an
+iPhone 14. The Safeway tax rate was off by a few thousandths and he corrected
+it; totals were unaffected. With no printed rate, the app works the rate out
+from tax over subtotal, and a tax rounded to the cent cannot give a rate to
+three decimals, so that is arithmetic rather than a misread. His correction
+also teaches the city's rate (D-112), so the next receipt there shows it
+exactly. The diagnostics export would confirm which reading each scan kept.
+
+D-124 listed four conditions for turning it on for everyone. The phone test
+passed; the native queue for `recognize()` has been in `ReceiptOcrModule.swift`
+since #172 and `ios-compile.yml` compiles it green; and two are settled here:
+
+- **Raw text for everyone.** When the rebuilt lines win, the raw Vision text
+  is stored with them (`reading.otherText`), so a user's diagnostics can still
+  become a corpus receipt. Under 2.3 KB on every real receipt.
+- **Fragments stay developer-only.** At 3 to 15 KB a receipt they would sit in
+  memory with every receipt loaded and in every archive, for a corpus use only
+  a developer has.
+
+`READ_WITH_POSITIONS_DEFAULT` is true, so build 9 embeds it on. Because builds
+8 and 9 share one update stream (D-129), the next update after build 9 turns
+it on for build 8 phones too; build 8 has the module, which is what the test
+ran on.
+
+The "on-device AI: this device cannot run it" line in developer options is the
+other module, Apple's Foundation Models referee (D-114), which nothing calls
+yet. It needs an Apple Intelligence iPhone (15 Pro or later) on iOS 26 with
+Apple Intelligence on, and it has no part in reading positions.
+
+**Would change it:** diagnostics showing the rebuilt lines chosen where they
+read worse, or scans taking noticeably longer on an older phone.
+
 ## D-132
 
 **Site v2 went live before the label rows, worded to be true either way;
