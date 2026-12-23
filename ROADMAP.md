@@ -231,17 +231,14 @@ what blocks what, not by size.
       where the receipt disputes the usual reading and not theirs; the
       diagnostics export carries the positions. Bench: total and tax right
       264 to 314 of 390, nothing made wrong. Left:
-      - [ ] A phone test with the switch on (never run on a device yet)
-      - [ ] Keep the raw text for everyone: without developer options a
-            switched receipt keeps only the rebuilt lines, so its diagnostics
-            have no raw Vision text for the corpus
-      - [ ] Decide whether everyone's receipts keep the fragments (about
-            140 bytes each; today only with developer options on)
-      - [ ] Build 9: `recognize()` on its own queue (in `ReceiptOcrModule.swift`,
-            not compiled yet; run `ios-compile.yml` first). On build 8 the
-            8 s timeout does not shorten the wait
-      - [ ] Turn it on for everyone: `READ_WITH_POSITIONS_DEFAULT` in
-            `positions.js`, one line, an OTA
+      - [x] A phone test with the switch on: two receipts on build 8, totals
+            right, no slowdown (2026-12-23, D-133)
+      - [x] Keep the raw text for everyone when the rebuilt lines win (D-133)
+      - [x] Fragments stay with developer options only (D-133)
+      - [x] Build 9: `recognize()` on its own queue, in `ReceiptOcrModule.swift`
+            since #172 and compiled green by `ios-compile.yml`
+      - [x] On for everyone: `READ_WITH_POSITIONS_DEFAULT = true`, in build 9's
+            bundle (D-133)
       - [ ] If the module's text matches expo-text-extractor's on the phone
             (`same` in the diagnostics), read each page once instead of twice
 - [ ] **Rebuilt lines first?** (D-124) The switch fixes only what the

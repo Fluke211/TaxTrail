@@ -141,7 +141,7 @@ Checked claim by claim against `mobile/src` and the canon:
 Nothing on mileage. No "only", "first" or "best": the private, offline and
 Schedule C positions all have other occupants now (D-126).
 
-### What's New in 1.0.1 · 1,285 of 4,000
+### What's New in 1.0.1 · 1,410 of 4,000
 
 ```
 A new look, and receipts read more accurately.
@@ -149,6 +149,7 @@ A new look, and receipts read more accurately.
 • Every screen is redesigned as a clean ledger: amounts line up in columns, and the receipt list is grouped by month, with each month's total.
 • Summary's year choice is at the top, and it now changes the totals as well as the exports.
 • Restaurant receipts with suggested-tip lines read right: a suggested tip is no longer taken for the total.
+• Receipts that print their prices in a column of their own are read more reliably: each price goes back on its item's line.
 • Refunds printed as a column keep their minus sign and their sales tax.
 • Fixed: opening a receipt's tax rate just to look at it could teach that rate to the app.
 • A date still being typed is no longer lost when you save a new scan.

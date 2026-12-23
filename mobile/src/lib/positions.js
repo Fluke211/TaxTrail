@@ -48,10 +48,11 @@ var R = require('./readings.js');
 var L = require('./layout.js');
 
 /*
- * Whether scans read positions when nobody has set the switch. Off until the
- * owner has tested it on a phone; turning it on for everyone is this line.
+ * Whether scans read positions when nobody has set the switch. On from build 9
+ * (D-133), after Tyler's phone test on 2026-12-23: both receipts read right, no
+ * slowdown on an iPhone 14. Developer options can still switch it off.
  */
-var READ_WITH_POSITIONS_DEFAULT = false;
+var READ_WITH_POSITIONS_DEFAULT = true;
 
 // AsyncStorage key for the developer switch: '1' on, '0' off, absent = default.
 var SETTING_KEY = 'rs.readPositions.v1';
@@ -288,9 +289,15 @@ async function readPages(uris, deps) {
   reading.same = results.every(function (res, k) {
     return res.fragments.map(function (f) { return f.text; }).join('\n') === pages[k];
   });
+  // When the rebuilt lines are kept, the raw Vision text rides along for
+  // everyone, so a user's diagnostics can still become a corpus receipt. It is
+  // small: under 2.3 KB on every real receipt in the corpus (D-124, D-133).
+  // The fragments, and the rebuilt text of a receipt that kept today's
+  // reading, stay with developer options.
+  if (chosen.path === 'positions') reading.otherText = text;
   if (deps.keepPositions) {
     reading.pages = results.map(compactPage);
-    reading.otherText = chosen.path === 'positions' ? text : rebuiltText;
+    if (chosen.path !== 'positions') reading.otherText = rebuiltText;
   }
   return { text: chosen.text, reading: reading };
 }

@@ -365,7 +365,7 @@ const okFigures = (text, want) => {
 };
 
 // --- the switch
-check('positions: the switch is off by default', P.READ_WITH_POSITIONS_DEFAULT === false && P.settingFrom(null) === false);
+check('positions: the switch is on by default from build 9 (D-133)', P.READ_WITH_POSITIONS_DEFAULT === true && P.settingFrom(null) === true);
 check('positions: what is stored wins over the default',
   P.settingFrom('1') === true && P.settingFrom('0') === false && P.settingFrom('junk') === P.READ_WITH_POSITIONS_DEFAULT);
 check('positions: only the module shape this code knows is used',
@@ -541,7 +541,8 @@ function SC_tier(text) {
     const rec = got.reading;
     check('positions: the record says which text was kept, and why', rec.path === 'positions' && rec.positions === 'chosen'
       && rec.tiers.text === 'check' && rec.same === true && rec.ms === 250 && rec.tilt.length === 1, JSON.stringify(rec));
-    check('positions: without developer options it keeps no fragments', rec.pages === undefined && rec.otherText === undefined);
+    check('positions: without developer options it keeps no fragments, but the raw text rides along when the rebuilt lines win',
+      rec.pages === undefined && rec.otherText === textOf(r) && rec.otherText.length < 2300);
     check('positions: the module reads the same working copy as expo-text-extractor',
       ph.calls.recognize.length === 1 && ph.calls.recognize[0] === ph.calls.extract[0]);
     const ph2 = phone([r]);

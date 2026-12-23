@@ -10,6 +10,15 @@ visible version, and it gets recorded here.
 ---
 
 
+## Unreleased (rides in 1.0.1): Read with positions on for everyone (D-133)
+
+- Every scan is read two ways, and the lines rebuilt from Apple Vision's text
+  positions are kept when the receipt disputes the usual reading and not
+  theirs (D-124). On the 390-receipt bench: total and tax right 264 to 314,
+  nothing made wrong. Developer options can still switch it off.
+- When the rebuilt lines are kept, the raw Vision text is stored with them for
+  everyone, so a user's diagnostics can still become a corpus receipt.
+
 ## Unreleased (rides in 1.0.1): a gentler rating prompt, and Tell a friend (D-128)
 
 Embedded in build 9. JS only, no new native module, so the first update after
