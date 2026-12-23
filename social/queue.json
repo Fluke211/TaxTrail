@@ -1,0 +1,5 @@
+{
+  "_note": "Reels queue for .github/workflows/social.yml (D-134). live is the master switch: while false, every run is a dry run. A post goes out only on its date, with approved true, which is set only after Tyler's yes on that post. Videos live in site/media/reels/ and are served from https://taxtrail.app/media/reels/ (noindex).",
+  "live": false,
+  "posts": []
+}

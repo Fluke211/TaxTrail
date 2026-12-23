@@ -540,6 +540,9 @@ that touches `Info.plist` or entitlements should ride along in the same one.
 - [x] taxtrail.app for launch: **site v2 live 2026-12-23** (D-127), moved
       from `site-next/` over `site/` after Tyler's yes
 - [ ] Creator campaign booked; Product Hunt scheduled for January
+- [ ] Social Reels: the poster is built, dry run (D-134). Left: Tyler's
+      one-time Meta setup (RUNBOOK, "Social auto-posting"), the five launch
+      videos into `site/media/reels/`, queue entries, and his yes per post
 
 ## After 1.0.1 — one receipt, one tap (Tyler, 2026-12-23)
 
