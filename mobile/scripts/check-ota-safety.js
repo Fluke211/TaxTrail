@@ -162,6 +162,26 @@ const LIVE_BUILDS = [
       'receipt-ocr', 'receipt-referee',
     ],
   },
+  {
+    build: 9,
+    commit: '042688c',
+    note: 'Version 1.0.1, built 2026-12-23 (EAS 55ce9b4f). Same package set as '
+      + 'build 8. Runtime pinned to "1.0.0", so it shares build 8\'s update stream, '
+      + 'and a 5 s launch wait for a newer update (D-129). Embeds js r63, with '
+      + 'Read with positions on (D-133).',
+    modules: [
+      '@expo/vector-icons', 'expo',
+      '@react-native-async-storage/async-storage', 'expo-clipboard',
+      'expo-dev-client', 'expo-document-picker', 'expo-file-system', 'expo-haptics',
+      'expo-image-manipulator', 'expo-image-picker', 'expo-local-authentication',
+      'expo-mail-composer', 'expo-print', 'expo-sharing', 'expo-sqlite',
+      'expo-status-bar', 'expo-store-review', 'expo-text-extractor', 'expo-updates',
+      'react-native-document-scanner-plugin', 'react-native-gesture-handler',
+      'react-native-purchases', 'react-native-purchases-ui', 'react-native-reanimated',
+      'react-native-safe-area-context', 'react-native-worklets',
+      'receipt-ocr', 'receipt-referee',
+    ],
+  },
 ];
 
 /* Packages that ship no native code, so every binary can run them whatever it
