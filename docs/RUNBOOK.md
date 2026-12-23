@@ -1029,8 +1029,14 @@ Tyler's yes except the plan:
    each field would change from, the screenshot set (1.0's is
    `APP_IPHONE_61`, six slides), the unanswered age-rating questions and
    whether build 9 is valid.
-2. `PROMO`: the season's promotional text on the live version only. Apple
-   allows that any time, without review.
+2. `PROMO`: the season's promotional text, from `store/promotional_text.txt`,
+   on the live version only. Apple allows that any time, without review.
+   The seasonal lines are in `docs/APP_STORE_LISTING.md`; change the file,
+   merge, run PROMO.
+   `NOMINATE`: sends the featuring nomination in
+   `store/1.0.1/nomination.json` through `POST /v1/nominations` (API 3.8 and
+   later). Skipped if one with the same name exists; dates and text can be
+   edited afterwards, the type and app cannot.
 3. `PREPARE`: creates 1.0.1 (release MANUAL), sets subtitle, keywords,
    description, What's New and promotional text from
    `store/1.0.1/metadata/`, answers the age-rating questions in

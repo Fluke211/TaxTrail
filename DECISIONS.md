@@ -6641,6 +6641,31 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-132
+
+**Site v2 went live before the label rows, worded to be true either way;
+the promo text and featuring nomination go out through the API** (2026-12-23)
+
+Tyler approved "go ahead on everything" on 2026-12-23: the live site, the
+season's promotional text and the featuring nomination. The rule from D-131
+was that the site waits for the two new label rows, and on 2026-12-23 the
+public product page still showed Purchases only. Rather than keep a page that
+says "Coming to the App Store", the site's privacy row says "Data Not Linked
+to You" without listing rows, and its policy describes the update check "in
+App Store privacy terms". Both are true before and after Tyler publishes the
+rows, so the site no longer depends on that click. The 1.0.1 description
+still names the rows and still waits for them.
+
+The promotional text and the nomination need no click in App Store Connect:
+`step: asc-version` sets the first (PROMO, from `store/promotional_text.txt`)
+and sends the second (NOMINATE, `POST /v1/nominations`, in Apple's OpenAPI
+spec 4.6.1). The App Privacy answers have no endpoint in that spec, so they
+stay Tyler's, or Claude Duet's in its own browser with him signing in.
+
+The nomination drops the bench figures for Read with positions (D-124), which
+is still off by default pending Tyler's phone test; it can be edited later.
+Its dates (2027-01-19 to 04-15) assume 1.0.1 is live by January 19.
+
 ## D-131
 
 **The privacy label declares Expo's update check: Device ID and Crash Data,

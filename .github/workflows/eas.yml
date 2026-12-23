@@ -69,7 +69,7 @@ on:
         type: string
         default: ""
       confirm_version:
-        description: 'step: asc-version. Empty = a read-only plan. PROMO = promotional text on the live version only. PREPARE = create 1.0.1, set its text, age rating and screenshots, no submit. SUBMIT = attach the build and submit for review.'
+        description: 'step: asc-version. Empty = a read-only plan. PROMO = promotional text on the live version only. NOMINATE = send the featuring nomination. PREPARE = create 1.0.1, set its text, age rating and screenshots, no submit. SUBMIT = attach the build and submit for review.'
         required: false
         type: string
         default: ""

@@ -1,0 +1,25 @@
+{
+  "_note": "Apple featuring nomination for 1.0.1 (App Enhancements), sent by step asc-version with confirm_version NOMINATE. Dates are UTC: midnight Pacific on Jan 19 to Apr 15, 2027. Nominations can be edited after submission except type and related apps.",
+  "name": "TaxTrail 1.0.1: private receipt scanning for tax season",
+  "type": "APP_ENHANCEMENTS",
+  "description": "TaxTrail is a receipt scanner for US freelancers, gig workers and small business owners. Apple's VisionKit document camera captures the receipt, Apple's Vision text recognition reads it on the iPhone, and the app files it to one of 29 categories tied to the IRS line it belongs on: Schedule C, Schedule A, Form 8829, Form 4562 and cost of goods sold. There is no account and no ads, and receipts never leave the phone unless the user exports them. At tax time it exports a spreadsheet grouped by IRS line for a CPA, plus Excel, TXF and QuickBooks Online files.\n\nVersion 1.0.1 brings the app's redesign to every new install, with a calm ledger look in light and dark mode, and reads totals and sales tax more accurately on restaurant, card-reader and refund receipts. It arrives as the self-employed gather receipts for the January 15 estimated tax payment and the April 15 filing deadline.",
+  "notes": "Made by one independent developer. App Privacy label: Data Not Linked to You. Free for 10 scans a month; Pro is $39.99 a year with a 7-day free trial, $6.99 a month, or $99.99 once. Sold in the US only, English only. A Product Hunt launch is planned for January 19 or 20, 2027. TaxTrail is a record-keeping tool, not tax advice.",
+  "publishStartDate": "2027-01-19T08:00:00Z",
+  "publishEndDate": "2027-04-16T07:00:00Z",
+  "deviceFamilies": [
+    "IPHONE"
+  ],
+  "locales": [
+    "en-US"
+  ],
+  "territories": [
+    "USA"
+  ],
+  "supplementalMaterialsUris": [
+    "https://taxtrail.app",
+    "https://apps.apple.com/us/app/taxtrail-receipt-scanner/id6797163508"
+  ],
+  "hasInAppEvents": false,
+  "launchInSelectMarketsFirst": false,
+  "preOrderEnabled": false
+}
