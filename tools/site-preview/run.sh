@@ -11,7 +11,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 HERE="$ROOT/tools/site-preview"
-DIR=$(cd "${1:-$ROOT/site-next}" && pwd)
+DEF="$ROOT/site-next"; [ -d "$DEF" ] || DEF="$ROOT/site"
+DIR=$(cd "${1:-$DEF}" && pwd)
 OUT=${2:-$HERE/out}
 mkdir -p "$OUT"
 W=$(mktemp -d)
