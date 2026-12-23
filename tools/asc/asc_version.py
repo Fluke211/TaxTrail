@@ -217,10 +217,13 @@ if live:
     compare("promotionalText", (_l or {}).get("attributes", {}).get("promotionalText"), LIVE_PROMO)
 
 print("\n=== featuring nominations ===")
-code, d = call("GET", f"/v1/nominations?filter[state]=DRAFT,SUBMITTED&filter[relatedApps]={APP}&limit=50")
-noms = d.get("data", []) if code == 200 else []
-if code != 200:
-    print(f"  HTTP {code}: {errors(d)}")
+noms = []
+for _state in ("DRAFT", "SUBMITTED"):
+    code, d = call("GET", f"/v1/nominations?filter[state]={_state}&filter[relatedApps]={APP}&limit=50")
+    if code != 200:
+        print(f"::error::Reading {_state} nominations: HTTP {code}: {errors(d)}")
+        sys.exit(1)
+    noms += d.get("data", [])
 for n in noms:
     a = n["attributes"]
     print(f"  {a.get('state'):<9} {a.get('type'):<16} {a.get('name')!r}  {str(a.get('publishStartDate'))[:10]} to {str(a.get('publishEndDate'))[:10]}")
