@@ -5,8 +5,12 @@ Modes, chosen by the confirm_version input:
   (empty)   Read-only plan. Prints the versions, what 1.0.1 would change field by
             field, the screenshot sets, unanswered age-rating questions and the
             build. Changes nothing.
-  PROMO     Sets only the promotional text on the version that is live now.
-            Apple allows that at any time without review.
+  PROMO     Sets only the promotional text on the version that is live now,
+            from store/promotional_text.txt (the season's line). Apple allows
+            that at any time without review.
+  NOMINATE  Submits the featuring nomination in store/1.0.1/nomination.json
+            (skipped if one with the same name exists). Apple lets the dates
+            and text be edited afterwards, not the type or the app.
   PREPARE   Creates version 1.0.1 if it does not exist, sets subtitle, keywords,
             description, What's New and promotional text from
             store/1.0.1/metadata/, answers the age-rating questions listed in
@@ -33,8 +37,8 @@ BASE = "https://api.appstoreconnect.apple.com"
 PKG = os.path.join("store", WANT_VERSION)
 SHOTS = ["1-capture", "2-privacy", "3-categories", "4-summary", "5-export", "6-split"]
 
-if MODE not in ("", "PROMO", "PREPARE", "SUBMIT"):
-    print(f"::error::confirm_version must be empty, PROMO, PREPARE or SUBMIT, not {MODE!r}.")
+if MODE not in ("", "PROMO", "PREPARE", "SUBMIT", "NOMINATE"):
+    print(f"::error::confirm_version must be empty, PROMO, PREPARE, SUBMIT or NOMINATE, not {MODE!r}.")
     sys.exit(1)
 
 _tok = {"t": None, "at": 0}
@@ -102,6 +106,13 @@ for k, lim in LIMITS.items():
     if "\u2014" in PACKAGE[k]:
         print(f"::error::{k} contains an em dash (D-076).")
         sys.exit(1)
+LIVE_PROMO = open(os.path.join("store", "promotional_text.txt")).read().strip()
+if len(LIVE_PROMO) > 170 or "\u2014" in LIVE_PROMO:
+    print("::error::store/promotional_text.txt is over 170 characters or has an em dash."); sys.exit(1)
+NOM = {k: v for k, v in json.load(open(os.path.join(PKG, "nomination.json"))).items() if not k.startswith("_")}
+for k, lim in (("name", 60), ("description", 1000), ("notes", 500)):
+    if len(NOM.get(k) or "") > lim or "\u2014" in (NOM.get(k) or ""):
+        print(f"::error::nomination {k} is over {lim} characters or has an em dash."); sys.exit(1)
 AGE = json.load(open(os.path.join(PKG, "age_rating.json")))
 AGE = {k: v for k, v in AGE.items() if not k.startswith("_")}
 
@@ -200,6 +211,23 @@ if src:
             c2, d2 = call("GET", f"/v1/appScreenshotSets/{s['id']}/appScreenshots?limit=50")
             print(f"  on {src['attributes']['versionString']}: {s['attributes'].get('screenshotDisplayType')}: {len(d2.get('data', []))} screenshot(s)")
 
+print("\n=== promotional text on the live version ===")
+if live:
+    _l = version_loc(live["id"])
+    compare("promotionalText", (_l or {}).get("attributes", {}).get("promotionalText"), LIVE_PROMO)
+
+print("\n=== featuring nominations ===")
+code, d = call("GET", f"/v1/nominations?filter[state]=DRAFT,SUBMITTED&filter[relatedApps]={APP}&limit=50")
+noms = d.get("data", []) if code == 200 else []
+if code != 200:
+    print(f"  HTTP {code}: {errors(d)}")
+for n in noms:
+    a = n["attributes"]
+    print(f"  {a.get('state'):<9} {a.get('type'):<16} {a.get('name')!r}  {str(a.get('publishStartDate'))[:10]} to {str(a.get('publishEndDate'))[:10]}")
+if not noms:
+    print("  none yet")
+print(f"  package: {NOM['type']} {NOM['name']!r}, {NOM['publishStartDate'][:10]} to {NOM['publishEndDate'][:10]}")
+
 print(f"\n=== build {WANT_BUILD} ===")
 d = need(*call("GET", f"/v1/builds?filter[app]={APP}&filter[version]={WANT_BUILD}&filter[preReleaseVersion.version]={WANT_VERSION}&limit=5"), "Reading builds")
 builds = [b for b in d.get("data", []) if b["attributes"].get("processingState") == "VALID" and not b["attributes"].get("expired")]
@@ -216,8 +244,27 @@ if MODE == "PROMO":
     lloc = version_loc(live["id"])
     need(*call("PATCH", f"/v1/appStoreVersionLocalizations/{lloc['id']}", {"data": {
         "type": "appStoreVersionLocalizations", "id": lloc["id"],
-        "attributes": {"promotionalText": PACKAGE["promotionalText"]}}}), "Setting promotional text")
+        "attributes": {"promotionalText": LIVE_PROMO}}}), "Setting promotional text")
     print(f"\nPromotional text set on {live['attributes']['versionString']}. Nothing else changed.")
+    sys.exit(0)
+
+# ---------------------------------------------------------------- NOMINATE
+if MODE == "NOMINATE":
+    same = [n for n in noms if n["attributes"].get("name") == NOM["name"]]
+    if same:
+        print(f"\nA nomination named {NOM['name']!r} is already {same[0]['attributes'].get('state')}. Nothing was sent.")
+        sys.exit(0)
+    attrs = {k: NOM[k] for k in ("name", "type", "description", "notes", "publishStartDate", "publishEndDate",
+                                 "deviceFamilies", "locales", "supplementalMaterialsUris", "hasInAppEvents",
+                                 "launchInSelectMarketsFirst", "preOrderEnabled")}
+    attrs["submitted"] = True
+    rel = {"relatedApps": {"data": [{"type": "apps", "id": APP}]}}
+    if NOM.get("territories"):
+        rel["supportedTerritories"] = {"data": [{"type": "territories", "id": t} for t in NOM["territories"]]}
+    d = need(*call("POST", "/v1/nominations", {"data": {"type": "nominations", "attributes": attrs,
+                                                        "relationships": rel}}), "Submitting the nomination")
+    a = d["data"]["attributes"]
+    print(f"\nNomination sent: {a.get('state')}, {a.get('type')}, {a.get('name')!r}")
     sys.exit(0)
 
 # ---------------------------------------------------------------- PREPARE
