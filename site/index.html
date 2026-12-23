@@ -1,91 +1,236 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TaxTrail — Private receipt scanning for US small-business taxes</title>
-<meta name="description" content="Scan a receipt, get the right IRS Schedule C line. On-device OCR, no account, no cloud. Your receipts never leave your phone.">
-<style>
-:root{--bg:#0f172a;--bg2:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#6366f1;--line:#334155;--ok:#34d399}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:760px;margin:0 auto;padding:56px 22px 80px}
-h1{font-size:34px;line-height:1.2;margin:0 0 12px;color:#fff;letter-spacing:-.5px}
-h2{font-size:20px;margin:40px 0 12px;color:#fff}
-.lede{font-size:19px;color:var(--muted);margin:0 0 30px}
-.badge{display:inline-block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--accent);
-  border:1px solid var(--accent);border-radius:99px;padding:4px 12px;margin-bottom:20px}
-.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:24px 0}
-.card strong{color:#fff}
-ul{padding-left:20px;margin:12px 0}
-li{margin:9px 0}
-li strong{color:#fff}
-table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--muted);font-weight:600;font-size:13px;letter-spacing:.4px;text-transform:uppercase}
-.yes{color:var(--ok);font-weight:600}
-a{color:var(--accent)}
-.links{margin-top:34px;display:flex;gap:18px;flex-wrap:wrap}
-footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
-@media(max-width:520px){h1{font-size:27px}.lede{font-size:17px}}
-</style></head><body><div class="wrap">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TaxTrail · Receipt scanner for Schedule C, on your iPhone</title>
+<meta name="description" content="Scan a receipt, get the right IRS Schedule C line. TaxTrail reads receipts on your iPhone. No account, no cloud, no ads. Free for 10 scans a month.">
+<link rel="canonical" href="https://taxtrail.app/">
+<meta name="apple-itunes-app" content="app-id=6797163508">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f3ed" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0e14" media="(prefers-color-scheme: dark)">
 
-<div class="badge">Coming to the App Store</div>
-<h1>Your receipts never leave your phone.</h1>
-<p class="lede">TaxTrail scans a receipt, reads it on your device, and files it
-against the right IRS Schedule C line. No account. No cloud. No ads.</p>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TaxTrail">
+<meta property="og:url" content="https://taxtrail.app/">
+<meta property="og:title" content="TaxTrail · Scan a receipt, get the right Schedule C line">
+<meta property="og:description" content="Receipts read on your iPhone and filed under 29 categories mapped to IRS lines. No account, no cloud, no ads. Free for 10 scans a month.">
+<meta property="og:image" content="https://taxtrail.app/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TaxTrail: scan a receipt, get the right Schedule C line. Beside it, the app's receipt screen filing a purchase under Supplies, line 22.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="TaxTrail · Scan a receipt, get the right Schedule C line">
+<meta name="twitter:description" content="Receipts read on your iPhone and filed under 29 categories mapped to IRS lines. No account, no cloud, no ads.">
+<meta name="twitter:image" content="https://taxtrail.app/assets/og.png">
+<meta name="twitter:image:alt" content="TaxTrail: scan a receipt, get the right Schedule C line.">
 
-<div class="card">
-<strong>Why on-device matters.</strong> Every other receipt app uploads your
-purchases to a server so software there can read them. TaxTrail uses Apple's
-Vision framework, which runs on the phone itself — so there is no server holding
-a record of where you shop, what you buy, or what you earn. Not because we
-promise not to look. Because there is nothing to look at.
-</div>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
 
-<h2>What it does</h2>
-<ul>
-<li><strong>Reads the receipt on your device.</strong> Edge detection and
-    perspective correction first, then text recognition — the photo quality is
-    what limits accuracy, so the scanner fixes that before reading.</li>
-<li><strong>Files it against Schedule C.</strong> 29 tax categories mapped to
-    actual IRS lines, plus Schedule A, Form 8829, Form 4562, COGS and personal.</li>
-<li><strong>Handles sales tax properly.</strong> Separates the taxable base from
-    the tax, remembers merchant and city rates, and gets the math right on
-    receipts that print a rate instead of an amount.</li>
-<li><strong>Splits one receipt across categories.</strong> The hardware-store run
-    that was half job materials and half personal, with the tax apportioned.</li>
-<li><strong>Exports for your CPA.</strong> CSV, Excel, TXF, and QuickBooks —
-    plus a full archive with every receipt image, so you can throw the paper out.</li>
-<li><strong>Multi-page capture</strong> for the long ones that never fit in a
-    single frame.</li>
-</ul>
+<header class="bar">
+  <div class="wrap">
+    <a class="wordmark" href="/" aria-label="TaxTrail, home"><img src="/assets/icon-192.png" width="30" height="30" alt="">TaxTrail</a>
+    <nav aria-label="Site">
+      <a href="#pricing">Pricing</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/support">Support</a>
+    </nav>
+  </div>
+</header>
 
-<h2>What we collect</h2>
-<table>
-<tr><th>Data</th><th>Collected?</th></tr>
-<tr><td>Receipt images</td><td class="yes">Never</td></tr>
-<tr><td>Merchants, amounts, categories</td><td class="yes">Never</td></tr>
-<tr><td>Your name, email, or account</td><td class="yes">There is no account</td></tr>
-<tr><td>Location</td><td class="yes">Never leaves the device</td></tr>
-<tr><td>Analytics, crash, or advertising SDKs</td><td class="yes">None. At all</td></tr>
-<tr><td>Purchase history, if you buy Pro</td><td>Handled by Apple and RevenueCat under an anonymous ID — never linked to you, never used for tracking</td></tr>
-</table>
-<p>The full detail is in the <a href="privacy.html">privacy policy</a>.</p>
+<main id="main">
+  <div class="wrap">
 
-<h2>Pricing</h2>
-<p>Free for 10 scans a month, with full parsing, categorization and CSV export —
-not a trial that expires. Pro removes the limit and adds Excel, TXF and
-QuickBooks exports: <strong>$6.99/month</strong>, <strong>$39.99/year</strong>
-(7-day free trial), or <strong>$99.99 once</strong>.</p>
-<p><strong>No ads, ever.</strong> An app that sells your purchase history is the
-thing this exists to replace.</p>
+    <div class="hero">
+      <div>
+        <p class="eyebrow">TaxTrail for iPhone · US small-business taxes</p>
+        <h1>Scan a receipt.<br> Get the right Schedule&nbsp;C&nbsp;line.</h1>
+        <p class="lede">TaxTrail reads each receipt on your iPhone, files it under the IRS line it belongs to, and exports what your accountant needs. No account, no cloud, no ads.</p>
 
-<div class="links">
-<a href="support.html">Support &amp; FAQ</a>
-<a href="privacy.html">Privacy policy</a>
-<a href="mailto:support@taxtrail.app">support@taxtrail.app</a>
-</div>
+        <a class="badge" href="https://apps.apple.com/us/app/taxtrail-receipt-scanner/id6797163508"><img src="/assets/app-store-badge.svg" width="144" height="48" alt="Download on the App Store"></a>
 
-<footer>TaxTrail · Privacy-first receipt scanning for US small-business taxes.<br>
-Not affiliated with the IRS. Nothing here is tax advice — check with your tax
-professional.</footer>
-</div></body></html>
+        <dl class="rows facts">
+          <div class="row"><dt>Free plan</dt><dd class="words">10 scans a month</dd></div>
+          <div class="row"><dt>Pro</dt><dd class="fig">$6.99/mo · $39.99/yr</dd></div>
+          <div class="row"><dt>Requires</dt><dd class="words">iOS 15.1 or later</dd></div>
+        </dl>
+      </div>
+
+      <figure class="shot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" type="image/webp"
+            srcset="/assets/review-dark-390.webp 390w, /assets/review-dark-780.webp 780w"
+            sizes="(min-width: 900px) 320px, 300px">
+          <img src="/assets/review-light-780.webp"
+            srcset="/assets/review-light-390.webp 390w, /assets/review-light-780.webp 780w"
+            sizes="(min-width: 900px) 320px, 300px" width="780" height="1400" fetchpriority="high"
+            alt="The receipt screen in TaxTrail. Costco Wholesale, remembered from a previous visit. Total 132.23, sales tax 5.82, tax rate 4.712% printed on the receipt. Tax category Supplies and Materials, Schedule C line 22.">
+        </picture>
+        <figcaption>The app's own screens, with sample receipts.</figcaption>
+      </figure>
+    </div>
+
+    <section id="problem" aria-labelledby="problem-h">
+      <p class="head"><span class="n">01</span>The problem</p>
+      <div class="rule2"></div>
+      <h2 id="problem-h">Tax time is when the receipts go missing.</h2>
+      <div class="points">
+        <div class="point">
+          <h3>The paper doesn't last.</h3>
+          <p>Receipts fade, crumple and get lost in the truck. A purchase with no receipt is a deduction that is harder to back up.</p>
+        </div>
+        <div class="point">
+          <h3>The sorting waits for April.</h3>
+          <p>A year of receipts, sorted in one sitting against a form you see once a year, is where business expenses slip through.</p>
+        </div>
+        <div class="point">
+          <h3>Receipts say a lot about you.</h3>
+          <p>Where you shop, what you buy, what the business spends. That record should not have to sit on someone else's server to be useful.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="how-h">
+      <p class="head"><span class="n">02</span>How it works</p>
+      <div class="rule2"></div>
+      <h2 id="how-h">Three steps, all on your phone.</h2>
+      <ol class="steps">
+        <li class="step">
+          <div class="step-head"><span class="n">1</span><h3>Scan</h3></div>
+          <p>Point the camera at a receipt, or pick a photo. Apple's document scanner finds the edges, flattens the page and sharpens the print, then the text is read on the iPhone itself. Long receipts go in as several pages.</p>
+          <figure class="shot">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" type="image/webp"
+                srcset="/assets/capture-dark-390.webp 390w, /assets/capture-dark-780.webp 780w" sizes="300px">
+              <img src="/assets/capture-light-780.webp"
+                srcset="/assets/capture-light-390.webp 390w, /assets/capture-light-780.webp 780w" sizes="300px"
+                width="780" height="1400" loading="lazy" decoding="async"
+                alt="The Capture screen: Tap to scan, read and categorized entirely on your phone, nothing is uploaded. Below it, Choose from photo library, and three recent receipts with their amounts.">
+            </picture>
+          </figure>
+        </li>
+        <li class="step">
+          <div class="step-head"><span class="n">2</span><h3>File</h3></div>
+          <p>Merchant, date, total and sales tax are filled in, and each receipt lands in one of 29 categories mapped to IRS lines: Schedule C, plus Schedule A, Form 8829, Form 4562 and cost of goods sold. Change anything with a tap, or split a receipt that was partly personal and the sales tax splits with it.</p>
+          <figure class="shot">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" type="image/webp"
+                srcset="/assets/summary-dark-390.webp 390w, /assets/summary-dark-780.webp 780w" sizes="300px">
+              <img src="/assets/summary-light-780.webp"
+                srcset="/assets/summary-light-390.webp 390w, /assets/summary-light-780.webp 780w" sizes="300px"
+                width="780" height="1400" loading="lazy" decoding="async"
+                alt="The Summary screen: business and personal totals, then the year by tax form, with Schedule C categories such as Supplies and Materials, Repairs and Maintenance, Business Meals and Car and Truck listed with their amounts.">
+            </picture>
+          </figure>
+        </li>
+        <li class="step">
+          <div class="step-head"><span class="n">3</span><h3>Export</h3></div>
+          <p>Send the year where it needs to go: a CSV grouped by IRS form for your accountant, an Excel workbook, TXF for TurboTax Desktop and H&amp;R Block software, a QuickBooks Online CSV, or an archive with every photo and the data.</p>
+          <figure class="shot">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" type="image/webp"
+                srcset="/assets/export-dark-390.webp 390w, /assets/export-dark-780.webp 780w" sizes="300px">
+              <img src="/assets/export-light-780.webp"
+                srcset="/assets/export-light-390.webp 390w, /assets/export-light-780.webp 780w" sizes="300px"
+                width="780" height="1400" loading="lazy" decoding="async"
+                alt="The Export list: CPA spreadsheet (CSV), Excel workbook, Tax software (TXF) for TurboTax Desktop and H&amp;R Block software, QuickBooks Online, and Receipt archive. Excel, TXF and QuickBooks are marked Pro.">
+            </picture>
+          </figure>
+        </li>
+      </ol>
+    </section>
+
+    <section id="privacy" aria-labelledby="privacy-h">
+      <p class="head"><span class="n">03</span>Privacy</p>
+      <div class="rule2"></div>
+      <h2 id="privacy-h">Your receipts stay on your iPhone.</h2>
+      <p class="intro">Text recognition runs on the phone, with Apple's Vision framework. TaxTrail has no server for your receipts to go to.</p>
+      <dl class="rows narrow">
+        <div class="row"><dt>Receipt photos</dt><dd class="words">On your iPhone</dd></div>
+        <div class="row"><dt>Text read from them</dt><dd class="words">On your iPhone</dd></div>
+        <div class="row"><dt>Merchants, amounts, categories</dt><dd class="words">On your iPhone</dd></div>
+        <div class="row"><dt>Account to create</dt><dd class="words">None</dd></div>
+        <div class="row"><dt>Ads</dt><dd class="words">None, ever</dd></div>
+        <div class="row"><dt>Analytics, crash or ad SDKs</dt><dd class="words">None</dd></div>
+        <div class="row"><dt>Exports</dt><dd class="words">Only where you send them</dd></div>
+        <div class="row"><dt>App Store privacy label</dt><dd class="words long">Data Not Linked to You · Purchases, Device ID, Crash Data</dd></div>
+      </dl>
+      <p class="foot">If you buy Pro, Apple takes the payment and RevenueCat checks the subscription under an anonymous ID. RevenueCat never receives a receipt. Expo, which delivers app updates, sees a random ID made for this install and, if an update ever fails to start, which one failed. Every detail is in the <a href="/privacy">privacy policy</a>.</p>
+    </section>
+
+    <section id="pricing" aria-labelledby="pricing-h">
+      <p class="head"><span class="n">04</span>Pricing</p>
+      <div class="rule2"></div>
+      <h2 id="pricing-h">Free to start. Pro when you need more.</h2>
+      <div class="plans">
+        <div class="plan">
+          <div class="plan-head"><h3>Free</h3><span class="fig">$0</span></div>
+          <ul class="rows">
+            <li class="row"><span>Scans</span><span class="words">10 a month</span></li>
+            <li class="row"><span>CSV for your accountant<span class="sub">Grouped by IRS form</span></span></li>
+            <li class="row"><span>Receipt archive<span class="sub">Every photo and the data, the copy you keep</span></span></li>
+          </ul>
+        </div>
+        <div class="plan">
+          <div class="plan-head"><h3>Pro</h3></div>
+          <ul class="rows">
+            <li class="row"><span>Monthly<span class="sub">Renews each month</span></span><span class="fig">$6.99</span></li>
+            <li class="row"><span>Annual<span class="sub">7-day free trial, then renews each year</span></span><span class="fig">$39.99</span></li>
+            <li class="row"><span>Lifetime<span class="sub">One purchase, never renews</span></span><span class="fig">$99.99</span></li>
+          </ul>
+          <p class="label-sm">Pro adds</p>
+          <ul class="rows">
+            <li class="row"><span>Unlimited scans</span></li>
+            <li class="row"><span>Excel workbook</span></li>
+            <li class="row"><span>TXF<span class="sub">For TurboTax Desktop and H&amp;R Block software</span></span></li>
+            <li class="row"><span>QuickBooks Online CSV</span></li>
+          </ul>
+        </div>
+      </div>
+      <p class="foot">Both plans read, file and split receipts the same way. Prices are in US dollars on the US App Store. Subscriptions are billed to your Apple Account and renew until you cancel in its settings. No ads, ever.</p>
+    </section>
+
+    <section id="get" aria-labelledby="get-h">
+      <p class="head"><span class="n">05</span>Get TaxTrail</p>
+      <div class="rule2"></div>
+      <h2 id="get-h">Try it on this month's receipts.</h2>
+      <div class="cta">
+        <ul class="rows">
+          <li class="row"><span><a class="go" href="https://apps.apple.com/us/app/taxtrail-receipt-scanner/id6797163508">TaxTrail on the App Store</a><span class="sub">Free, for iPhone. Requires iOS 15.1 or later.</span></span><span class="chev" aria-hidden="true">&rsaquo;</span></li>
+          <li class="row"><span><a class="go" href="/support">Support and questions</a><span class="sub">Backups, exports, subscriptions</span></span><span class="chev" aria-hidden="true">&rsaquo;</span></li>
+          <li class="row"><span><a class="go" href="/privacy">Privacy policy</a><span class="sub">What stays on your phone, and the little that doesn't</span></span><span class="chev" aria-hidden="true">&rsaquo;</span></li>
+        </ul>
+        <div>
+          <h3>Hear when there's news</h3>
+          <p class="foot">No mailing-list service and no tracking pixel. Send one email to the support inbox and you will hear when there is a new version worth knowing about.</p>
+          <ul class="rows">
+            <li class="row"><span><a class="go" href="mailto:support@taxtrail.app?subject=Keep%20me%20posted&amp;body=Please%20email%20me%20when%20there%20is%20TaxTrail%20news.">Email me when there's news</a><span class="sub">Opens your mail app, addressed to support@taxtrail.app</span></span><span class="chev" aria-hidden="true">&rsaquo;</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      <a href="/privacy">Privacy policy</a>
+      <a href="/support">Support</a>
+      <a href="mailto:support@taxtrail.app">support@taxtrail.app</a>
+    </nav>
+    <p>TaxTrail is a record-keeping tool, not tax advice. Check with your tax professional about your situation. Not affiliated with the IRS.</p>
+    <p>Apple, the Apple logo, iPhone and App Store are trademarks of Apple Inc., registered in the U.S. and other countries. Other product names are trademarks of their owners.</p>
+    <p class="stamp">taxtrail.app · site v2 · 2026-12-22</p>
+  </div>
+</footer>
+</body>
+</html>
