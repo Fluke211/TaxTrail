@@ -1668,7 +1668,7 @@ jobs:
             --profile "$PROFILE" \
             --platform ios \
             --non-interactive \
-            --message "TaxTrail v1.0.0 · $PROFILE"
+            --message "TaxTrail v$(node -p "require('./app.json').expo.version") (build $(node -p "require('./app.json').expo.ios.buildNumber")) · $PROFILE"
 
       - name: Submit to App Store Connect (TestFlight)
         if: inputs.step == 'submit'

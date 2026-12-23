@@ -2,9 +2,12 @@
 /*
  * Could this JS brick a binary that is already in someone's hands?
  *
- * An `eas update` reaches EVERY installed binary whose runtimeVersion matches,
- * and this app's runtimeVersion policy is `appVersion` — so every build of
- * v1.0.0 gets every update. A binary only contains the native modules that were
+ * An `eas update` reaches EVERY installed binary whose runtimeVersion matches.
+ * Builds 3 to 8 got runtime "1.0.0" from the `appVersion` policy; from build 9
+ * (v1.0.1) app.json pins the string "1.0.0", so builds 8 and 9 share every
+ * update (D-129). Change that string only when a build adds native code that an
+ * older binary's JS could not run without; this check is what makes sharing it
+ * safe for everything else. A binary only contains the native modules that were
  * in package.json when IT was compiled. Ship JS that statically imports a module
  * an older binary lacks and that binary throws at startup, before any of its own
  * code runs.

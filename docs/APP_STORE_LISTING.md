@@ -39,7 +39,7 @@ choose this app. Evidence below.
 ### Keywords · 99 of 100
 
 ```
-organizer,keeper,write,off,deduction,1099,self,employed,freelance,small,report,scan,log,saver,vault
+organizer,ledger,write,off,deduction,1099,self,employed,freelance,small,report,scan,log,saver,vault
 ```
 
 No word here repeats the name (taxtrail, receipt, scanner), the subtitle
@@ -48,10 +48,11 @@ Apple indexes on its own). Apple treats a plural as a duplicate, so none are
 plural. No trademark and no competitor name (guideline 2.3.7 and Apple's own
 keyword page). "mileage" is gone: the app has no mileage feature, and a
 download that came for one would be a one-star review waiting to happen.
-One word to watch: "keeper" is a dictionary word ("receipt keeper" is one of
-Apple's own suggestions), but it is also the start of a competitor's name
-(Keeper: Tax Filing & Expenses). If App Review objects under 2.3.7, swap it
-for "ledger", which fits the same 99 characters.
+"keeper" was swapped for "ledger" on 2026-12-23, before upload: it is a
+dictionary word ("receipt keeper" is one of Apple's own suggestions), but it
+is also the start of a competitor's name (Keeper: Tax Filing & Expenses), and
+a 2.3.7 metadata rejection in January would cost more than the search term
+earns. "ledger" fits the same 99 characters and names the app's own look.
 
 ### Promotional text · 146 of 170 (January, tax season)
 

@@ -2,14 +2,12 @@
   "expo": {
     "name": "TaxTrail",
     "slug": "receiptsnap",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "scheme": "taxtrail",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.0",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -17,7 +15,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.tylerthornbrue.taxtrail",
-      "buildNumber": "8",
+      "buildNumber": "9",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -61,7 +59,8 @@
     },
     "owner": "tylerthornbrue",
     "updates": {
-      "url": "https://u.expo.dev/d98a6958-bf2b-43c6-8ced-6e3953f0d11f"
+      "url": "https://u.expo.dev/d98a6958-bf2b-43c6-8ced-6e3953f0d11f",
+      "fallbackToCacheTimeout": 5000
     }
   }
 }

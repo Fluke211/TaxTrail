@@ -1,1 +1,1 @@
-organizer,keeper,write,off,deduction,1099,self,employed,freelance,small,report,scan,log,saver,vault
+organizer,ledger,write,off,deduction,1099,self,employed,freelance,small,report,scan,log,saver,vault
