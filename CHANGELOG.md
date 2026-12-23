@@ -10,6 +10,16 @@ visible version, and it gets recorded here.
 ---
 
 
+## 1.0.1 (build 9) · js r63, built 2026-12-23
+
+Build 9 embeds js r63, which carries everything since r62 below: Read with
+positions on (D-133), the gentler rating prompt and Tell a friend (D-128), the
+warm light page and darker dark-mode button (D-125), and the version stamp
+that names the running binary (D-129). Native settings: version 1.0.1, build
+9, runtime pinned to "1.0.0" so builds 8 and 9 share one update stream, and a
+5-second launch wait for a newer update (D-129). Not yet on TestFlight or in
+review when this entry was written.
+
 ## Unreleased (rides in 1.0.1): Read with positions on for everyone (D-133)
 
 - Every scan is read two ways, and the lines rebuilt from Apple Vision's text

@@ -14,7 +14,7 @@ import { requireOptionalNativeModule } from 'expo';
 
 export const APP_VERSION = '1.0.1';
 export const APP_BUILD = 9;
-export const JS_REVISION = 62;
+export const JS_REVISION = 63;
 
 /** The marketing version each native build was submitted with. */
 const VERSION_OF_BUILD: Record<number, string> = {
