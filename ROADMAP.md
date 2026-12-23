@@ -541,6 +541,25 @@ that touches `Info.plist` or entitlements should ride along in the same one.
       from `site-next/` over `site/` after Tyler's yes
 - [ ] Creator campaign booked; Product Hunt scheduled for January
 
+## After 1.0.1 — one receipt, one tap (Tyler, 2026-12-23)
+
+Apple's document scanner (VisionKit, `VNDocumentCameraViewController`) is
+multi-page by design: after each capture it stays open for the next page, and
+its Auto shutter can capture the same receipt again at once. Apple gives no
+way to limit it to one page on iPhone; the plugin's `maxNumDocuments` is
+Android-only. When it captures twice, our own "how many receipts" question
+(`askPages`, D-092) then adds a second step. Tyler: about 99% of receipts are
+one page.
+
+- [ ] Code-only update, after 1.0.1 is released: a second capture whose text
+      matches the first is dropped without asking; a one-line hint on the
+      scan screen, "One receipt? Tap Save once it is captured"
+- [ ] Build 10: our own one-shot camera that keeps what VisionKit gives the
+      reader (edges found, perspective flattened, contrast raised: Vision's
+      document segmentation plus a perspective correction), finishing on one
+      capture, with "Add page" for a long receipt. Needs a build and a phone
+      test; not before 1.0.1, so it cannot move the January 19 date
+
 ## Jan 1 – Apr 15 2027 — the revenue window
 
 - [ ] Apple Search Ads, exact-match high-intent terms only, $10–20/day, kill
