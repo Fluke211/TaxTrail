@@ -1052,6 +1052,44 @@ over Apple's limit or with an em dash (D-076).
 
 ---
 
+## Social auto-posting (Instagram and Facebook Reels)
+
+**Cost: free.** `.github/workflows/social.yml` with `tools/social/post_reels.py`
+and `social/queue.json` (D-134). It needs two repository secrets,
+`META_PAGE_TOKEN` and `META_PAGE_ID`; without them every run stops politely.
+
+**One-time setup, Tyler's** (phone except where marked):
+
+1. Instagram app: add an account, create `@taxtrailapp` with a TaxTrail
+   email, then Settings, Account type and tools, Switch to professional
+   account, Business, category Software or App page.
+2. Meta Business Suite (the portfolio he uses for VaultVision): create a
+   Page named TaxTrail, category App page.
+3. Business Suite, Settings, Accounts, Instagram accounts: connect
+   `@taxtrailapp` to the TaxTrail Page.
+4. Computer: developers.facebook.com, My Apps, Create app (type Business),
+   add the Instagram use case "Manage messaging and content on Instagram"
+   with Facebook Login, and the Pages use case for managing a Page. Leave it
+   in development mode.
+5. Computer: Graph API Explorer, pick the app, User token with
+   `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`,
+   `instagram_basic`, `instagram_content_publish` and `business_management`,
+   Generate and allow the TaxTrail Page and `@taxtrailapp`. Then the Access
+   Token Debugger, Extend Access Token, and in the Explorer with that long-lived
+   token, `me/accounts`: copy the TaxTrail Page's `access_token` and `id`.
+6. GitHub, Settings, Secrets and variables, Actions: `META_PAGE_TOKEN` (the
+   Page token) and `META_PAGE_ID` (the Page id).
+
+**Then, each post:** the video goes in `site/media/reels/` (MP4, H.264 and
+AAC, 9:16, 1080x1920, 3 to 90 s), deployed with `step: pages`; a queue entry
+gets `id`, `date` (UTC), `video`, `caption` and `approved: false`. A manual
+run with `mode: dry-run` checks the token, the Page, the linked Instagram
+account, the limit and the video URL. `approved` becomes true only after
+Tyler's yes on that post, and the queue's `live` switch only after his yes to
+posting at all. Captions: 2,200 characters at most.
+
+---
+
 ## Resubmit after a rejection
 
 `step: asc-resubmit`, in two runs. **Free.**

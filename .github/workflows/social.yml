@@ -1,0 +1,52 @@
+name: Social
+
+# One Reel a day to Instagram (@taxtrailapp) and the TaxTrail Facebook Page,
+# from social/queue.json (D-134). Dry run unless the queue's "live" switch is
+# true AND the day's post is "approved" (Tyler's yes on that post). A dry run
+# only reads: the token, the Page, the linked Instagram account, the
+# publishing limit and the video's public URL. Instagram allows 100 API posts
+# and Facebook Page Reels 30 in 24 hours; this posts at most one a day, and
+# never within 20 hours of the last.
+#
+# Requires repository secrets META_PAGE_TOKEN (a long-lived Page access token)
+# and META_PAGE_ID. Without them every run says so and stops.
+
+on:
+  schedule:
+    - cron: '23 17 * * *'   # 7:23 AM in Hawaii, 9:23 AM Pacific
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run reads only. live publishes, and only an approved post while the queue is live.'
+        required: true
+        type: choice
+        default: dry-run
+        options:
+          - dry-run
+          - live
+      post_id:
+        description: "A queue post id to use instead of today's"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: social
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Today's Reel (dry run unless live and approved)
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          MODE: ${{ github.event_name == 'schedule' && 'live' || inputs.mode }}
+          POST_ID: ${{ inputs.post_id }}
+        run: python3 tools/social/post_reels.py

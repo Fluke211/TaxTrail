@@ -6641,6 +6641,48 @@ those tests fails on the first cut.
 memory is replaced by the next vouched-for correction, and there is no
 "forget" in Settings yet, as there is none for merchant names.
 
+## D-134
+
+**Reels go out from a queue through Meta's API, one a day, dry run until
+Tyler approves each post** (2026-12-23)
+
+The TaxTrail channel asked for an automated Instagram and Facebook Reels
+poster. Tyler's attached reply ("Yes, build it") carried no link to the
+question it answered, so this rests on his own 2026-12-22 ask to "setup social
+media", and nothing in it can publish without his yes on each post.
+
+**How it works.** `.github/workflows/social.yml` runs daily at 17:23 UTC and
+on demand. `tools/social/post_reels.py` reads `social/queue.json` and posts the
+day's entry as an Instagram Reel (container with `media_type=REELS`, polled
+once a minute for up to five minutes as Meta recommends, then `media_publish`)
+and as a Facebook Page Reel (`video_reels` start, upload from the hosted URL
+with a `file_url` header on rupload.facebook.com, finish as PUBLISHED). It
+publishes only when the queue's `live` switch is true, the post is `approved`,
+nothing went out in the last 20 hours, and Instagram's
+`content_publishing_limit` has room. Meta allows 100 Instagram API posts and
+30 Page Reels per 24 hours; one a day is far under both. Every other run is a
+dry run that only reads.
+
+**Why the Facebook Login path.** One long-lived Page access token covers both
+(`instagram_basic`, `instagram_content_publish`, `pages_show_list`,
+`pages_read_engagement`, `pages_manage_posts`), and Meta says such a token has
+no expiration date. The app stays in development mode: it acts only for
+people with a role on it, which is Tyler, on accounts he owns, so it needs no
+App Review. Tyler pastes the token into repository secret `META_PAGE_TOKEN`
+himself; it never passes through chat or a log.
+
+**Videos** are served from `https://taxtrail.app/media/reels/` (in
+`site/media/reels/`), because Meta fetches them from a public URL. `/media/*`
+carries `X-Robots-Tag: noindex`, and the site's robots.txt blocks no crawler.
+
+**Not chosen:** TikTok's API keeps posts private until TikTok audits the app,
+so TikTok stays manual. Meta Business Suite's own scheduler does the same job
+with no developer app or token, scheduled from a phone; the API route is worth
+it only if posts should go out without Tyler opening an app.
+
+**Would change it:** Meta revoking the token (a password change can), or
+Tyler preferring Business Suite's scheduler.
+
 ## D-133
 
 **Read with positions is on for everyone from build 9** (2026-12-23)
