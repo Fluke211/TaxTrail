@@ -72,7 +72,7 @@ Swap it as the season turns; none of these needs a review or a version:
 Promotional text does not affect search ranking (Apple says so), so it is
 written to convert, not to carry keywords.
 
-### Description · 3,283 of 4,000
+### Description · 3,262 of 4,000
 
 ```
 Photograph a receipt and TaxTrail files it under the right IRS line. It all happens on your iPhone: no account, no cloud, nothing uploaded.
@@ -100,7 +100,7 @@ Pro: an Excel workbook, TXF for TurboTax Desktop and H&R Block software, and a C
 
 PRIVATE BY DESIGN
 No account. No cloud. No ads. No trackers. Your receipts and their photos live in a database on your iPhone, and leave it only when you export or share them, or in your own iPhone backup. An optional lock asks for Face ID, Touch ID or your passcode when the app opens.
-The App Store privacy label reads Data Not Linked to You: purchase history, a random install ID and crash data. Our subscription provider keeps a record of Pro purchases under an anonymous ID, and our update service sees a random ID made for this install. Nothing from a receipt is on that list.
+The App Store privacy label reads Data Not Linked to You. Our subscription provider keeps a record of Pro purchases under an anonymous ID, and our update service sees a random ID made for this install. Nothing from a receipt leaves your iPhone unless you export or share it.
 
 FREE AND PRO
 Free: 10 scans a month, with the CSV and archive exports.
@@ -270,10 +270,10 @@ claims the position is TaxTrail's alone.
       below).
 - [ ] The description ends with the EULA and privacy links, which the 3.1.2
       rejection made mandatory (D-108). Keep them.
-- [ ] Publish the two App Privacy rows first (D-131): Identifiers, Device ID
-      and Diagnostics, Crash Data, both not linked and not for tracking. The
-      description already names them, so it must not go up before the label
-      does.
+- [ ] Publish the two App Privacy rows (D-131): Identifiers, Device ID and
+      Diagnostics, Crash Data, both not linked and not for tracking. Since
+      2026-12-28 the description says only "Data Not Linked to You", so it is
+      true before and after, and submission no longer waits on this.
 
 ---
 
