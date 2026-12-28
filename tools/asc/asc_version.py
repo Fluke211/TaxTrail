@@ -328,6 +328,12 @@ if MODE == "PREPARE":
     sid = sets[0]["id"]
     print(f"  screenshot set: {sets[0]['attributes'].get('screenshotDisplayType')}")
     d = need(*call("GET", f"/v1/appScreenshotSets/{sid}/appScreenshots?limit=50"), "Reading screenshots")
+    have = [(x["attributes"].get("fileName"), x["attributes"].get("sourceFileChecksum")) for x in d.get("data", [])]
+    want = [(f + ".png", hashlib.md5(open(os.path.join(PKG, "screenshots", f + ".png"), "rb").read()).hexdigest()) for f in SHOTS]
+    if have == want:
+        print("  screenshots already match the package; left as they are")
+        print(f"\n{WANT_VERSION} is prepared. No build is attached and nothing is submitted.")
+        sys.exit(0)
     for old in d.get("data", []):
         need(*call("DELETE", f"/v1/appScreenshots/{old['id']}"), "Removing an old screenshot")
     print(f"  removed {len(d.get('data', []))} old screenshot(s)")
@@ -387,11 +393,34 @@ if MODE == "SUBMIT":
             "type": "appStoreReviewDetails", "id": rid, "attributes": {"notes": notes}}}), "Setting the review notes")
         print("  review notes set")
     else:
-        print("::error::No review details on this version; set the contact in App Store Connect first."); sys.exit(1)
-    d = need(*call("POST", "/v1/reviewSubmissions", {"data": {
-        "type": "reviewSubmissions", "attributes": {"platform": "IOS"},
-        "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}}), "Opening a review submission")
-    sub = d["data"]["id"]
+        # A new version may carry no App Review contact. Copy 1.0's, field by
+        # field; none of it is printed (the log is public).
+        if not live:
+            print("::error::No review details on this version and no live version to copy them from."); sys.exit(1)
+        c2, d2 = call("GET", f"/v1/appStoreVersions/{live['id']}/appStoreReviewDetail")
+        src_attrs = (d2.get("data") or {}).get("attributes") or {}
+        keep = {k: src_attrs.get(k) for k in ("contactFirstName", "contactLastName", "contactPhone", "contactEmail",
+                                              "demoAccountName", "demoAccountPassword", "demoAccountRequired")
+                if src_attrs.get(k) is not None}
+        if not keep.get("contactEmail"):
+            print("::error::No App Review contact to copy from the live version; set it in App Store Connect."); sys.exit(1)
+        keep["notes"] = notes
+        need(*call("POST", "/v1/appStoreReviewDetails", {"data": {
+            "type": "appStoreReviewDetails", "attributes": keep,
+            "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}}),
+             "Creating the review details")
+        print("  review details copied from the live version (not printed), notes set")
+    # Reuse a submission that is open and not yet sent, if there is one.
+    code, d = call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5")
+    open_subs = d.get("data", []) if code == 200 else []
+    if open_subs:
+        sub = open_subs[0]["id"]
+        print(f"  reusing open submission {sub[:8]}")
+    else:
+        d = need(*call("POST", "/v1/reviewSubmissions", {"data": {
+            "type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+            "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}}), "Opening a review submission")
+        sub = d["data"]["id"]
     need(*call("POST", "/v1/reviewSubmissionItems", {"data": {
         "type": "reviewSubmissionItems",
         "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub}},
