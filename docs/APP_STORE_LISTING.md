@@ -64,7 +64,7 @@ Swap it as the season turns; none of these needs a review or a version:
 
 | When | Text | Count |
 |---|---|---|
-| Now to Dec 31 | Before the year closes, scan December's receipts while you still have them. Each one sorted to its Schedule C line, on your iPhone, with no account. | 148 |
+| Dec 23 to Dec 31 (ran 2026) | Before the year closes, scan December's receipts while you still have them. Each one sorted to its Schedule C line, on your iPhone, with no account. | 148 |
 | Jan 1 to mid-March | the block above | 146 |
 | Mid-March to Apr 15 | Filing by April 15? Scan what's left in the shoebox, check the totals by tax form, and send your CPA one clean file. No account. Nothing uploaded. | 146 |
 | After Apr 15 | Scan a receipt, get the right Schedule C line. Everything stays on your iPhone: no account, no cloud, nothing uploaded. 10 free scans a month. | 142 |
